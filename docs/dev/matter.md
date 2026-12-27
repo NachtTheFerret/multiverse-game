@@ -20,7 +20,7 @@ names and keys.
 
 ```sh
 just matter          # seed 42, one year
-just lab matter 7    # another seed
+just lab matter 7    # another seed: same figures, nothing is left to chance yet
 ```
 
 The lab runs the world of `content/` day by day, checks the totals each day and reports the ore

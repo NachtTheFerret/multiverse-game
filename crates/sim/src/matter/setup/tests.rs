@@ -65,7 +65,7 @@ fn refuses_batches_large_enough_to_overflow_a_total() {
 fn refuses_a_ship_between_two_systems() {
     assert_eq!(
         refusal(|setup| setup.places[1].system = "far".into()),
-        Some(SetupError::Unknown("a ship"))
+        Some(SetupError::BetweenSystems)
     );
 }
 
