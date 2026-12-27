@@ -215,6 +215,7 @@ impl Economy {
             }
             let owner = draw(randomness, &candidates).map(|at| candidates.swap_remove(at));
             economy.open(property, owner, account, matter);
+            economy.spare_parts(matter, property);
         }
         economy
     }
@@ -231,12 +232,10 @@ impl Economy {
                 let store = matter.own_machine(machine);
                 let place = matter.place_of(machine);
                 let main = (place, matter.output_of(machine));
-                self.spare_parts(matter, store);
                 (BTreeMap::from([(place, store)]), main)
             }
             Property::Ship(ship) => {
                 let stores = matter.own_ship(ship);
-                self.spare_parts(matter, matter.hold(ship));
                 (stores, matter.cargo_of(ship))
             }
         };
@@ -259,8 +258,12 @@ impl Economy {
         });
     }
 
-    // A new machine or ship starts with a couple of parts.
-    fn spare_parts(&self, matter: &mut Matter, account: AccountId) {
+    // A new machine or ship starts with a couple of parts. One taken over does not.
+    fn spare_parts(&self, matter: &mut Matter, property: Property) {
+        let account = match property {
+            Property::Machine(machine) => matter.store_of(machine),
+            Property::Ship(ship) => matter.hold(ship),
+        };
         if let Some(upkeep) = matter.upkeep() {
             matter.endow(account, upkeep.part, Quantity::new(SPARES));
         }
@@ -326,6 +329,7 @@ impl Economy {
         let owner = draw(randomness, &candidates).map(|at| candidates[at]);
         let account = matter.open_account();
         self.open(property, owner, account, matter);
+        self.spare_parts(matter, property);
     }
 
     // Its money goes to its owner, or to the treasury without one.

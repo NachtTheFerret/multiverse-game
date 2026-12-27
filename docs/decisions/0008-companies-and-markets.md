@@ -24,7 +24,10 @@ owners there can be no price and no failure.
   made while building. The owner has not confirmed them yet; both are easy to change. With a
   stop instead of half speed, the whole world collapsed within a year once the parts factory
   failed.
-- A company goes bankrupt after 28 days without a team nor the money for one. Ships do not.
+- A company goes bankrupt after 28 days idle without the money to work again: no team for a
+  machine, no fuel for a ship.
+- Chosen while building, not confirmed by the owner: the 28 days, and that the richest
+  inhabitant takes over.
 - Carriers decide from the prices they know, which may be old.
 - The amount of money is fixed at birth. A tax feeds a public treasury, which helps those without
   a post while it has money. Nothing else saves anyone.
