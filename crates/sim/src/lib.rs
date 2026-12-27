@@ -15,6 +15,7 @@
 
 pub mod ledger;
 pub mod matter;
+pub mod people;
 pub mod photo;
 pub mod queue;
 pub mod random;

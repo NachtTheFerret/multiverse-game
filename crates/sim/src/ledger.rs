@@ -92,6 +92,8 @@ pub enum Sink {
     Travel,
     /// Used up by a factory.
     Production,
+    /// Eaten or drunk by an inhabitant.
+    Living,
 }
 
 /// One movement of an operation.
@@ -235,6 +237,11 @@ impl Ledger {
     /// What a source has created of a good since the birth of the ledger.
     pub fn created(&self, good: GoodId, source: Source) -> Quantity {
         Quantity(self.created.get(&(good, source)).copied().unwrap_or(0))
+    }
+
+    /// What a sink has destroyed of a good since the birth of the ledger.
+    pub fn destroyed(&self, good: GoodId, sink: Sink) -> Quantity {
+        Quantity(self.destroyed.get(&(good, sink)).copied().unwrap_or(0))
     }
 
     /// Applies all the movements of an operation, in order, or none of them.
