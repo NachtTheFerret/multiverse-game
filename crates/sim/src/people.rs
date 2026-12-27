@@ -7,11 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::ledger::GoodId;
 use crate::matter::trip::{Point, Trip};
 use crate::matter::{Matter, PlaceId};
 use crate::random::Randomness;
 use crate::time::GameTime;
-use profile::{Demand, NeedId, NeedKind, Source, SourceId};
+use profile::{Demand, NeedId, NeedKind, Satisfaction, Source, SourceId};
 use setup::{Home, Population, Workplace};
 
 pub mod changes;
@@ -168,6 +169,17 @@ impl People {
     /// Whether the machine of a workplace is gone.
     pub fn is_closed(&self, workplace: usize) -> bool {
         self.closed.contains(&workplace)
+    }
+
+    // The goods an inhabitant eats or drinks, each once.
+    pub(crate) fn goods_taken(&self, id: PersonId) -> BTreeSet<GoodId> {
+        let demands = self.persons[id.0].profile.iter();
+        demands
+            .filter_map(|demand| match self.kinds[demand.need.index()].by {
+                Satisfaction::Take(good) => Some(good),
+                Satisfaction::Rest { .. } => None,
+            })
+            .collect()
     }
 
     /// The place an inhabitant lives in.

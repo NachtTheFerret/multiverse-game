@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::economy::setup::{EconomyError, Money};
+use crate::economy::setup::{EconomyError, EconomySetup};
 use crate::economy::{Birth, Economy, Property};
 use crate::ledger::Ledger;
 use crate::matter::setup::{Setup, SetupError};
@@ -31,6 +31,8 @@ enum Event {
     Person(PersonId),
     // Once a day, free posts are offered to those without one.
     Hiring,
+    // Once a day, goods change hands.
+    Market,
 }
 
 /// Everything that exists. Two worlds built from the same seed and run to the same date are equal.
@@ -89,15 +91,15 @@ impl World {
         seed: u64,
         setup: Setup,
         population: Population,
-        money: Money,
+        economy: EconomySetup,
     ) -> Result<Self, EconomyError> {
-        money.check()?;
+        economy.check(setup.goods.len())?;
         population.check(&setup)?;
         let inhabitants =
             usize::try_from(population.inhabitants).expect("a checked population fits an index");
         let machines = setup.extractors.len() + setup.factories.len();
         let ships = setup.ships.len();
-        let birth = Birth::new(money, inhabitants, machines + ships);
+        let birth = Birth::new(&economy, inhabitants, machines + ships);
         let accounts = birth.accounts().to_vec();
         let mut world = Self::populated(seed, birth.ledger, setup, population)?;
         let properties: Vec<Property> = world
@@ -106,13 +108,17 @@ impl World {
             .map(Property::Machine)
             .chain((0..ships).map(|rank| Property::Ship(ShipId::new(rank))))
             .collect();
-        let everyone: Vec<PersonId> = world.people.ids().collect();
         world.economy = Some(Economy::born(
             &accounts,
+            economy.prices,
             &properties,
-            &everyone,
+            &world.people,
+            &mut world.matter,
             &mut world.randomness,
         ));
+        // Markets open an hour into each day, once the night's production is in.
+        let first = world.now.after(SECONDS_PER_DAY / 24);
+        world.queue.schedule(first, Event::Market);
         Ok(world)
     }
 
@@ -217,8 +223,28 @@ impl World {
                 let tomorrow = self.now.after(SECONDS_PER_DAY);
                 self.queue.schedule(tomorrow, Event::Hiring);
             }
+            Event::Market => self.hold_market(),
         }
         self.events_applied += 1;
+    }
+
+    fn hold_market(&mut self) {
+        let Some(economy) = &mut self.economy else {
+            return;
+        };
+        economy.trade(
+            &mut self.matter,
+            &self.people,
+            &mut self.randomness,
+            self.now,
+        );
+        let mut plan = Plan::new(self.now);
+        for place in 0..self.matter.places().count() {
+            self.matter.wake(PlaceId::new(place), &mut plan);
+        }
+        self.settle(plan);
+        let tomorrow = self.now.after(SECONDS_PER_DAY);
+        self.queue.schedule(tomorrow, Event::Market);
     }
 
     // Serves those who waited where goods arrived, then keeps what the machines planned.

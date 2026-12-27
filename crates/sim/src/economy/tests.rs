@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::setup::{EconomyError, Money};
+use super::setup::{EconomyError, EconomySetup};
 use super::*;
 use crate::matter::PlaceId;
 use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
@@ -52,8 +52,9 @@ fn population(inhabitants: u32) -> Population {
     }
 }
 
-fn money() -> Money {
-    Money {
+fn money() -> EconomySetup {
+    EconomySetup {
+        prices: vec![Amount::new(1)],
         per_inhabitant: Amount::new(10),
         per_firm: Amount::new(100),
         treasury: Amount::new(1_000),
@@ -189,7 +190,7 @@ fn a_reloaded_economy_goes_on_the_same() {
 
 #[test]
 fn refuses_sums_too_large_to_count() {
-    let money = Money {
+    let money = EconomySetup {
         per_firm: Amount::new(u64::MAX),
         ..money()
     };

@@ -23,6 +23,7 @@ pub mod crew;
 pub mod machine;
 pub mod setup;
 pub mod ship;
+pub mod stores;
 pub mod trip;
 
 /// A place, known by its rank in the setup.
@@ -112,6 +113,8 @@ struct Place {
     at: Point,
     stock: AccountId,
     factories: Vec<usize>,
+    // Every account of goods at this place: its stock, then those of owners.
+    accounts: Vec<AccountId>,
     // Ships waiting here, woken in the order of their numbers.
     docked: BTreeSet<ShipId>,
 }
@@ -137,6 +140,8 @@ pub struct Matter {
     closed: BTreeMap<Machine, GameTime>,
     // Ships that leave once they arrive.
     retiring: BTreeSet<ShipId>,
+    // Empty in a world without an economy: goods then belong to the place they are in.
+    owned: stores::Owned,
 }
 
 impl Matter {
@@ -151,13 +156,17 @@ impl Matter {
         let mut places: Vec<Place> = setup
             .places
             .into_iter()
-            .map(|place| Place {
-                name: place.name,
-                system: place.system,
-                at: place.at,
-                stock: ledger.open_account(),
-                factories: Vec::new(),
-                docked: BTreeSet::new(),
+            .map(|place| {
+                let stock = ledger.open_account();
+                Place {
+                    name: place.name,
+                    system: place.system,
+                    at: place.at,
+                    stock,
+                    factories: Vec::new(),
+                    accounts: vec![stock],
+                    docked: BTreeSet::new(),
+                }
             })
             .collect();
         for (number, factory) in setup.factories.iter().enumerate() {
@@ -190,6 +199,7 @@ impl Matter {
                 .collect(),
             closed: BTreeMap::new(),
             retiring: BTreeSet::new(),
+            owned: stores::Owned::default(),
         };
         for extractor in 0..matter.extractors.len() {
             matter.plan_extraction(extractor, plan);
@@ -229,9 +239,14 @@ impl Matter {
         }
     }
 
-    // Goods reached a place: whatever waited there for them may start.
-    fn wake(&mut self, place: PlaceId, plan: &mut Plan) {
+    // Goods reached or left a place: whatever waited there for them, or for room, may start.
+    pub(crate) fn wake(&mut self, place: PlaceId, plan: &mut Plan) {
         plan.restocked.push(place);
+        for extractor in 0..self.extractors.len() {
+            if self.place_of(Machine::Extractor(extractor)) == place {
+                self.plan_extraction(extractor, plan);
+            }
+        }
         for factory in self.places[place.index()].factories.clone() {
             self.start_batch(factory, plan);
         }
@@ -247,10 +262,12 @@ impl Matter {
             .expect("goods of a sound setup never overflow a count");
     }
 
-    /// Uses up one unit of a good of a place, if there is one.
-    pub(crate) fn consume(&mut self, place: PlaceId, good: GoodId) -> bool {
+    // Uses up one unit of a good from the pantry of an inhabitant, or from the stock of their
+    // place in a world where goods have no owner.
+    pub(crate) fn consume(&mut self, person: usize, place: PlaceId, good: GoodId) -> bool {
+        let pantry = self.owned.pantries.get(&person).copied();
         let one = Movement::Destroy {
-            from: self.places[place.index()].stock,
+            from: pantry.unwrap_or(self.places[place.index()].stock),
             good,
             quantity: Quantity::new(1),
             sink: Sink::Living,
@@ -284,9 +301,14 @@ impl Matter {
         self.goods.get(good.index()).map(String::as_str)
     }
 
-    /// What a place holds of a good.
+    /// What a place holds of a good, whoever owns it.
     pub fn stock(&self, place: PlaceId, good: GoodId) -> Quantity {
-        self.ledger.goods(self.places[place.index()].stock, good)
+        let accounts = self.places[place.index()].accounts.iter();
+        Quantity::new(
+            accounts
+                .map(|&account| self.ledger.goods(account, good).units())
+                .sum(),
+        )
     }
 
     /// Every ship, by number.

@@ -11,7 +11,8 @@ impl Matter {
         let empty = self.deposits[machine.deposit].left.units() == 0;
         let cycle = machine.cycle;
         let gone = !self.has_machine(Machine::Extractor(extractor));
-        if empty || gone || !self.staffed(Machine::Extractor(extractor)) {
+        let machine = Machine::Extractor(extractor);
+        if empty || gone || !self.staffed(machine) || self.is_full(machine) {
             return;
         }
         if self.digging.insert(extractor) {
@@ -29,7 +30,7 @@ impl Matter {
         self.extracted[number] = Quantity::new(self.extracted[number].units() + taken);
         let (place, good) = (deposit.place, deposit.good);
         self.add(&[Movement::Create {
-            to: self.places[place.index()].stock,
+            to: self.store_of(Machine::Extractor(extractor)),
             good,
             quantity: Quantity::new(taken),
             source: Source::Deposit,
@@ -44,9 +45,12 @@ impl Matter {
         if self.busy.contains(&factory) || !self.has_machine(machine) || !self.staffed(machine) {
             return;
         }
+        if self.is_full(machine) {
+            return;
+        }
+        let from = self.store_of(machine);
         let machine = &self.factories[factory];
         let recipe = &self.recipes[machine.recipe];
-        let from = self.places[machine.place.index()].stock;
         let inputs: Vec<Movement> = recipe
             .inputs
             .iter()
@@ -64,12 +68,13 @@ impl Matter {
     }
 
     pub(super) fn produce(&mut self, factory: usize, plan: &mut Plan) {
+        let to = self.store_of(Machine::Factory(factory));
         let machine = &self.factories[factory];
         let place = machine.place;
         let (good, quantity) = self.recipes[machine.recipe].output;
         self.busy.remove(&factory);
         self.add(&[Movement::Create {
-            to: self.places[place.index()].stock,
+            to,
             good,
             quantity,
             source: Source::Production,

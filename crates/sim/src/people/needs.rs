@@ -92,17 +92,15 @@ impl People {
             let Some(mut queue) = self.waiting.remove(&(place, need)) else {
                 continue;
             };
-            while let Some(&id) = queue.first() {
+            // Each may have a pantry of their own: one left empty-handed stops nobody else.
+            queue.retain(|&id| {
                 // While they waited, the need may have gone, or become less frequent.
                 let person = &self.persons[id.index()];
                 let due = person
                     .demand(need)
                     .is_some_and(|demand| person.needs.since(need, now) >= demand.every);
-                if due && !self.take(id, need, matter, now) {
-                    break;
-                }
-                queue.pop_first();
-            }
+                due && !self.take(id, need, matter, now)
+            });
             if !queue.is_empty() {
                 self.waiting.insert((place, need), queue);
             }
@@ -114,7 +112,7 @@ impl People {
             return false;
         };
         let place = self.place_of(id);
-        let taken = matter.consume(place, good);
+        let taken = matter.consume(id.index(), place, good);
         if taken {
             self.persons[id.index()].needs.satisfy(need, now);
         }

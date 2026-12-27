@@ -3,16 +3,23 @@
 //! A world has one only if it is born with it; without it, matter belongs to nobody. All the
 //! money is shared out at birth and only moves afterwards.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
-use crate::ledger::{AccountId, Amount, CurrencyId, Ledger, Movement};
+use crate::ledger::{AccountId, Amount, CurrencyId, GoodId, Ledger, Movement, Quantity};
 use crate::matter::crew::Machine;
-use crate::matter::{Matter, ShipId};
-use crate::people::PersonId;
+use crate::matter::{Matter, PlaceId, ShipId};
+use crate::people::{People, PersonId};
 use crate::random::{Randomness, Stream};
-use setup::Money;
+use market::Price;
+use setup::EconomySetup;
 
+pub mod market;
 pub mod setup;
+
+// What an inhabitant keeps at home of each thing they eat or drink.
+const RESERVE: u64 = 3;
 
 /// The only currency so far.
 pub const CURRENCY: CurrencyId = CurrencyId::new(0);
@@ -49,8 +56,12 @@ pub struct Firm {
     // Nobody, in a world where everyone left.
     owner: Option<PersonId>,
     account: AccountId,
-    // Its property left the world. The entry stays, as its trace.
+    // Its property left the world. The entry stays, as its trace, and sells what is left.
     closed: bool,
+    // What it asks for one unit of what it sells.
+    price: Amount,
+    // Where its goods are.
+    stores: BTreeMap<PlaceId, AccountId>,
 }
 
 impl Firm {
@@ -62,6 +73,11 @@ impl Firm {
     /// The inhabitant who owns it.
     pub fn owner(&self) -> Option<PersonId> {
         self.owner
+    }
+
+    /// What it asks for one unit of what it sells.
+    pub fn price(&self) -> Amount {
+        self.price
     }
 
     /// Whether it closed, its machine or ship being gone.
@@ -77,6 +93,10 @@ pub struct Economy {
     // By rank of inhabitant.
     purses: Vec<AccountId>,
     firms: Vec<Firm>,
+    // The price of each good at the birth of the world.
+    prices: Vec<Amount>,
+    // The last price paid for each good in each place.
+    last: BTreeMap<(PlaceId, GoodId), Price>,
 }
 
 // The ledger a world is born with, and the accounts its money was shared between.
@@ -91,7 +111,7 @@ impl Birth {
     }
 
     // The shares are, in order: the treasury, each inhabitant, each company.
-    pub(crate) fn new(money: Money, inhabitants: usize, firms: usize) -> Self {
+    pub(crate) fn new(money: &EconomySetup, inhabitants: usize, firms: usize) -> Self {
         let shares: Vec<(CurrencyId, Amount)> = std::iter::once(money.treasury)
             .chain(std::iter::repeat_n(money.per_inhabitant, inhabitants))
             .chain(std::iter::repeat_n(money.per_firm, firms))
@@ -105,36 +125,65 @@ impl Birth {
 
 impl Economy {
     // One company for each machine and ship, each with an owner drawn among the inhabitants.
-    // Nobody owns two before everyone owns one.
+    // Nobody owns two before everyone owns one. Each inhabitant starts with a few days of what
+    // they eat and drink.
     pub(crate) fn born(
         birth: &[AccountId],
+        prices: Vec<Amount>,
         properties: &[Property],
-        inhabitants: &[PersonId],
+        people: &People,
+        matter: &mut Matter,
         randomness: &mut Randomness,
     ) -> Self {
+        let inhabitants: Vec<PersonId> = people.ids().collect();
         let (purses, accounts) = birth[1..].split_at(inhabitants.len());
-        let mut candidates = Vec::new();
-        let firms = properties
-            .iter()
-            .zip(accounts)
-            .map(|(&property, &account)| {
-                if candidates.is_empty() {
-                    candidates.extend_from_slice(inhabitants);
-                }
-                let owner = draw(randomness, &candidates).map(|at| candidates.swap_remove(at));
-                Firm {
-                    property,
-                    owner,
-                    account,
-                    closed: false,
-                }
-            })
-            .collect();
-        Self {
+        let mut economy = Self {
             treasury: birth[0],
             purses: purses.to_vec(),
-            firms,
+            firms: Vec::new(),
+            prices,
+            last: BTreeMap::new(),
+        };
+        for (&person, &purse) in inhabitants.iter().zip(purses) {
+            matter.own_pantry(person.index(), people.place_of(person), purse);
+            for good in people.goods_taken(person) {
+                matter.endow(purse, good, Quantity::new(RESERVE));
+            }
         }
+        let mut candidates = Vec::new();
+        for (&property, &account) in properties.iter().zip(accounts) {
+            if candidates.is_empty() {
+                candidates.clone_from(&inhabitants);
+            }
+            let owner = draw(randomness, &candidates).map(|at| candidates.swap_remove(at));
+            economy.open(property, owner, account, matter);
+        }
+        economy
+    }
+
+    fn open(
+        &mut self,
+        property: Property,
+        owner: Option<PersonId>,
+        account: AccountId,
+        matter: &mut Matter,
+    ) {
+        let (stores, good) = match property {
+            Property::Machine(machine) => {
+                let store = matter.own_machine(machine);
+                let place = matter.place_of(machine);
+                (BTreeMap::from([(place, store)]), matter.output_of(machine))
+            }
+            Property::Ship(ship) => (matter.own_ship(ship), matter.route(ship).good),
+        };
+        self.firms.push(Firm {
+            property,
+            owner,
+            account,
+            closed: false,
+            price: self.prices[good.index()],
+            stores,
+        });
     }
 
     /// Every company, by rank.
@@ -158,8 +207,10 @@ impl Economy {
     }
 
     // A newcomer has no money yet. A company left without owner becomes theirs.
-    pub(crate) fn welcome(&mut self, person: PersonId, matter: &mut Matter) {
-        self.purses.push(matter.open_account());
+    pub(crate) fn welcome(&mut self, person: PersonId, place: PlaceId, matter: &mut Matter) {
+        let purse = matter.open_account();
+        matter.own_pantry(person.index(), place, purse);
+        self.purses.push(purse);
         for firm in &mut self.firms {
             if !firm.closed && firm.owner.is_none() {
                 firm.owner = Some(person);
@@ -187,12 +238,8 @@ impl Economy {
             .filter(|person| Some(owned(person)) == fewest)
             .collect();
         let owner = draw(randomness, &candidates).map(|at| candidates[at]);
-        self.firms.push(Firm {
-            property,
-            owner,
-            account: matter.open_account(),
-            closed: false,
-        });
+        let account = matter.open_account();
+        self.open(property, owner, account, matter);
     }
 
     // Its money goes to its owner, or to the treasury without one.
@@ -236,11 +283,14 @@ impl Economy {
 
 // The rank of one of them, drawn, or none if there is nobody.
 fn draw(randomness: &mut Randomness, among: &[PersonId]) -> Option<usize> {
-    let bound = u32::try_from(among.len()).expect("there are never that many inhabitants");
-    (bound > 0).then(|| {
-        let drawn = randomness.below(Stream::Economy, bound);
-        usize::try_from(drawn).expect("a draw fits an index")
-    })
+    (!among.is_empty()).then(|| draw_below(randomness, among.len()))
+}
+
+// A draw from 0 to `bound - 1`.
+fn draw_below(randomness: &mut Randomness, bound: usize) -> usize {
+    let bound = u32::try_from(bound).expect("there are never that many of anything drawn");
+    let drawn = randomness.below(Stream::Economy, bound);
+    usize::try_from(drawn).expect("a draw fits an index")
 }
 
 #[cfg(test)]
