@@ -6,6 +6,7 @@ use crate::matter::crew::Machine;
 use crate::matter::setup::{
     Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, ShipSetup, good,
 };
+use crate::matter::ship::State;
 use crate::matter::trip::Point;
 use crate::people::PersonId;
 use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
@@ -46,8 +47,12 @@ fn setup(per_day: u64) -> Setup {
     }
 }
 
-// Ten inhabitants who only drink.
+// Ten inhabitants who only drink, on the planet.
 fn population() -> Population {
+    living_on(PLANET)
+}
+
+fn living_on(place: PlaceId) -> Population {
     Population {
         inhabitants: 10,
         needs: vec![NeedKind {
@@ -63,7 +68,7 @@ fn population() -> Population {
         everyone: vec![SourceId::new(0)],
         of_places: Vec::new(),
         homes: vec![Home {
-            place: PLANET,
+            place,
             at: Point::default(),
             beds: 10,
         }],
@@ -79,6 +84,7 @@ fn economy(water: u64, per_inhabitant: u64) -> EconomySetup {
         wage: Amount::new(1),
         untaxed: Amount::new(0),
         tax_percent: 0,
+        upkeep: None,
         prices: vec![Amount::new(water), Amount::new(100)],
     }
 }
@@ -185,14 +191,37 @@ fn with_a_ship() -> Setup {
     setup
 }
 
+// The thirsty live on the moon, where there is no water.
+fn carried(setup: Setup, days: u64) -> World {
+    let economy = economy(5, 500);
+    let mut world = World::with_economy(3, setup, living_on(MOON), economy).unwrap();
+    world.run_until(day(days));
+    world.matter().check().unwrap();
+    world
+}
+
 #[test]
-fn a_ship_buys_its_cargo_and_carries_it_to_its_own_stall() {
-    let world = world(with_a_ship(), economy(5, 0), 6);
+fn a_ship_buys_its_cargo_and_carries_it_where_it_is_missed() {
+    let world = carried(with_a_ship(), 30);
     let firm = &world.economy().unwrap().firms()[1];
     assert_eq!(firm.property(), Property::Ship(ShipId::new(0)));
-    assert!(world.matter().stock(MOON, good(WATER)).units() >= 20);
+    let water = (MOON, good(WATER));
+    assert!(
+        world
+            .economy()
+            .unwrap()
+            .last_price(water.0, water.1)
+            .is_some()
+    );
     assert!(cash(&world, 0) > 1_000);
-    assert!(cash(&world, 1) < 1_000);
+}
+
+#[test]
+fn a_ship_that_earns_nothing_by_leaving_stays() {
+    // At birth water costs the same everywhere.
+    let world = world(with_a_ship(), economy(5, 0), 1);
+    let ship = &world.matter().ships()[0];
+    assert!(matches!(ship.state(), State::Docked(PLANET)));
 }
 
 #[test]
@@ -217,12 +246,10 @@ fn a_ship_that_burns_its_cargo_good_keeps_leaving() {
     for per_day in [12, 20, 100] {
         let mut setup = with_a_ship();
         setup.extractors[0].per_cycle = Quantity::new(per_day);
-        let world = world(setup, economy(5, 0), 40);
-        // Two full holds and more reached the moon.
-        assert!(
-            world.matter().stock(MOON, good(WATER)).units() >= 40,
-            "{per_day}"
-        );
+        let world = carried(setup, 60);
+        let drunk = world.matter().consumed(good(WATER)).units();
+        // More than two full holds reached the thirsty.
+        assert!(drunk >= 40, "{per_day}: {drunk}");
     }
 }
 

@@ -98,6 +98,8 @@ pub enum Sink {
     Living,
     /// Taken away by an inhabitant who left the world.
     Departure,
+    /// Used up to keep a machine or ship working.
+    Upkeep,
 }
 
 /// One movement of an operation.

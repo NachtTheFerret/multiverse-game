@@ -2,17 +2,23 @@
 per_inhabitant = 50
 per_firm = 5000
 treasury = 10000
-wage = 20
-untaxed = 100
+wage = 10
+untaxed = 40
 tax_percent = 10
 
+# Machines and ships use up this good as they work, and stop without it.
+[upkeep]
+part = "parts"
+machine_days = 8
+ship_trips = 4
+
 [price]
-water = 3
-food = 6
+water = 2
+food = 5
 ore = 10
 fuel = 8
-metal = 40
-parts = 90
+metal = 120
+parts = 400
 machines = 250
 materials = 50
 common-goods = 150

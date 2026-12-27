@@ -8,6 +8,8 @@ Decision: [ADR 0008](../decisions/0008-companies-and-markets.md).
 | `economy.rs`            | Accounts, companies and their owners                    |
 | `economy/market.rs`     | The daily market: who buys, at what price               |
 | `economy/work.rs`       | Wages, what owners take, tax, help, teams               |
+| `economy/haulage.rs`    | Where each ship goes, and what its captain knows        |
+| `matter/upkeep.rs`      | Wear, parts, and what stands still                      |
 | `matter/stores.rs`      | Which account each machine, ship and person draws from  |
 
 `World::with_economy` builds an inhabited world where each machine and ship belongs to a company
@@ -16,7 +18,7 @@ matter, so the totals check covers it.
 
 ## Goods and markets
 
-- A company keeps its goods where its machine or the two ends of its ship are. An inhabitant
+- A company keeps its goods where its machine is, or at each place of its system for a ship. An inhabitant
   keeps a few days of what they eat and drink, and starts with them.
 - An hour into each day, in each place, buyers take from the cheapest sellers while they can pay.
   Who buys first is drawn.
@@ -24,13 +26,27 @@ matter, so the totals check covers it.
 - A factory only buys inputs if a batch is worth it at its own price. A ship only buys cargo it
   can sell no cheaper.
 - A machine stops once two days of its output stay unsold.
+- Each good has a going price in each place, sold there or not: it rises while buyers are turned
+  away.
+
+## Carriers and upkeep
+
+- Each day, an idle ship picks the good, source and destination that earn the most for the time
+  of the way, fuel counted, and leaves to others what they already go to fetch. If nothing earns,
+  it stays.
+- News travels 1,000 units of distance a day: a far price is an old price.
+- A ship keeps its fuel, cargo and parts in its hold.
+- After a number of days of work or trips (`[upkeep]` in `content/economy.toml`), a machine or
+  ship uses up a part. Without one it goes half as fast. It pays at most a quarter of what it can
+  for it.
 
 ## Work and money
 
 Each morning, before the market:
 
+- The owner of a company with no team, whose goods are missed, puts savings back into it.
 - A company with posts looks at its stock and money. It drops a team while its output stays
-  unsold or when it cannot pay, takes one back when stock is short, lowers its wage while it
+  unsold, when it cannot pay or when it has nothing to work on, takes one back when stock is short, lowers its wage while it
   loses money and raises it while posts stay empty.
 - It pays each worker, or shares what it has. Its owner takes a tenth of what it holds above its
   starting money.

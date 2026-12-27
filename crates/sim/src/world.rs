@@ -237,10 +237,11 @@ impl World {
         let Some(economy) = &mut self.economy else {
             return;
         };
-        for (workplace, shift) in economy.review(&self.matter, &self.people) {
+        for (workplace, shift) in economy.review(&mut self.matter, &self.people) {
             self.people.dismiss(workplace, shift, &mut self.matter);
         }
         economy.pay(&mut self.matter, &self.people, &mut self.randomness);
+        economy.steer(&self.matter);
         economy.trade(
             &mut self.matter,
             &self.people,
@@ -248,6 +249,7 @@ impl World {
             self.now,
         );
         let mut plan = Plan::new(self.now);
+        economy.dispatch(&mut self.matter, &mut plan);
         for place in 0..self.matter.places().count() {
             self.matter.wake(PlaceId::new(place), &mut plan);
         }

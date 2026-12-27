@@ -15,8 +15,11 @@ impl Matter {
         if empty || gone || !self.staffed(machine) || self.is_full(machine) {
             return;
         }
-        if self.digging.insert(extractor) {
-            plan.after(cycle, MatterEvent::Extracted(extractor));
+        if !self.digging.contains(&extractor) {
+            let slow = self.maintain_machine(machine);
+            self.digging.insert(extractor);
+            self.count_run(machine);
+            plan.after(cycle * slow, MatterEvent::Extracted(extractor));
         }
     }
 
@@ -61,9 +64,12 @@ impl Matter {
                 sink: Sink::Production,
             })
             .collect();
+        let duration = recipe.duration;
         if self.ledger.apply(&inputs).is_ok() {
             self.busy.insert(factory);
-            plan.after(recipe.duration, MatterEvent::Produced(factory));
+            let slow = self.maintain_machine(Machine::Factory(factory));
+            self.count_run(Machine::Factory(factory));
+            plan.after(duration * slow, MatterEvent::Produced(factory));
         }
     }
 

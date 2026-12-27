@@ -85,6 +85,9 @@ impl Matter {
         match state {
             ship::State::Docked(place) => {
                 self.places[place.index()].docked.remove(&id);
+                if self.is_owned(id) {
+                    self.unload(id, place);
+                }
                 self.ships[id.index()].leave(place, now);
                 true
             }

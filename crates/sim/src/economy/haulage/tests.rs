@@ -1,0 +1,118 @@
+use super::*;
+use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, ShipSetup};
+use crate::matter::trip::Point;
+use crate::people::setup::{Home, Population};
+use crate::time::{GameTime, SECONDS_PER_DAY};
+use crate::world::World;
+use crate::{economy::setup::EconomySetup, ledger::Amount};
+
+const PLANET: PlaceId = PlaceId::new(0);
+const FAR: PlaceId = PlaceId::new(1);
+const WATER: GoodId = GoodId::new(0);
+
+// A well on the planet, two ships, and a moon three days of news away.
+fn world() -> World {
+    let place = |name: &str, x| PlaceSetup {
+        name: name.into(),
+        system: "home".into(),
+        at: Point { x, y: 0 },
+    };
+    let ship = |name: &str| ShipSetup {
+        name: name.into(),
+        load_at: PLANET,
+        unload_at: FAR,
+        good: WATER,
+        capacity: Quantity::new(20),
+        speed: 10,
+        fuel: WATER,
+        range: 3_000,
+    };
+    let setup = Setup {
+        goods: vec!["water".into()],
+        places: vec![place("planet", 0), place("moon", 3_000)],
+        deposits: vec![Deposit {
+            place: PLANET,
+            good: WATER,
+            left: Quantity::new(1_000),
+        }],
+        extractors: vec![Extractor {
+            deposit: 0,
+            per_cycle: Quantity::new(30),
+            cycle: SECONDS_PER_DAY,
+        }],
+        ships: vec![ship("first"), ship("second")],
+        ..Setup::default()
+    };
+    let population = Population {
+        inhabitants: 1,
+        needs: Vec::new(),
+        sources: Vec::new(),
+        everyone: Vec::new(),
+        of_places: Vec::new(),
+        homes: vec![Home {
+            place: PLANET,
+            at: Point::default(),
+            beds: 1,
+        }],
+        workplaces: Vec::new(),
+    };
+    let money = EconomySetup {
+        per_inhabitant: Amount::new(0),
+        per_firm: Amount::new(1_000),
+        treasury: Amount::new(0),
+        wage: Amount::new(1),
+        untaxed: Amount::new(0),
+        tax_percent: 0,
+        upkeep: None,
+        prices: vec![Amount::new(100)],
+    };
+    World::with_economy(3, setup, population, money).unwrap()
+}
+
+#[test]
+fn a_far_price_is_known_only_once_the_news_has_travelled() {
+    let world = world();
+    let mut economy = world.economy().unwrap().clone();
+    for price in [200, 300, 400] {
+        let report = Report { price, stock: 0 };
+        publish(&mut economy.news, BTreeMap::from([((FAR, WATER), report)]));
+    }
+
+    let seen = |from| economy.known(world.matter(), from, FAR, WATER).price;
+    assert_eq!(seen(FAR), 400);
+    // Three days on the way.
+    assert_eq!(seen(PLANET), 100);
+}
+
+#[test]
+fn keeps_only_the_news_of_the_last_days() {
+    let mut news = News::new();
+    for _ in 0..40 {
+        publish(&mut news, BTreeMap::new());
+    }
+
+    assert_eq!(news.len(), NEWS_KEPT);
+}
+
+#[test]
+fn a_ship_leaves_to_others_the_load_they_already_go_for() {
+    let mut world = world();
+    world.run_until(GameTime::from_seconds(SECONDS_PER_DAY));
+    let mut economy = world.economy().unwrap().clone();
+    // Twenty units wait on the planet, dear on the moon: a load for one ship.
+    let cheap = Report {
+        price: 1,
+        stock: 20,
+    };
+    let dear = Report {
+        price: 500,
+        stock: 0,
+    };
+    let today = BTreeMap::from([((PLANET, WATER), cheap), ((FAR, WATER), dear)]);
+    economy.news = News::from([today]);
+
+    economy.steer(world.matter());
+
+    let courses = economy.firms.iter().filter(|firm| firm.course.is_some());
+    assert_eq!(courses.count(), 1);
+}

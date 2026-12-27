@@ -3,6 +3,7 @@
 use thiserror::Error;
 
 use crate::ledger::Amount;
+use crate::matter::upkeep::Upkeep;
 use crate::people::setup::PopulationError;
 
 // Far from the largest total the accounts can count, even shared between everyone.
@@ -25,6 +26,8 @@ pub struct EconomySetup {
     pub untaxed: Amount,
     /// The part of the savings above that which goes to the treasury each day, in percent.
     pub tax_percent: u32,
+    /// What machines and ships wear out, if anything.
+    pub upkeep: Option<Upkeep>,
 }
 
 /// Why an economy was refused.
@@ -52,6 +55,15 @@ impl EconomySetup {
         }
         if self.tax_percent > 100 {
             return Err(EconomyError::OutOfBounds("the tax"));
+        }
+        if let Some(upkeep) = self.upkeep {
+            let small = |number: u64| (1..=LARGEST).contains(&number);
+            if upkeep.part.index() >= goods
+                || !small(upkeep.machine_days)
+                || !small(upkeep.ship_trips)
+            {
+                return Err(EconomyError::OutOfBounds("the upkeep"));
+            }
         }
         let price = |sum: &Amount| (1..=LARGEST).contains(&sum.units());
         if !self.prices.iter().all(price) {
