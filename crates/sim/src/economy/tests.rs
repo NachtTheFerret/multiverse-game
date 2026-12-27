@@ -99,7 +99,7 @@ fn every_machine_belongs_to_a_company_with_its_own_owner() {
 }
 
 #[test]
-fn nobody_owns_three_companies_before_everyone_owns_one() {
+fn gives_a_second_company_only_once_everyone_owns_one() {
     let owners = owners(&world(4, 2));
     for person in [PersonId::new(0), PersonId::new(1)] {
         assert_eq!(owners.iter().filter(|&&owner| owner == person).count(), 2);
@@ -138,6 +138,53 @@ fn a_company_has_no_owner_once_everyone_left() {
     let mut world = world(1, 1);
     world.remove_inhabitant(PersonId::new(0)).unwrap();
     assert_eq!(economy(&world).firms()[0].owner(), None);
+}
+
+#[test]
+fn gives_a_company_without_owner_to_the_next_who_arrives() {
+    let mut world = world(1, 1);
+    world.remove_inhabitant(PersonId::new(0)).unwrap();
+    let newcomer = world.add_inhabitant(HOME).unwrap();
+    assert_eq!(owners(&world), [newcomer]);
+}
+
+#[test]
+fn founds_a_company_with_what_is_built_and_closes_it_with_what_leaves() {
+    let mut world = world(1, 2);
+    let extractor = Extractor {
+        deposit: 0,
+        per_cycle: crate::ledger::Quantity::new(1),
+        cycle: SECONDS_PER_DAY,
+    };
+    let built = world.add_extractor(extractor, None).unwrap();
+    let firm = &economy(&world).firms()[1];
+    assert_eq!(firm.property(), Property::Machine(built));
+    assert_ne!(firm.owner(), economy(&world).firms()[0].owner());
+
+    let first = Machine::Extractor(0);
+    let heir = owners(&world)[0];
+    world.remove_machine(first).unwrap();
+
+    let (economy, matter) = (economy(&world), world.matter());
+    assert!(economy.firms()[0].is_closed());
+    assert_eq!(economy.cash(matter, FirmId::new(0)), Amount::new(0));
+    assert_eq!(economy.purse(matter, heir), Amount::new(110));
+    matter.check().unwrap();
+}
+
+#[test]
+fn a_reloaded_economy_goes_on_the_same() {
+    let mut straight = world(3, 4);
+    straight.run_until(GameTime::from_seconds(5 * SECONDS_PER_DAY));
+    let mut reloaded = crate::photo::load(&crate::photo::take(&straight)).unwrap();
+    for world in [&mut straight, &mut reloaded] {
+        world.remove_inhabitant(PersonId::new(1)).unwrap();
+        world.run_until(GameTime::from_seconds(10 * SECONDS_PER_DAY));
+    }
+    assert_eq!(
+        crate::photo::fingerprint(&reloaded),
+        crate::photo::fingerprint(&straight)
+    );
 }
 
 #[test]

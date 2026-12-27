@@ -3,6 +3,7 @@
 use thiserror::Error;
 
 use super::{Event, World};
+use crate::economy::Property;
 use crate::matter::crew::Machine;
 use crate::matter::setup::{Extractor, Factory, SetupError, ShipSetup};
 use crate::matter::trip::Point;
@@ -53,7 +54,7 @@ impl World {
             .arrive(place, &mut self.randomness, self.now)
             .ok_or(ChangeError::NoBed)?;
         if let Some(economy) = &mut self.economy {
-            economy.welcome(&mut self.matter);
+            economy.welcome(id, &mut self.matter);
         }
         self.queue.schedule(self.now, Event::Person(id));
         Ok(id)
@@ -81,6 +82,7 @@ impl World {
         let mut plan = Plan::new(self.now);
         let machine = self.matter.add_extractor(extractor, crew, &mut plan)?;
         self.open(machine, team);
+        self.found(Property::Machine(machine));
         self.settle(plan);
         Ok(machine)
     }
@@ -95,8 +97,23 @@ impl World {
         let mut plan = Plan::new(self.now);
         let machine = self.matter.add_factory(factory, crew, &mut plan)?;
         self.open(machine, team);
+        self.found(Property::Machine(machine));
         self.settle(plan);
         Ok(machine)
+    }
+
+    // In a world with an economy, what is built belongs to a new company.
+    fn found(&mut self, property: Property) {
+        if let Some(economy) = &mut self.economy {
+            let everyone: Vec<PersonId> = self.people.ids().collect();
+            economy.found(property, &mut self.matter, &everyone, &mut self.randomness);
+        }
+    }
+
+    fn close_firm(&mut self, property: Property) {
+        if let Some(economy) = &mut self.economy {
+            economy.close(property, &mut self.matter);
+        }
     }
 
     fn open(&mut self, machine: Machine, team: Option<Team>) {
@@ -112,6 +129,7 @@ impl World {
         }
         self.people.close_posts(machine, &mut self.matter);
         self.matter.close(machine, self.now);
+        self.close_firm(Property::Machine(machine));
         Ok(())
     }
 
@@ -119,17 +137,18 @@ impl World {
     pub fn add_ship(&mut self, ship: ShipSetup) -> Result<ShipId, ChangeError> {
         let mut plan = Plan::new(self.now);
         let id = self.matter.add_ship(ship, &mut plan)?;
+        self.found(Property::Ship(id));
         self.settle(plan);
         Ok(id)
     }
 
     /// Takes a ship away, at once if it is at a quay, else once it has delivered.
     pub fn remove_ship(&mut self, ship: ShipId) -> Result<(), ChangeError> {
-        if self.matter.remove_ship(ship, self.now) {
-            Ok(())
-        } else {
-            Err(ChangeError::UnknownShip)
+        if !self.matter.remove_ship(ship, self.now) {
+            return Err(ChangeError::UnknownShip);
         }
+        self.close_firm(Property::Ship(ship));
+        Ok(())
     }
 }
 
