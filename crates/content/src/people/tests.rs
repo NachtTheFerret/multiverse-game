@@ -1,0 +1,54 @@
+use std::fs;
+use std::path::PathBuf;
+
+use super::*;
+
+fn repository_content() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content")
+}
+
+// The content of the repository with its inhabitants changed by the test.
+fn load_changed(name: &str, old: &str, new: &str) -> Result<(Setup, Population), ContentError> {
+    let folder = std::env::temp_dir().join(format!("content-{name}-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    for file in ["goods.toml", "recipes.toml", "system.toml", "people.toml"] {
+        let text = fs::read_to_string(repository_content().join(file)).unwrap();
+        let text = if file == "people.toml" {
+            text.replacen(old, new, 1)
+        } else {
+            text
+        };
+        fs::write(folder.join(file), text).unwrap();
+    }
+    let loaded = load_inhabited(&folder);
+    fs::remove_dir_all(folder).unwrap();
+    loaded
+}
+
+#[test]
+fn loads_the_inhabitants_of_the_repository() {
+    let (_, population) = load_inhabited(&repository_content()).unwrap();
+
+    assert_eq!(population.inhabitants, 500);
+    assert_eq!(population.workplaces.len(), 5);
+}
+
+#[test]
+fn refuses_a_workplace_without_its_machine() {
+    let loaded = load_changed("machine", r#"recipe = "metal""#, r#"recipe = "parts""#);
+
+    assert!(matches!(
+        loaded,
+        Err(ContentError::Unknown {
+            kind: "machine",
+            ..
+        })
+    ));
+}
+
+#[test]
+fn refuses_inhabitants_the_world_refuses() {
+    let loaded = load_changed("beds", "inhabitants = 500", "inhabitants = 601");
+
+    assert!(matches!(loaded, Err(ContentError::Population(_))));
+}

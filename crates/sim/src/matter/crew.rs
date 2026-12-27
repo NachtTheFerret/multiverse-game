@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Matter, PlaceId, Plan};
+use crate::ledger::GoodId;
 
 /// A machine of the world, by its rank in the setup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -38,6 +39,14 @@ impl Matter {
         match machine {
             Machine::Extractor(rank) => self.deposits[self.extractors[rank].deposit].place,
             Machine::Factory(rank) => self.factories[rank].place,
+        }
+    }
+
+    /// What a machine gives.
+    pub fn output_of(&self, machine: Machine) -> GoodId {
+        match machine {
+            Machine::Extractor(rank) => self.deposits[self.extractors[rank].deposit].good,
+            Machine::Factory(rank) => self.recipes[self.factories[rank].recipe].output.0,
         }
     }
 

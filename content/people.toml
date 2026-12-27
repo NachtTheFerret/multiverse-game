@@ -1,0 +1,66 @@
+# The inhabitants of the test system: placeholder values, not game content.
+inhabitants = 500
+water = "water"
+food = "food"
+
+# `x` and `y` are inside the place; an inhabitant covers 5000 of them in an hour.
+[[home]]
+place = "planet-one"
+x = -1500
+y = 800
+beds = 150
+
+[[home]]
+place = "planet-one"
+x = 2000
+y = -1000
+beds = 150
+
+[[home]]
+place = "planet-two"
+x = 1200
+y = 1200
+beds = 150
+
+[[home]]
+place = "planet-two"
+x = -2500
+y = -500
+beds = 150
+
+# A workplace is the machine which extracts `good` or follows `recipe` at `place`. It needs
+# `crew` workers at once, and hires that many for each of three shifts.
+[[workplace]]
+place = "planet-one"
+good = "water"
+x = 500
+y = 2500
+crew = 20
+
+[[workplace]]
+place = "planet-one"
+recipe = "food"
+x = 0
+y = 0
+crew = 25
+
+[[workplace]]
+place = "planet-one"
+recipe = "metal"
+x = 4000
+y = -3000
+crew = 15
+
+[[workplace]]
+place = "planet-two"
+good = "water"
+x = -3500
+y = 2000
+crew = 30
+
+[[workplace]]
+place = "planet-two"
+recipe = "food"
+x = 0
+y = 500
+crew = 30

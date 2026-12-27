@@ -13,6 +13,19 @@ Decision: [ADR 0005](../decisions/0005-inhabitants.md).
 `World::with_inhabitants` builds a world from a `Setup` and a `Population`. `World::people`
 reads it; `longest_without` tells how long someone has gone without something.
 
+## Content and proof
+
+`content/people.toml` holds the inhabitants of the test system; `content::load_inhabited` reads
+it with the rest.
+
+```sh
+just people          # seed 42, one year
+just lab people 7    # another seed: other homes and other habits
+```
+
+The lab checks every day that the totals are exact, that everyone has something planned and
+that nobody has gone more than two days without water, food or sleep. It fails naming who.
+
 ## Adding a rule
 
 - Teams are hired whole: a machine never runs with part of its crew.

@@ -9,5 +9,6 @@ Loaded and checked by `crates/content`: an inconsistent file is refused at start
 | `goods.toml`   | The names of the goods                                   |
 | `recipes.toml` | What one batch uses and makes, and how many hours        |
 | `system.toml`  | Places, deposits and their extraction, factories, ships  |
+| `people.toml`  | Inhabitants, what they consume, homes and workplaces     |
 
 Everything points to the others by name. An unknown name or key is refused.

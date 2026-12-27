@@ -26,3 +26,7 @@ accounts:
 # Prove that ore of the belt becomes metal on a planet
 matter:
     cargo run --release -p lab -- matter
+
+# Prove that inhabitants live a year without anyone getting stuck
+people:
+    cargo run --release -p lab -- people

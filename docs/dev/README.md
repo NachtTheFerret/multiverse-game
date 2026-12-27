@@ -28,6 +28,7 @@ just check
 | `just proof`       | Prove that a world replays identically     |
 | `just accounts`    | Prove that the accounts add up             |
 | `just matter`      | Prove that ore becomes metal on a planet   |
+| `just people`      | Prove that inhabitants live a year         |
 | `just lab <args>`  | Run the lab, for example `just lab proof`  |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |
