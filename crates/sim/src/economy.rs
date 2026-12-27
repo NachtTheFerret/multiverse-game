@@ -214,7 +214,7 @@ impl Economy {
             wage: self.first_wage,
             shifts: SHIFTS,
             floor: 1,
-            held_before: self.working,
+            held_before: matter.money(account).units(),
         });
     }
 
