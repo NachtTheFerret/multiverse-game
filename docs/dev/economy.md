@@ -8,6 +8,7 @@ Decision: [ADR 0008](../decisions/0008-companies-and-markets.md).
 | `economy.rs`            | Accounts, companies and their owners                    |
 | `economy/market.rs`     | The daily market: who buys, at what price               |
 | `economy/work.rs`       | Wages, what owners take, tax, help, teams               |
+| `economy/bankruptcy.rs` | Companies that fail, and who takes their machine        |
 | `economy/haulage.rs`    | Where each ship goes, and what its captain knows        |
 | `matter/upkeep.rs`      | Wear, parts, and what stands still                      |
 | `matter/stores.rs`      | Which account each machine, ship and person draws from  |
@@ -56,7 +57,13 @@ Each morning, before the market:
   post what they miss to buy their reserve, while it has money. Nothing else saves anyone.
 - No seller asks less than what one unit costs it.
 
-A company out of money stays idle: bankruptcies come later.
+## Bankruptcies and takeovers
+
+- A company with a machine that has had no team nor the money for one for 28 days closes. What it
+  has left is sold at any price, for its owner.
+- The richest inhabitant who can pay a team for two days and a day of inputs takes the idle
+  machine over, if its output would sell for more than it costs. Nobody does it for free.
+- Companies with a ship do not fail: a ship has no worker to pay.
 
 ```sh
 just economy          # seed 42, one year, one line a month

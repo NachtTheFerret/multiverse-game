@@ -17,6 +17,7 @@ use haulage::{Course, News, Report};
 use market::Price;
 use setup::EconomySetup;
 
+mod bankruptcy;
 mod haulage;
 pub mod market;
 pub mod setup;
@@ -62,7 +63,7 @@ pub struct Firm {
     // Nobody, in a world where everyone left.
     owner: Option<PersonId>,
     account: AccountId,
-    // Its property left the world. The entry stays, as its trace, and sells what is left.
+    // Bankrupt, or its property left the world. The entry stays, as its trace, and sells what is left.
     closed: bool,
     // Where it mainly sells, and what.
     main: (PlaceId, GoodId),
@@ -80,6 +81,8 @@ pub struct Firm {
     // The trip a ship has in mind, and what it paid for the cargo it is loading.
     course: Option<Course>,
     spent: u64,
+    // Days in a row without a team nor the money for one.
+    days_broke: u32,
 }
 
 impl Firm {
@@ -108,7 +111,7 @@ impl Firm {
         Amount::new(self.asks.get(&self.main).copied().unwrap_or(0))
     }
 
-    /// Whether it closed, its machine or ship being gone.
+    /// Whether it closed, gone bankrupt or its machine or ship being gone.
     pub fn is_closed(&self) -> bool {
         self.closed
     }
@@ -252,6 +255,7 @@ impl Economy {
             held_before: matter.money(account).units(),
             course: None,
             spent: 0,
+            days_broke: 0,
         });
     }
 
