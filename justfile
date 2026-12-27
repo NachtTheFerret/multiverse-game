@@ -18,3 +18,7 @@ lab *args:
 # Prove that a world replays identically, even when stopped halfway
 proof:
     cargo run --release -p lab -- proof
+
+# Prove that the accounts add up after a million random operations
+accounts:
+    cargo run --release -p lab -- accounts
