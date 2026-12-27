@@ -48,6 +48,10 @@ impl Ship {
         self.state
     }
 
+    pub(super) fn setup(&self) -> &ShipSetup {
+        &self.setup
+    }
+
     pub(super) fn leave(&mut self, from: PlaceId, since: GameTime) {
         self.state = State::Gone { from, since };
     }
@@ -64,6 +68,7 @@ impl Ship {
 impl Matter {
     // Cargo and fuel are taken together: without both, the ship stays and nothing moves.
     pub(super) fn try_to_leave(&mut self, ship: ShipId, plan: &mut Plan) {
+        let stock_of = |place| self.ship_store(ship, place);
         let Ship { setup, hold, state } = &self.ships[ship.index()];
         let State::Docked(from) = *state else {
             return;
@@ -75,7 +80,7 @@ impl Matter {
             setup.load_at
         };
         let distance = self.place_position(from).distance(self.place_position(to));
-        let stock = self.places[from.index()].stock;
+        let stock = stock_of(from);
         let mut movements = vec![Movement::Destroy {
             from: stock,
             good: setup.fuel,
@@ -111,9 +116,10 @@ impl Matter {
         };
         let (hold, good) = (*hold, setup.good);
         let quantity = self.ledger.goods(hold, good);
+        let to = self.ship_store(ship, trip.to);
         self.add(&[Movement::Deliver {
             from: hold,
-            to: self.places[trip.to.index()].stock,
+            to,
             good,
             quantity,
         }]);

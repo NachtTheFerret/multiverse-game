@@ -81,6 +81,8 @@ pub enum Source {
     Deposit,
     /// Made by a factory.
     Production,
+    /// Held by an inhabitant from their birth, in a world where goods have owners.
+    Birth,
 }
 
 /// Where goods go when they disappear. Each rule that destroys goods adds its own.

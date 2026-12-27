@@ -54,7 +54,7 @@ impl World {
             .arrive(place, &mut self.randomness, self.now)
             .ok_or(ChangeError::NoBed)?;
         if let Some(economy) = &mut self.economy {
-            economy.welcome(id, &mut self.matter);
+            economy.welcome(id, place, &mut self.matter);
         }
         self.queue.schedule(self.now, Event::Person(id));
         Ok(id)
