@@ -1,0 +1,8 @@
+packages:
+  - apps/web
+  - packages/*
+  - tooling/*
+
+# lefthook installs its hooks through the "prepare" script, not its own install script.
+allowBuilds:
+  lefthook: false

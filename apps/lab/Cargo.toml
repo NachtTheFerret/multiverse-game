@@ -1,0 +1,13 @@
+[package]
+name = "lab"
+description = "Runs worlds at accelerated speed and reports on them"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim.workspace = true
+content.workspace = true
+
+[lints]
+workspace = true
