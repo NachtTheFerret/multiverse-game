@@ -4,6 +4,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use content::ContentError;
+use sim::matter::setup::SetupError;
 use sim::photo::{self, PhotoError};
 use sim::time::{GameTime, SECONDS_PER_YEAR};
 use sim::world::World;
@@ -12,6 +14,12 @@ use thiserror::Error;
 /// Why the proof did not pass.
 #[derive(Debug, Error)]
 pub enum ProofError {
+    /// The content files were refused.
+    #[error(transparent)]
+    Content(#[from] ContentError),
+    /// The world refused the content.
+    #[error(transparent)]
+    Setup(#[from] SetupError),
     /// The halfway photo could not be written or read back.
     #[error("cannot use the photo file: {0}")]
     File(#[from] io::Error),
@@ -29,14 +37,15 @@ pub enum ProofError {
 }
 
 /// Runs a world twice, in one go and stopped halfway, and returns the report if both agree.
-pub fn run(seed: u64, years: u64, photo_path: &Path) -> Result<String, ProofError> {
+pub fn run(seed: u64, years: u64, content: &Path, photo_path: &Path) -> Result<String, ProofError> {
+    let setup = content::load(content)?;
     let end = GameTime::from_seconds(years * SECONDS_PER_YEAR);
     let halfway = GameTime::from_seconds(end.seconds() / 2);
 
-    let mut straight = World::new(seed);
+    let mut straight = World::with_matter(seed, setup.clone())?;
     straight.run_until(end);
 
-    let mut first_half = World::new(seed);
+    let mut first_half = World::with_matter(seed, setup)?;
     first_half.run_until(halfway);
     if let Some(folder) = photo_path.parent() {
         fs::create_dir_all(folder)?;

@@ -26,6 +26,7 @@ just check
 | `just check-web`   | Format, lint, types and TypeScript tests   |
 | `just proof`       | Prove that a world replays identically     |
 | `just accounts`    | Prove that the accounts add up             |
+| `just matter`      | Prove that ore becomes metal on a planet   |
 | `just lab <args>`  | Run the lab, for example `just lab proof`  |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |

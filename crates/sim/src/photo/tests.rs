@@ -29,7 +29,7 @@ fn refuses_a_photo_of_another_version() {
 
     assert!(matches!(
         load(&photo),
-        Err(PhotoError::OtherVersion { found: 3 })
+        Err(PhotoError::OtherVersion { found: 4 })
     ));
 }
 
@@ -65,7 +65,7 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            2,
+            3,
             "55509fe060c7dc3114f78939e1252d69be0ed04f2b9ebef251a589884f1bb7f7"
         )
     );
@@ -80,8 +80,8 @@ fn keeps_the_fingerprint_of_a_known_world_with_matter_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&world).as_str()),
         (
-            2,
-            "84f6fb78d166b537086c65fd442b9346d96559f4b868447091d1a4210fc4fae2"
+            3,
+            "8ed9cc30844412ac989548bb1ec382e588d39ba1c4e73964b082e42bb90cae64"
         )
     );
 }

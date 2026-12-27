@@ -1,0 +1,13 @@
+# The ten test goods of stage 1. A provisional set to exercise the rules, not game content.
+goods = [
+    "water",
+    "food",
+    "ore",
+    "fuel",
+    "metal",
+    "parts",
+    "machines",
+    "materials",
+    "common-goods",
+    "medicine",
+]

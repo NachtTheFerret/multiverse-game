@@ -3,6 +3,7 @@ use super::*;
 fn sound() -> Setup {
     let place = |name: &str, x| PlaceSetup {
         name: name.into(),
+        system: "home".into(),
         at: Point { x, y: 0 },
     };
     Setup {
@@ -57,6 +58,14 @@ fn refuses_batches_large_enough_to_overflow_a_total() {
     assert_eq!(
         refusal(|setup| setup.extractors[0].per_cycle = Quantity::new(BATCH + 1)),
         Some(OutOfBounds("an extractor"))
+    );
+}
+
+#[test]
+fn refuses_a_ship_between_two_systems() {
+    assert_eq!(
+        refusal(|setup| setup.places[1].system = "far".into()),
+        Some(SetupError::Unknown("a ship"))
     );
 }
 
