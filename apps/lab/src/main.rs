@@ -2,6 +2,7 @@
 
 mod accounts;
 mod changes;
+mod economy;
 mod matter;
 mod people;
 mod proof;
@@ -10,7 +11,7 @@ use std::fmt::Display;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: lab <proof|accounts|matter|people|changes> [seed]";
+const USAGE: &str = "usage: lab <proof|accounts|matter|people|changes|economy> [seed]";
 const DEFAULT_SEED: u64 = 42;
 const YEARS: u64 = 100;
 const OPERATIONS: u64 = 1_000_000;
@@ -22,11 +23,11 @@ const PHOTO_PATH: &str = "target/lab/halfway.photo";
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, seed) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [command @ ("proof" | "accounts" | "matter" | "people" | "changes")] => {
+        [command @ ("proof" | "accounts" | "matter" | "people" | "changes" | "economy")] => {
             (command, Ok(DEFAULT_SEED))
         }
         [
-            command @ ("proof" | "accounts" | "matter" | "people" | "changes"),
+            command @ ("proof" | "accounts" | "matter" | "people" | "changes" | "economy"),
             seed,
         ] => (command, seed.parse()),
         _ => {
@@ -42,6 +43,7 @@ fn main() -> ExitCode {
         "accounts" => report(accounts::run(seed, OPERATIONS)),
         "matter" => report(matter::run(seed, MATTER_DAYS, Path::new(CONTENT))),
         "people" => report(people::run(seed, PEOPLE_DAYS, Path::new(CONTENT))),
+        "economy" => report(economy::run(seed, PEOPLE_DAYS, Path::new(CONTENT))),
         "changes" => report(changes::run(seed, PEOPLE_DAYS, Path::new(CONTENT))),
         _ => report(proof::run(
             seed,

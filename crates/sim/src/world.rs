@@ -110,7 +110,7 @@ impl World {
             .collect();
         world.economy = Some(Economy::born(
             &accounts,
-            economy.prices,
+            economy,
             &properties,
             &world.people,
             &mut world.matter,
@@ -219,7 +219,12 @@ impl World {
                 self.settle(plan);
             }
             Event::Hiring => {
-                self.people.hire(&self.matter, &mut self.randomness);
+                let offers = match &self.economy {
+                    Some(economy) => economy.offers(&self.people),
+                    None => Vec::new(),
+                };
+                self.people
+                    .hire(&self.matter, &offers, &mut self.randomness);
                 let tomorrow = self.now.after(SECONDS_PER_DAY);
                 self.queue.schedule(tomorrow, Event::Hiring);
             }
@@ -232,6 +237,10 @@ impl World {
         let Some(economy) = &mut self.economy else {
             return;
         };
+        for (workplace, shift) in economy.review(&self.matter, &self.people) {
+            self.people.dismiss(workplace, shift, &mut self.matter);
+        }
+        economy.pay(&mut self.matter, &self.people, &mut self.randomness);
         economy.trade(
             &mut self.matter,
             &self.people,

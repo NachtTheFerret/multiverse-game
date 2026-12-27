@@ -76,6 +76,9 @@ fn economy(water: u64, per_inhabitant: u64) -> EconomySetup {
         per_inhabitant: Amount::new(per_inhabitant),
         per_firm: Amount::new(1_000),
         treasury: Amount::new(0),
+        wage: Amount::new(1),
+        untaxed: Amount::new(0),
+        tax_percent: 0,
         prices: vec![Amount::new(water), Amount::new(100)],
     }
 }
@@ -162,7 +165,8 @@ fn a_factory_buys_its_inputs_to_work() {
     let world = world(setup, economy(1, 0), 5);
     assert!(world.matter().produced(good(FOOD)).units() > 0);
     assert!(cash(&world, 1) < 1_000);
-    assert_eq!(cash(&world, 0) + cash(&world, 1), 2_000);
+    // Whatever the companies no longer hold, their owners took.
+    assert_eq!(cash(&world, 0) + cash(&world, 1) + purses(&world), 2_000);
 }
 
 // The ship buys water on the planet and sells it on the moon.

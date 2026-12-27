@@ -57,6 +57,14 @@ pub struct Job {
     pub shift: u32,
 }
 
+// What a company offers for the posts of a workplace.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Offer {
+    // Teams wanted, of the three of a day.
+    pub(crate) shifts: u32,
+    pub(crate) wage: u64,
+}
+
 /// What an inhabitant is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Activity {
@@ -229,7 +237,7 @@ impl People {
             waiting: BTreeMap::new(),
         };
         people.house(population.inhabitants, randomness);
-        people.hire(matter, randomness);
+        people.hire(matter, &[], randomness);
         people
     }
 

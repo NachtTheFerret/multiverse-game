@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::ledger::{AccountId, Amount, CurrencyId, GoodId, Ledger, Movement, Quantity};
 use crate::matter::crew::Machine;
 use crate::matter::{Matter, PlaceId, ShipId};
+use crate::people::setup::SHIFTS;
 use crate::people::{People, PersonId};
 use crate::random::{Randomness, Stream};
 use market::Price;
@@ -17,6 +18,7 @@ use setup::EconomySetup;
 
 pub mod market;
 pub mod setup;
+mod work;
 
 // What an inhabitant keeps at home of each thing they eat or drink.
 const RESERVE: u64 = 3;
@@ -62,6 +64,13 @@ pub struct Firm {
     price: Amount,
     // Where its goods are.
     stores: BTreeMap<PlaceId, AccountId>,
+    // What it pays each worker a day, and how many teams it wants.
+    wage: Amount,
+    shifts: u32,
+    // It asks no less than what one unit costs it to make.
+    floor: u64,
+    // What it held at the last review, to know whether it loses money.
+    held_before: u64,
 }
 
 impl Firm {
@@ -73,6 +82,16 @@ impl Firm {
     /// The inhabitant who owns it.
     pub fn owner(&self) -> Option<PersonId> {
         self.owner
+    }
+
+    /// What it pays each of its workers a day.
+    pub fn wage(&self) -> Amount {
+        self.wage
+    }
+
+    /// How many of the three teams of a day it wants.
+    pub fn shifts(&self) -> u32 {
+        self.shifts
     }
 
     /// What it asks for one unit of what it sells.
@@ -97,6 +116,11 @@ pub struct Economy {
     prices: Vec<Amount>,
     // The last price paid for each good in each place.
     last: BTreeMap<(PlaceId, GoodId), Price>,
+    // What a company keeps to work with: its owner only takes from what is above.
+    working: u64,
+    first_wage: Amount,
+    untaxed: u64,
+    tax_percent: u64,
 }
 
 // The ledger a world is born with, and the accounts its money was shared between.
@@ -129,7 +153,7 @@ impl Economy {
     // they eat and drink.
     pub(crate) fn born(
         birth: &[AccountId],
-        prices: Vec<Amount>,
+        setup: EconomySetup,
         properties: &[Property],
         people: &People,
         matter: &mut Matter,
@@ -141,8 +165,12 @@ impl Economy {
             treasury: birth[0],
             purses: purses.to_vec(),
             firms: Vec::new(),
-            prices,
+            prices: setup.prices,
             last: BTreeMap::new(),
+            working: setup.per_firm.units(),
+            first_wage: setup.wage,
+            untaxed: setup.untaxed.units(),
+            tax_percent: u64::from(setup.tax_percent),
         };
         for (&person, &purse) in inhabitants.iter().zip(purses) {
             matter.own_pantry(person.index(), people.place_of(person), purse);
@@ -183,6 +211,10 @@ impl Economy {
             closed: false,
             price: self.prices[good.index()],
             stores,
+            wage: self.first_wage,
+            shifts: SHIFTS,
+            floor: 1,
+            held_before: self.working,
         });
     }
 

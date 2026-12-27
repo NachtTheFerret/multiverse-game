@@ -1,0 +1,19 @@
+# The money and first prices of the test system: placeholder values, not game content.
+per_inhabitant = 50
+per_firm = 5000
+treasury = 10000
+wage = 20
+untaxed = 100
+tax_percent = 10
+
+[price]
+water = 3
+food = 6
+ore = 10
+fuel = 8
+metal = 40
+parts = 90
+machines = 250
+materials = 50
+common-goods = 150
+medicine = 20

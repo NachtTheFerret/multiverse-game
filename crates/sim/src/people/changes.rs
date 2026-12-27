@@ -48,7 +48,7 @@ impl People {
         true
     }
 
-    fn quit(&mut self, id: PersonId, matter: &mut Matter) {
+    pub(super) fn quit(&mut self, id: PersonId, matter: &mut Matter) {
         let person = &mut self.persons[id.0];
         if let Some(job) = person.job.take()
             && person.activity == Activity::Working

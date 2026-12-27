@@ -1,0 +1,220 @@
+//! Work and money: wages, what owners take, help for those without a post, and how each company
+//! sets its wage and its teams.
+
+use std::collections::BTreeMap;
+
+use super::market::HIGHEST;
+use super::{CURRENCY, Economy, Property, RESERVE, draw_below};
+use crate::ledger::{AccountId, Amount, Movement};
+use crate::matter::crew::Machine;
+use crate::matter::{Matter, PlaceId};
+use crate::people::setup::SHIFTS;
+use crate::people::{Offer, People, PersonId};
+use crate::random::Randomness;
+
+// A company losing money keeps this many days of wages at hand, or lets a team go.
+const CUSHION: u64 = 2;
+// The part of what a company holds above its starting money that its owner takes each day.
+const DIVIDEND: u64 = 10;
+// A wage moves by one part in this many, each day.
+const STEP: u64 = 50;
+
+impl Economy {
+    // What each company offers for each workplace, by rank of workplace.
+    pub(crate) fn offers(&self, people: &People) -> Vec<Offer> {
+        let workplaces = people.workplaces().iter();
+        workplaces
+            .map(|work| {
+                let firm = self.firm_of(work.machine);
+                Offer {
+                    shifts: firm.map_or(SHIFTS, |at| self.firms[at].shifts),
+                    wage: firm.map_or(0, |at| self.firms[at].wage.units()),
+                }
+            })
+            .collect()
+    }
+
+    // The morning of a day: wages, what owners take, the tax on savings, then help while the
+    // treasury has money.
+    pub(crate) fn pay(
+        &mut self,
+        matter: &mut Matter,
+        people: &People,
+        randomness: &mut Randomness,
+    ) {
+        let holders = holders(people);
+        for (rank, work) in people.workplaces().iter().enumerate() {
+            let (Some(firm), Some(held)) = (self.firm_of(work.machine), holders.get(&rank)) else {
+                continue;
+            };
+            let firm = &self.firms[firm];
+            let (account, wage) = (firm.account, firm.wage.units());
+            // Short of money, it shares what it has.
+            let count = u64::try_from(held.len()).expect("a team fits a number");
+            let each = wage.min(matter.money(account).units() / count);
+            for &(person, _) in held {
+                matter.transfer(&[money(account, self.purses[person.index()], each)]);
+            }
+        }
+        for at in 0..self.firms.len() {
+            let firm = &self.firms[at];
+            let (Some(owner), false) = (firm.owner, firm.closed) else {
+                continue;
+            };
+            let spare = matter
+                .money(firm.account)
+                .units()
+                .saturating_sub(self.working);
+            let purse = self.purses[owner.index()];
+            matter.transfer(&[money(firm.account, purse, spare / DIVIDEND)]);
+        }
+        self.tax(matter, people);
+        self.help(matter, people, randomness);
+    }
+
+    fn tax(&self, matter: &mut Matter, people: &People) {
+        for person in people.ids() {
+            let purse = self.purses[person.index()];
+            let above = matter.money(purse).units().saturating_sub(self.untaxed);
+            let sum = above * self.tax_percent / 100;
+            matter.transfer(&[money(purse, self.treasury, sum)]);
+        }
+    }
+
+    // Those without a post are given what they miss to buy their reserve, in an order drawn,
+    // as long as the treasury has money. Nothing else saves anyone.
+    fn help(&self, matter: &mut Matter, people: &People, randomness: &mut Randomness) {
+        let mut jobless: Vec<PersonId> = people
+            .ids()
+            .filter(|&id| people.person(id).job().is_none())
+            .collect();
+        for last in (1..jobless.len()).rev() {
+            jobless.swap(last, draw_below(randomness, last + 1));
+        }
+        for person in jobless {
+            let place = people.place_of(person);
+            let cost: u64 = people
+                .goods_taken(person)
+                .into_iter()
+                .map(|good| RESERVE * self.cheapest(matter, place, good))
+                .sum();
+            let purse = self.purses[person.index()];
+            let missing = cost.saturating_sub(matter.money(purse).units());
+            let sum = missing.min(matter.money(self.treasury).units());
+            matter.transfer(&[money(self.treasury, purse, sum)]);
+        }
+    }
+
+    // Each morning, each company with posts looks at its stock and its money: it raises or
+    // lowers its wage and the teams it wants. Returns the teams to dismiss.
+    pub(crate) fn review(&mut self, matter: &Matter, people: &People) -> Vec<(usize, u32)> {
+        let mut dismissed = Vec::new();
+        let holders = holders(people);
+        for (rank, work) in people.workplaces().iter().enumerate() {
+            let Some(at) = self.firm_of(work.machine) else {
+                continue;
+            };
+            let held = holders.get(&rank).map_or(0, |held| held.len() as u64);
+            let team = u64::from(work.crew);
+            let short = matter.is_short(work.machine);
+            let full = matter.is_full(work.machine);
+            let firm = &mut self.firms[at];
+            let wage = firm.wage.units();
+            let step = (wage / STEP).max(1);
+            let cash = matter.money(firm.account).units();
+            let losing = cash < firm.held_before && cash < self.working;
+            firm.held_before = cash;
+            let broke = losing && cash < wage.saturating_mul(held * CUSHION);
+            if losing {
+                firm.wage = Amount::new(wage.saturating_sub(step).max(1));
+            } else if held < team * u64::from(firm.shifts) {
+                firm.wage = Amount::new((wage + step).min(HIGHEST));
+            }
+            if (full || broke) && firm.shifts > 0 {
+                firm.shifts -= 1;
+                dismissed.push((rank, firm.shifts));
+            } else if short
+                && !losing
+                && firm.shifts < SHIFTS
+                && held >= team * u64::from(firm.shifts)
+                && cash >= wage.saturating_mul(held + team)
+            {
+                firm.shifts += 1;
+            }
+        }
+        self.reckon(matter, people);
+        dismissed
+    }
+
+    // What one unit costs each company to make: wages, and inputs at the price of its place.
+    pub(super) fn reckon(&mut self, matter: &Matter, people: &People) {
+        for work in people.workplaces() {
+            let Some(at) = self.firm_of(work.machine) else {
+                continue;
+            };
+            let (daily, batches, inputs) = match matter.recipe_of(work.machine) {
+                Some((recipe, batches)) => {
+                    let place = matter.place_of(work.machine);
+                    let inputs: u64 = recipe
+                        .inputs
+                        .iter()
+                        .map(|&(good, q)| q.units() * self.cheapest(matter, place, good))
+                        .sum();
+                    (matter.daily_output(work.machine), batches, inputs)
+                }
+                None => (matter.daily_output(work.machine), 0, 0),
+            };
+            let firm = &self.firms[at];
+            // One team is enough to keep a slow cycle going; more let a factory work longer.
+            let teams = u64::from(firm.shifts.max(1));
+            let wages = firm.wage.units() * u64::from(work.crew) * teams;
+            let made = match batches {
+                0 => daily,
+                _ => daily * teams / u64::from(SHIFTS),
+            };
+            let materials = inputs.saturating_mul(batches * teams / u64::from(SHIFTS));
+            let floor = wages.saturating_add(materials).div_ceil(made.max(1));
+            self.firms[at].floor = floor.clamp(1, HIGHEST);
+        }
+    }
+
+    fn firm_of(&self, machine: Machine) -> Option<usize> {
+        let mut firms = self.firms.iter();
+        firms.position(|firm| !firm.closed && firm.property == Property::Machine(machine))
+    }
+
+    // What one unit costs at the cheapest stall of a place, or at birth if it has none.
+    fn cheapest(&self, matter: &Matter, place: PlaceId, good: crate::ledger::GoodId) -> u64 {
+        let stalls = self.firms.iter().filter(|firm| {
+            firm.stores.get(&place).is_some_and(|&store| {
+                self.sells(matter, firm) == (place, good) && matter.held(store, good) > 0
+            })
+        });
+        let cheapest = stalls.map(|firm| firm.price.units()).min();
+        cheapest.unwrap_or(self.prices[good.index()].units())
+    }
+}
+
+fn money(from: AccountId, to: AccountId, sum: u64) -> Movement {
+    Movement::Pay {
+        from,
+        to,
+        currency: CURRENCY,
+        amount: Amount::new(sum),
+    }
+}
+
+// Who holds a post, by workplace, with their shift.
+fn holders(people: &People) -> BTreeMap<usize, Vec<(PersonId, u32)>> {
+    let mut holders: BTreeMap<usize, Vec<(PersonId, u32)>> = BTreeMap::new();
+    for id in people.ids() {
+        if let Some(job) = people.person(id).job() {
+            let held = holders.entry(job.workplace).or_default();
+            held.push((id, job.shift));
+        }
+    }
+    holders
+}
+
+#[cfg(test)]
+mod tests;
