@@ -1,15 +1,17 @@
-//! Bankruptcies and takeovers: a company that stays unable to pay a team closes and its goods
-//! are sold. An inhabitant with savings may then put them into its idle machine.
+//! Bankruptcies and takeovers: a company that stays unable to pay, a team for a machine or
+//! fuel for a ship, closes and its goods are sold. An inhabitant with savings may then put them
+//! into the idle machine or ship.
 
 use super::work::{CUSHION, holders};
 use super::{CURRENCY, Economy, Property};
 use crate::ledger::{Amount, GoodId, Movement, Quantity};
-use crate::matter::Matter;
 use crate::matter::crew::Machine;
+use crate::matter::ship::State;
+use crate::matter::{Matter, PlaceId, ShipId};
 use crate::people::setup::{SHIFTS, Workplace};
 use crate::people::{People, PersonId};
 
-// Days a company may stay without a team and without the money for one.
+// Days a company may stay idle without the money to work again.
 const GRACE: u32 = 28;
 
 impl Economy {
@@ -34,35 +36,111 @@ impl Economy {
                 self.close(Property::Machine(work.machine), matter);
             }
         }
+        self.fail_ships(matter);
+    }
+
+    // A ship fails at a quay, without the fuel of its longest way nor the money for it.
+    fn fail_ships(&mut self, matter: &mut Matter) {
+        for at in 0..self.firms.len() {
+            let firm = &self.firms[at];
+            let (Property::Ship(ship), false) = (firm.property, firm.closed) else {
+                continue;
+            };
+            let State::Docked(here) = matter.ships()[ship.index()].state() else {
+                continue;
+            };
+            let (tank, cost) = self.fuel_needed(matter, ship, here);
+            let stuck = matter.held(matter.hold(ship), matter.fuel(ship)) < tank
+                && matter.money(firm.account).units() < cost;
+            let firm = &mut self.firms[at];
+            if !stuck {
+                firm.days_broke = 0;
+                continue;
+            }
+            firm.days_broke += 1;
+            if firm.days_broke >= GRACE {
+                firm.floors.clear();
+                // What it holds goes ashore, to be sold.
+                matter.unload(ship, here);
+                self.close(Property::Ship(ship), matter);
+            }
+        }
+    }
+
+    // The fuel of the longest way from a place, and what it costs there.
+    fn fuel_needed(&self, matter: &Matter, ship: ShipId, here: PlaceId) -> (u64, u64) {
+        let system = matter.system(here);
+        let places = (0..matter.places().count()).map(PlaceId::new);
+        let longest = places
+            .filter(|&to| matter.system(to) == system)
+            .map(|to| matter.burns(ship, here, to))
+            .max();
+        let tank = longest.unwrap_or(0);
+        (
+            tank,
+            tank.saturating_mul(self.quote((here, matter.fuel(ship)))),
+        )
     }
 
     // Each machine without a company goes to the richest inhabitant who can pay a team and a
-    // day of inputs, if what it makes would sell for more than it costs.
+    // day of inputs, if the inputs are on sale and what it makes would sell for more than it
+    // costs. Each ship at a quay goes to the richest who can pay its fuel.
     pub(super) fn take_over(&mut self, matter: &mut Matter, people: &People) {
         for work in people.workplaces() {
-            if self.firm_of(work.machine).is_some() {
+            // A machine taken out of the world is nobody's to take.
+            if !matter.has_machine(work.machine) || self.firm_of(work.machine).is_some() {
                 continue;
             }
             let Some((person, sum, wage)) = self.taker(matter, people, work) else {
                 continue;
             };
-            let account = matter.open_account();
-            matter.transfer(&[Movement::Pay {
-                from: self.purses[person.index()],
-                to: account,
-                currency: CURRENCY,
-                amount: Amount::new(sum),
-            }]);
-            self.open(
-                Property::Machine(work.machine),
-                Some(person),
-                account,
-                matter,
-            );
+            self.buy(matter, Property::Machine(work.machine), person, sum);
             let firm = self.firms.last_mut().expect("just opened");
             firm.wage = Amount::new(wage);
             firm.shifts = 1;
         }
+        self.take_ships(matter, people);
+    }
+
+    fn take_ships(&mut self, matter: &mut Matter, people: &People) {
+        for ship in (0..matter.ships().len()).map(ShipId::new) {
+            let State::Docked(here) = matter.ships()[ship.index()].state() else {
+                continue;
+            };
+            let property = Property::Ship(ship);
+            let mut firms = self.firms.iter();
+            if firms.any(|firm| !firm.closed && firm.property == property) {
+                continue;
+            }
+            let Some((person, savings)) = self.richest(matter, people) else {
+                continue;
+            };
+            let (_, fuel) = self.fuel_needed(matter, ship, here);
+            let cargo = self.quote(matter.cargo_of(ship));
+            let wanted = fuel.saturating_add(cargo.saturating_mul(matter.capacity(ship)));
+            if savings > 0 && savings >= fuel {
+                self.buy(matter, property, person, savings.min(wanted));
+            }
+        }
+    }
+
+    // A new company, with the money its owner puts in. It gets nothing else.
+    fn buy(&mut self, matter: &mut Matter, property: Property, owner: PersonId, sum: u64) {
+        let account = matter.open_account();
+        matter.transfer(&[Movement::Pay {
+            from: self.purses[owner.index()],
+            to: account,
+            currency: CURRENCY,
+            amount: Amount::new(sum),
+        }]);
+        self.open(property, Some(owner), account, matter);
+    }
+
+    fn richest(&self, matter: &Matter, people: &People) -> Option<(PersonId, u64)> {
+        people
+            .ids()
+            .map(|id| (id, self.purse(matter, id).units()))
+            .max_by_key(|&(id, savings)| (savings, std::cmp::Reverse(id.index())))
     }
 
     // Who takes a machine over, what they put in and the wage that money can pay.
@@ -78,17 +156,21 @@ impl Economy {
         if dug_out {
             return None;
         }
-        let (person, savings) = people
-            .ids()
-            .map(|id| (id, self.purse(matter, id).units()))
-            .max_by_key(|&(id, savings)| (savings, std::cmp::Reverse(id.index())))?;
+        let place = matter.place_of(work.machine);
+        let unfed = matter.recipe_of(work.machine).is_some_and(|(recipe, _)| {
+            let mut inputs = recipe.inputs.iter();
+            inputs.any(|&(good, _)| self.on_sale(matter, place, good).is_none())
+        });
+        if unfed {
+            return None;
+        }
+        let (person, savings) = self.richest(matter, people)?;
         let team = u64::from(work.crew) * CUSHION;
         let inputs = self.inputs(matter, work.machine, self.batches(matter, work.machine));
         let wage = (savings.checked_sub(inputs)? / team).min(self.first_wage.units());
         if wage == 0 {
             return None;
         }
-        let place = matter.place_of(work.machine);
         let daily = matter.daily_output(work.machine);
         let revenue = self
             .quote((place, matter.output_of(work.machine)))

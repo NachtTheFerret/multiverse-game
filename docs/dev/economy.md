@@ -59,11 +59,11 @@ Each morning, before the market:
 
 ## Bankruptcies and takeovers
 
-- A company with a machine that has had no team nor the money for one for 28 days closes. What it
-  has left is sold at any price, for its owner.
-- The richest inhabitant who can pay a team for two days and a day of inputs takes the idle
-  machine over, if its output would sell for more than it costs. Nobody does it for free.
-- Companies with a ship do not fail: a ship has no worker to pay.
+- A company idle for 28 days without the money to work again closes: no team for a machine, no
+  fuel for a ship. What it has left is sold at any price, for its owner.
+- The richest inhabitant who can pay a team for two days and a day of inputs takes an idle
+  machine over, if its inputs are on sale and its output would sell for more than it costs. The
+  richest who can pay its fuel takes an idle ship. No spare part comes with it.
 
 ```sh
 just economy          # seed 42, one year, one line a month

@@ -244,7 +244,7 @@ impl Economy {
         on_sale.or_else(paid).unwrap_or_else(first)
     }
 
-    fn on_sale(&self, matter: &Matter, place: PlaceId, good: GoodId) -> Option<u64> {
+    pub(super) fn on_sale(&self, matter: &Matter, place: PlaceId, good: GoodId) -> Option<u64> {
         let stalls = self.firms.iter().filter(|firm| {
             let store = firm.stores.get(&place);
             store.is_some_and(|&store| matter.held(store, good) > 0)

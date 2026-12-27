@@ -2,17 +2,24 @@ use super::*;
 use crate::economy::FirmId;
 use crate::economy::setup::EconomySetup;
 use crate::matter::PlaceId;
-use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
+use crate::matter::setup::{
+    Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, ShipSetup, good,
+};
 use crate::matter::trip::Point;
+use crate::matter::upkeep::Upkeep;
 use crate::people::setup::{Home, Population, Workplace};
-use crate::time::SECONDS_PER_DAY;
+use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::world::World;
 
 const WELL: Machine = Machine::Extractor(0);
 
 // A well with a team of one, no post held, and its company left with nothing.
 fn idle(left: u64, savings: u64, price: u64) -> (Economy, Matter, People) {
-    let setup = Setup {
+    idle_in(well(left), WELL, savings, price)
+}
+
+fn well(left: u64) -> Setup {
+    Setup {
         goods: vec!["water".into()],
         places: vec![PlaceSetup {
             name: "planet".into(),
@@ -30,7 +37,10 @@ fn idle(left: u64, savings: u64, price: u64) -> (Economy, Matter, People) {
             cycle: SECONDS_PER_DAY,
         }],
         ..Setup::default()
-    };
+    }
+}
+
+fn idle_in(setup: Setup, machine: Machine, savings: u64, price: u64) -> (Economy, Matter, People) {
     let population = Population {
         inhabitants: 2,
         needs: Vec::new(),
@@ -43,7 +53,7 @@ fn idle(left: u64, savings: u64, price: u64) -> (Economy, Matter, People) {
             beds: 2,
         }],
         workplaces: vec![Workplace {
-            machine: WELL,
+            machine,
             at: Point::default(),
             crew: 1,
         }],
@@ -56,7 +66,7 @@ fn idle(left: u64, savings: u64, price: u64) -> (Economy, Matter, People) {
         untaxed: Amount::new(0),
         tax_percent: 0,
         upkeep: None,
-        prices: vec![Amount::new(price)],
+        prices: vec![Amount::new(price); setup.goods.len()],
     };
     let world = World::with_economy(3, setup, population, money).unwrap();
     let mut economy = world.economy().unwrap().clone();
@@ -133,4 +143,93 @@ fn takes_over_nothing_without_savings_profit_or_anything_to_dig() {
 
         assert_eq!(economy.firms.len(), 1, "{left} {savings} {price}");
     }
+}
+
+#[test]
+fn takes_over_no_machine_taken_out_of_the_world() {
+    let (mut economy, mut matter, people) = idle(1_000, 50, 100);
+    economy.close(Property::Machine(WELL), &mut matter);
+    matter.close(WELL, GameTime::from_seconds(0));
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(economy.firms.len(), 1);
+}
+
+#[test]
+fn a_takeover_creates_no_spare_part() {
+    let (mut economy, mut matter, people) = idle(1_000, 50, 100);
+    matter.wear_out(Upkeep {
+        part: good(0),
+        machine_days: 5,
+        ship_trips: 5,
+    });
+    economy.close(Property::Machine(WELL), &mut matter);
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(matter.held(matter.store_of(WELL), good(0)), 0);
+}
+
+#[test]
+fn takes_over_no_factory_whose_inputs_nobody_sells() {
+    let mut setup = well(1_000);
+    setup.goods.push("food".into());
+    setup.extractors.clear();
+    setup.recipes = vec![Recipe {
+        inputs: vec![(good(0), Quantity::new(1))],
+        output: (good(1), Quantity::new(1)),
+        duration: SECONDS_PER_DAY,
+    }];
+    setup.factories = vec![Factory {
+        place: PlaceId::new(0),
+        recipe: 0,
+    }];
+    let (mut economy, mut matter, people) = idle_in(setup, Machine::Factory(0), 50, 100);
+    economy.close(Property::Machine(Machine::Factory(0)), &mut matter);
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(economy.firms.len(), 1);
+}
+
+#[test]
+fn a_ship_without_fuel_nor_money_fails_and_savings_take_it_over() {
+    let mut setup = well(1_000);
+    setup.places.push(PlaceSetup {
+        name: "moon".into(),
+        system: "home".into(),
+        at: Point { x: 100, y: 0 },
+    });
+    setup.ships = vec![ShipSetup {
+        name: "mule".into(),
+        load_at: PlaceId::new(0),
+        unload_at: PlaceId::new(1),
+        good: good(0),
+        capacity: Quantity::new(10),
+        speed: 10,
+        fuel: good(0),
+        range: 100,
+    }];
+    let (mut economy, mut matter, people) = idle_in(setup, WELL, 50, 5);
+    // The well has its team again: only the ship is stuck.
+    economy.firms[0].shifts = 1;
+    let account = economy.firms[1].account;
+    let all = matter.money(account);
+    matter.transfer(&[Movement::Pay {
+        from: account,
+        to: economy.treasury,
+        currency: CURRENCY,
+        amount: all,
+    }]);
+    for _ in 0..GRACE {
+        economy.fail(&mut matter, &people);
+    }
+    assert!(economy.firms[1].is_closed());
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(economy.firms[2].property, Property::Ship(ShipId::new(0)));
+    assert!(matter.money(economy.firms[2].account).units() >= 5);
+    matter.check().unwrap();
 }

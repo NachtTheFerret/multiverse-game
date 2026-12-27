@@ -28,7 +28,7 @@ pub(super) struct Owned {
 }
 
 impl Matter {
-    pub(super) fn store_of(&self, machine: Machine) -> AccountId {
+    pub(crate) fn store_of(&self, machine: Machine) -> AccountId {
         let own = self.owned.machines.get(&machine).copied();
         own.unwrap_or_else(|| self.places[self.place_of(machine).index()].stock)
     }
