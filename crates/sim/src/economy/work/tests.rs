@@ -3,7 +3,7 @@ use super::super::setup::EconomySetup;
 use super::*;
 use crate::ledger::Quantity;
 use crate::matter::Matter;
-use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
+use crate::matter::setup::{Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, good};
 use crate::matter::trip::Point;
 use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
 use crate::people::setup::{Home, Population, Workplace};
@@ -269,4 +269,60 @@ fn gives_nothing_for_what_nobody_sells() {
     let world = world_on(0, 5, 1, rich, 10);
     let (economy, matter) = read(&world);
     assert_eq!(economy.treasury(matter), Amount::new(1_000));
+}
+
+#[test]
+fn an_owner_also_pays_a_day_of_inputs_to_a_starved_factory() {
+    let born = EconomySetup {
+        per_inhabitant: Amount::new(500),
+        prices: vec![Amount::new(1), Amount::new(3)],
+        ..economy()
+    };
+    let setup = Setup {
+        goods: vec!["water".into(), "food".into()],
+        places: vec![PlaceSetup {
+            name: "planet".into(),
+            system: "home".into(),
+            at: Point::default(),
+        }],
+        recipes: vec![Recipe {
+            inputs: vec![(good(0), Quantity::new(2))],
+            output: (good(1), Quantity::new(1)),
+            duration: SECONDS_PER_DAY / 4,
+        }],
+        factories: vec![Factory {
+            place: HOME,
+            recipe: 0,
+        }],
+        ..Setup::default()
+    };
+    let population = Population {
+        inhabitants: 1,
+        needs: Vec::new(),
+        sources: Vec::new(),
+        everyone: Vec::new(),
+        of_places: Vec::new(),
+        homes: vec![Home {
+            place: HOME,
+            at: Point::default(),
+            beds: 1,
+        }],
+        workplaces: vec![Workplace {
+            machine: Machine::Factory(0),
+            at: Point::default(),
+            crew: 1,
+        }],
+    };
+    let world = World::with_economy(3, setup, population, born).unwrap();
+    let mut economy = world.economy().unwrap().clone();
+    let mut matter = world.matter().clone();
+    economy.firms[0].shifts = 0;
+    let account = economy.firms[0].account;
+    matter.transfer(&[money(account, economy.treasury, 1_000)]);
+    assert!(matter.is_starved(Machine::Factory(0)));
+
+    economy.invest(&mut matter, world.people());
+
+    // Two days of wages, and four batches of two units of water at one.
+    assert_eq!(economy.cash(&matter, FirmId::new(0)), Amount::new(20 + 8));
 }
