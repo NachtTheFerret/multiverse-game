@@ -50,11 +50,17 @@ impl Matter {
     }
 
     // Only goods with an owner have to be sold: the others never pile up too high.
-    pub(super) fn is_full(&self, machine: Machine) -> bool {
+    pub(crate) fn is_full(&self, machine: Machine) -> bool {
         self.owned.machines.get(&machine).is_some_and(|&store| {
             let held = self.ledger.goods(store, self.output_of(machine)).units();
             held >= self.daily_output(machine).saturating_mul(DAYS_UNSOLD)
         })
+    }
+
+    // Whether less than a day of output is left to sell.
+    pub(crate) fn is_short(&self, machine: Machine) -> bool {
+        let store = self.store_of(machine);
+        self.held(store, self.output_of(machine)) < self.daily_output(machine)
     }
 
     pub(crate) fn daily_output(&self, machine: Machine) -> u64 {

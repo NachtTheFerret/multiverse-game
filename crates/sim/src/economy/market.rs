@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CURRENCY, Economy, Property, RESERVE, draw_below};
+use super::{CURRENCY, Economy, Firm, Property, RESERVE, draw_below};
 use crate::ledger::{AccountId, Amount, GoodId, Movement, Quantity};
 use crate::matter::{Matter, PlaceId};
 use crate::people::People;
@@ -13,7 +13,7 @@ use crate::random::Randomness;
 use crate::time::GameTime;
 
 // No price goes beyond: a century of scarcity must not overflow a sum.
-const HIGHEST: u64 = 1_000_000_000;
+pub(super) const HIGHEST: u64 = 1_000_000_000;
 // A price moves by one part in this many at each market.
 const STEP: u64 = 20;
 
@@ -141,12 +141,26 @@ impl Economy {
     // Dearer when everything went or someone was turned away, cheaper when most stayed.
     fn reprice(&mut self, seller: &Seller, unmet: bool) {
         let sold = seller.offered - seller.left;
+        let floor = self.firms[seller.firm].floor;
         let price = &mut self.firms[seller.firm].price;
         let step = (price.units() / STEP).max(1);
         if unmet || (seller.offered > 0 && seller.left == 0) {
             *price = Amount::new((price.units() + step).min(HIGHEST));
         } else if sold * 2 < seller.offered {
             *price = Amount::new(price.units().saturating_sub(step).max(1));
+        }
+        // Nothing is sold at a loss.
+        *price = Amount::new(price.units().max(floor));
+    }
+
+    // Where a company sells, and what.
+    pub(super) fn sells(&self, matter: &Matter, firm: &Firm) -> (PlaceId, GoodId) {
+        match firm.property {
+            Property::Machine(machine) => (matter.place_of(machine), matter.output_of(machine)),
+            Property::Ship(ship) => {
+                let route = matter.route(ship);
+                (route.unload_at, route.good)
+            }
         }
     }
 
@@ -155,13 +169,7 @@ impl Economy {
     fn sellers(&self, matter: &Matter) -> Stalls<Seller> {
         let mut stalls = Stalls::new();
         for (rank, firm) in self.firms.iter().enumerate() {
-            let (place, good) = match firm.property {
-                Property::Machine(machine) => (matter.place_of(machine), matter.output_of(machine)),
-                Property::Ship(ship) => {
-                    let route = matter.route(ship);
-                    (route.unload_at, route.good)
-                }
-            };
+            let (place, good) = self.sells(matter, firm);
             let store = firm.stores[&place];
             let offered = matter.held(store, good);
             if offered == 0 && firm.closed {

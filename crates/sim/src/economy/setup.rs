@@ -19,6 +19,12 @@ pub struct EconomySetup {
     pub treasury: Amount,
     /// What one unit of each good is first asked for, by rank of good.
     pub prices: Vec<Amount>,
+    /// What a company first pays each worker a day.
+    pub wage: Amount,
+    /// Savings an inhabitant keeps without paying tax on them.
+    pub untaxed: Amount,
+    /// The part of the savings above that which goes to the treasury each day, in percent.
+    pub tax_percent: u32,
 }
 
 /// Why an economy was refused.
@@ -40,6 +46,12 @@ impl EconomySetup {
     pub fn check(&self, goods: usize) -> Result<(), EconomyError> {
         if self.prices.len() != goods {
             return Err(EconomyError::Prices);
+        }
+        if !(1..=LARGEST).contains(&self.wage.units()) {
+            return Err(EconomyError::OutOfBounds("a wage"));
+        }
+        if self.tax_percent > 100 {
+            return Err(EconomyError::OutOfBounds("the tax"));
         }
         let price = |sum: &Amount| (1..=LARGEST).contains(&sum.units());
         if !self.prices.iter().all(price) {

@@ -27,6 +27,10 @@ accounts:
 matter:
     cargo run --release -p lab -- matter
 
+# Watch a year of prices, wages and posts
+economy:
+    cargo run --release -p lab -- economy
+
 # Prove that inhabitants live a year without anyone getting stuck
 people:
     cargo run --release -p lab -- people

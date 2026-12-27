@@ -68,6 +68,15 @@ impl People {
         longest.max(waiting)
     }
 
+    /// How long an inhabitant has now gone without something they need.
+    pub fn waiting_for(&self, id: PersonId, need: NeedId, now: GameTime) -> u64 {
+        let person = &self.persons[id.index()];
+        match person.demand(need) {
+            Some(_) if person.left.is_none() => person.needs.since(need, now),
+            _ => 0,
+        }
+    }
+
     // Takes everything that is due, where the inhabitant lives. What is missing is waited for.
     pub(super) fn consume(&mut self, id: PersonId, matter: &mut Matter, now: GameTime) {
         let person = &self.persons[id.index()];

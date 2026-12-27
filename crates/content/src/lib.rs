@@ -5,9 +5,11 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+pub use economy::load_economy;
 pub use people::load_inhabited;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use sim::economy::setup::EconomyError;
 use sim::ledger::Quantity;
 use sim::matter::PlaceId;
 use sim::matter::setup::{
@@ -18,6 +20,7 @@ use sim::people::setup::PopulationError;
 use sim::time::SECONDS_PER_DAY;
 use thiserror::Error;
 
+mod economy;
 mod needs;
 mod people;
 
@@ -72,6 +75,9 @@ pub enum ContentError {
     /// The world refuses what the files describe.
     #[error(transparent)]
     Setup(#[from] SetupError),
+    /// The world refuses the money.
+    #[error(transparent)]
+    Economy(#[from] EconomyError),
     /// The world refuses the inhabitants.
     #[error(transparent)]
     Population(#[from] PopulationError),
