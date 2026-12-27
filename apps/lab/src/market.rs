@@ -84,15 +84,21 @@ pub fn run(seed: u64, content: &Path) -> Result<String, MarketError> {
         whole.parts_made,
         cut.parts_made,
     );
-    let dearer = |cut: u64, whole: u64, percent: u64| cut * 100 >= whole * percent;
-    let metal = dearer(cut.metal_price, whole.metal_price, METAL_PERCENT);
-    let reaction = dearer(cut.parts_price, whole.parts_price, PARTS_DEARER_PERCENT)
-        || cut.parts_made * 100 <= whole.parts_made * PARTS_FEWER_PERCENT;
-    if metal && reaction {
+    if passes(&whole, &cut) {
         Ok(report + "PASSED: metal got dearer, then others reacted")
     } else {
         Err(MarketError::Unmet(report))
     }
+}
+
+// Against nothing, nothing is dearer nor fewer: a proof needs something to compare with.
+fn passes(whole: &Measure, cut: &Measure) -> bool {
+    let dearer = |cut: u64, whole: u64, percent: u64| whole > 0 && cut * 100 >= whole * percent;
+    let metal = dearer(cut.metal_price, whole.metal_price, METAL_PERCENT);
+    let fewer =
+        whole.parts_made > 0 && cut.parts_made * 100 <= whole.parts_made * PARTS_FEWER_PERCENT;
+    let parts_dearer = dearer(cut.parts_price, whole.parts_price, PARTS_DEARER_PERCENT);
+    metal && (parts_dearer || fewer)
 }
 
 fn watched(setup: &Setup) -> Result<Watched, MarketError> {
@@ -150,3 +156,6 @@ fn measure(
     }
     Ok(measure)
 }
+
+#[cfg(test)]
+mod tests;

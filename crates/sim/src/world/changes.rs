@@ -130,7 +130,7 @@ impl World {
         per_cycle: Quantity,
     ) -> Result<(), ChangeError> {
         let found = self.matter.set_yield(machine, per_cycle);
-        found.then_some(()).ok_or(ChangeError::UnknownMachine)
+        Ok(found.ok_or(ChangeError::UnknownMachine)??)
     }
 
     /// Takes a machine away. What it has started still ends.
