@@ -47,6 +47,14 @@ fn refuses_a_workplace_without_its_machine() {
 }
 
 #[test]
+fn refuses_a_workplace_with_both_a_good_and_a_recipe() {
+    let both = "recipe = \"metal\"\ngood = \"water\"";
+    let loaded = load_changed("both", r#"recipe = "metal""#, both);
+
+    assert!(matches!(loaded, Err(ContentError::Workplace { .. })));
+}
+
+#[test]
 fn refuses_inhabitants_the_world_refuses() {
     let loaded = load_changed("beds", "inhabitants = 500", "inhabitants = 601");
 

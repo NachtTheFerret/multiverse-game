@@ -66,32 +66,41 @@ pub fn load_inhabited(folder: &Path) -> Result<(Setup, Population), ContentError
     }
     let mut workplaces = Vec::new();
     for work in &people.workplace {
+        place(&work.place)?;
+        let refused = |rule| ContentError::Workplace {
+            place: work.place.clone(),
+            rule,
+        };
         let here = |name: &String| *name == work.place;
-        // Exactly one of the two says which machine it is.
-        let (machine, name) = match (&work.good, &work.recipe) {
+        let (found, name): (Vec<Machine>, _) = match (&work.good, &work.recipe) {
             (Some(good), None) => {
                 good_names.rank(good)?;
-                let found = system
-                    .deposit
-                    .iter()
-                    .position(|deposit| here(&deposit.place) && deposit.good == *good);
-                (found.map(Machine::Extractor), good)
+                let found = system.deposit.iter().enumerate();
+                let found = found
+                    .filter(|(_, deposit)| here(&deposit.place) && deposit.good == *good)
+                    .map(|(rank, _)| Machine::Extractor(rank));
+                (found.collect(), good)
             }
             (None, Some(recipe)) => {
                 recipe_names.rank(recipe)?;
-                let found = system
-                    .factory
-                    .iter()
-                    .position(|factory| here(&factory.place) && factory.recipe == *recipe);
-                (found.map(Machine::Factory), recipe)
+                let found = system.factory.iter().enumerate();
+                let found = found
+                    .filter(|(_, factory)| here(&factory.place) && factory.recipe == *recipe)
+                    .map(|(rank, _)| Machine::Factory(rank));
+                (found.collect(), recipe)
             }
-            _ => (None, &work.place),
+            _ => return Err(refused("name a good or a recipe, not both")),
         };
-        place(&work.place)?;
-        let machine = machine.ok_or_else(|| ContentError::Unknown {
-            kind: "machine",
-            name: format!("{name} at {}", work.place),
-        })?;
+        let machine = match found[..] {
+            [machine] => machine,
+            [] => {
+                return Err(ContentError::Unknown {
+                    kind: "machine",
+                    name: format!("{name} at {}", work.place),
+                });
+            }
+            _ => return Err(refused("match a single machine")),
+        };
         workplaces.push(Workplace {
             machine,
             at: Point {
