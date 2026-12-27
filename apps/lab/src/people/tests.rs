@@ -19,7 +19,13 @@ fn passes_a_year_with_the_content_of_the_repository() {
 fn fails_naming_who_goes_without_when_there_is_no_water() {
     let folder = std::env::temp_dir().join(format!("lab-people-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
-    for file in ["goods.toml", "recipes.toml", "system.toml", "people.toml"] {
+    for file in [
+        "goods.toml",
+        "recipes.toml",
+        "system.toml",
+        "people.toml",
+        "needs.toml",
+    ] {
         let text = fs::read_to_string(content_folder().join(file)).unwrap();
         // The two water deposits are the only ones this large.
         let text = text.replace("units = 1000000", "units = 0");
@@ -31,6 +37,6 @@ fn fails_naming_who_goes_without_when_there_is_no_water() {
 
     assert!(matches!(
         result,
-        Err(PeopleProofError::Without { what: "water", .. })
+        Err(PeopleProofError::Without { what, .. }) if what == "water"
     ));
 }

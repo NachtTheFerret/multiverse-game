@@ -1,5 +1,6 @@
-use super::needs::Need;
+use super::profile::{NeedId, NeedKind, Rhythm, Satisfaction, Source, SourceId};
 use super::setup::{Home, Population, Workplace};
+use super::sources::SourceError;
 use super::*;
 use crate::ledger::Quantity;
 use crate::matter::crew::Machine;
@@ -11,6 +12,12 @@ const PLANET: PlaceId = PlaceId::new(0);
 const WATER: usize = 0;
 const FOOD: usize = 1;
 const HOUR: u64 = 3_600;
+const THIRST: NeedId = NeedId::new(0);
+const HUNGER: NeedId = NeedId::new(1);
+const SLEEP: NeedId = NeedId::new(2);
+const BODY: SourceId = SourceId::new(0);
+const NO_SLEEP: SourceId = SourceId::new(1);
+const APPETITE: SourceId = SourceId::new(2);
 const WELL: Machine = Machine::Extractor(0);
 
 // A planet with a well and a farm, both extractors for the test, one block of homes a walk
@@ -39,12 +46,52 @@ fn setup() -> Setup {
     }
 }
 
+fn needs() -> Vec<NeedKind> {
+    let need = |name: &str, by, every: u64| NeedKind {
+        name: name.into(),
+        by,
+        every: every * HOUR,
+    };
+    vec![
+        need("water", Satisfaction::Take(good(WATER)), 20),
+        need("food", Satisfaction::Take(good(FOOD)), 20),
+        need("sleep", Satisfaction::Rest { lasts: 8 * HOUR }, 14),
+    ]
+}
+
+// Test sources, not game content.
+fn sources() -> Vec<Source> {
+    vec![
+        Source {
+            name: "body".into(),
+            gives: vec![THIRST, HUNGER, SLEEP],
+            ..Source::default()
+        },
+        Source {
+            name: "no sleep".into(),
+            removes: vec![SLEEP],
+            ..Source::default()
+        },
+        Source {
+            name: "appetite".into(),
+            rhythms: vec![Rhythm {
+                need: HUNGER,
+                every: -50,
+                lasts: 0,
+            }],
+            ..Source::default()
+        },
+    ]
+}
+
 fn population(inhabitants: u32) -> Population {
     let at_work = Point { x: 5_000, y: 0 };
     Population {
         inhabitants,
-        water: good(WATER),
-        food: good(FOOD),
+        needs: needs(),
+        sources: sources(),
+        everyone: vec![BODY],
+        of_places: Vec::new(),
         homes: vec![Home {
             place: PLANET,
             at: Point::default(),
@@ -184,7 +231,7 @@ fn someone_without_a_post_still_drinks_eats_and_sleeps() {
 
     for id in people.ids() {
         assert!(people.person(id).until() >= now);
-        for need in Need::ALL {
+        for need in [THIRST, HUNGER, SLEEP] {
             let longest = people.longest_without(id, need, now);
             assert!(longest <= 2 * SECONDS_PER_DAY, "{id:?} {need:?} {longest}");
         }
@@ -209,7 +256,7 @@ fn where_there_is_no_food_people_go_without() {
 
     let hungry = world
         .people()
-        .longest_without(PersonId::new(0), Need::Food, world.now());
+        .longest_without(PersonId::new(0), HUNGER, world.now());
     assert_eq!(hungry, 10 * SECONDS_PER_DAY);
 }
 
@@ -224,4 +271,89 @@ fn those_who_waited_are_served_as_soon_as_goods_arrive() {
 
     assert_eq!(waiting.matter().consumed(good(FOOD)), Quantity::new(0));
     assert_eq!(served.matter().consumed(good(FOOD)), Quantity::new(10));
+}
+
+fn rests(world: &World) -> usize {
+    let people = world.people();
+    people
+        .ids()
+        .filter(|&id| matches!(people.person(id).activity(), Activity::Resting { .. }))
+        .count()
+}
+
+// Runs hour by hour and counts the hours anybody was seen resting.
+fn hours_with_rest(world: &mut World, from: u64, to: u64) -> usize {
+    (from..to)
+        .filter(|&hour| {
+            world.run_until(hours(hour));
+            rests(world) > 0
+        })
+        .count()
+}
+
+#[test]
+fn whoever_a_source_frees_of_sleep_never_rests() {
+    let mut population = population(10);
+    population.everyone.push(NO_SLEEP);
+    let mut world = world(setup(), population, GameTime::START);
+
+    assert_eq!(hours_with_rest(&mut world, 1, 96), 0);
+}
+
+#[test]
+fn a_source_can_start_and_stop_during_a_life() {
+    let mut world = world(setup(), population(10), hours(48));
+    for id in world.people().ids() {
+        world.set_source(id, NO_SLEEP, true).unwrap();
+    }
+    // Nights already begun end first.
+    world.run_until(hours(60));
+    assert_eq!(hours_with_rest(&mut world, 61, 160), 0);
+
+    for id in world.people().ids() {
+        world.set_source(id, NO_SLEEP, false).unwrap();
+    }
+    assert!(hours_with_rest(&mut world, 161, 220) > 0);
+    // The time without the need does not count as going without.
+    let worst = world
+        .people()
+        .longest_without(PersonId::new(0), SLEEP, world.now());
+    assert!(worst < 2 * SECONDS_PER_DAY, "{worst}");
+}
+
+#[test]
+fn the_source_of_a_place_acts_on_whoever_lives_there() {
+    let mut world = world(setup(), population(10), GameTime::START);
+    let someone = PersonId::new(0);
+    let hunger = |world: &World| world.people().person(someone).profile()[1].every;
+
+    world.set_place_source(PLANET, APPETITE, true).unwrap();
+    assert_eq!(hunger(&world), 10 * HOUR);
+    world.set_place_source(PLANET, APPETITE, false).unwrap();
+    assert_eq!(hunger(&world), 20 * HOUR);
+}
+
+#[test]
+fn a_hungrier_inhabitant_eats_more_often() {
+    let mut hungry = population(10);
+    hungry.everyone.push(APPETITE);
+
+    let usual = world(setup(), population(10), hours(10 * 24));
+    let hungry = world(setup(), hungry, hours(10 * 24));
+
+    let eaten = |world: &World| world.matter().consumed(good(FOOD)).units();
+    assert!(eaten(&hungry) > eaten(&usual) * 3 / 2);
+}
+
+#[test]
+fn refuses_a_change_of_source_that_points_nowhere() {
+    let mut world = world(setup(), population(1), GameTime::START);
+
+    let nobody = world.set_source(PersonId::new(1), NO_SLEEP, true);
+    let nothing = world.set_source(PersonId::new(0), SourceId::new(9), true);
+    let nowhere = world.set_place_source(PlaceId::new(1), NO_SLEEP, true);
+
+    assert_eq!(nobody, Err(SourceError::UnknownPerson));
+    assert_eq!(nothing, Err(SourceError::UnknownSource));
+    assert_eq!(nowhere, Err(SourceError::UnknownPlace));
 }

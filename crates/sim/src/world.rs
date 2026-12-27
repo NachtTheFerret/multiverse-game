@@ -3,8 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::matter::setup::{Setup, SetupError};
-use crate::matter::{Matter, MatterEvent, Plan};
+use crate::matter::{Matter, MatterEvent, PlaceId, Plan};
+use crate::people::profile::SourceId;
 use crate::people::setup::{Population, PopulationError};
+use crate::people::sources::SourceError;
 use crate::people::{People, PersonId};
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
@@ -78,6 +80,29 @@ impl World {
             world.queue.schedule(world.now, Event::Person(person));
         }
         Ok(world)
+    }
+
+    /// Makes a source act, or stop acting, on an inhabitant, from their next decision.
+    pub fn set_source(
+        &mut self,
+        person: PersonId,
+        source: SourceId,
+        acts: bool,
+    ) -> Result<(), SourceError> {
+        self.people.set_source(person, source, acts, self.now)
+    }
+
+    /// Makes a source act, or stop acting, on whoever lives in a place.
+    pub fn set_place_source(
+        &mut self,
+        place: PlaceId,
+        source: SourceId,
+        acts: bool,
+    ) -> Result<(), SourceError> {
+        if place.index() >= self.matter.places().count() {
+            return Err(SourceError::UnknownPlace);
+        }
+        self.people.set_place_source(place, source, acts, self.now)
     }
 
     /// The inhabitants of the world.

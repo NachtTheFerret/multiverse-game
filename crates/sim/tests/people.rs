@@ -5,6 +5,8 @@ use sim::matter::PlaceId;
 use sim::matter::crew::Machine;
 use sim::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
 use sim::matter::trip::Point;
+use sim::people::PersonId;
+use sim::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
 use sim::people::setup::{Home, Population, Workplace};
 use sim::photo;
 use sim::time::{GameTime, SECONDS_PER_DAY, SECONDS_PER_YEAR};
@@ -39,8 +41,29 @@ fn born() -> World {
     };
     let population = Population {
         inhabitants: 40,
-        water: good(0),
-        food: good(1),
+        needs: ["water", "food"]
+            .iter()
+            .enumerate()
+            .map(|(rank, name)| NeedKind {
+                name: (*name).into(),
+                by: Satisfaction::Take(good(rank)),
+                every: 20 * 3_600,
+            })
+            .collect(),
+        sources: vec![
+            Source {
+                name: "body".into(),
+                gives: vec![NeedId::new(0), NeedId::new(1)],
+                ..Source::default()
+            },
+            Source {
+                name: "fasting".into(),
+                removes: vec![NeedId::new(1)],
+                ..Source::default()
+            },
+        ],
+        everyone: vec![SourceId::new(0)],
+        of_places: Vec::new(),
         homes: [-800, 900]
             .map(|x| Home {
                 place: planet,
@@ -59,16 +82,31 @@ fn born() -> World {
     World::with_inhabitants(42, setup, population).expect("a sound population")
 }
 
+// Every tenth inhabitant stops eating after a hundred days, at the same date in both worlds.
+fn run(world: &mut World, until: GameTime) {
+    let change = GameTime::from_seconds(100 * SECONDS_PER_DAY);
+    if world.now() < change && until >= change {
+        world.run_until(change);
+        for rank in (0..40).step_by(10) {
+            let person = PersonId::new(rank);
+            world
+                .set_source(person, SourceId::new(1), true)
+                .expect("both exist");
+        }
+    }
+    world.run_until(until);
+}
+
 #[test]
 fn a_world_with_people_on_the_way_reloads_and_ends_the_same() {
     let mut straight = born();
-    straight.run_until(END);
+    run(&mut straight, END);
 
     let mut world = born();
     let mut date = GameTime::START;
     while date < END {
         date = date.after(SECONDS_PER_DAY + 4321).min(END);
-        world.run_until(date);
+        run(&mut world, date);
         world.matter().check().unwrap();
         world = photo::load(&photo::take(&world)).unwrap();
     }

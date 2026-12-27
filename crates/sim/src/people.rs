@@ -7,16 +7,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::ledger::GoodId;
 use crate::matter::trip::{Point, Trip};
 use crate::matter::{Matter, PlaceId};
 use crate::random::Randomness;
 use crate::time::GameTime;
+use profile::{Demand, NeedId, NeedKind, Source, SourceId};
 use setup::{Home, Population, Workplace};
 
 pub mod day;
 pub mod needs;
+pub mod profile;
 pub mod setup;
+pub mod sources;
 
 /// An inhabitant, known by their rank at birth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -55,9 +57,11 @@ pub struct Job {
 /// What an inhabitant is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Activity {
-    /// Asleep at home.
-    Sleeping {
-        /// When they fell asleep.
+    /// Resting at home, to satisfy a need.
+    Resting {
+        /// The need.
+        need: NeedId,
+        /// When they started.
         since: GameTime,
     },
     /// Awake at home, with nothing to do.
@@ -77,6 +81,9 @@ pub struct Person {
     at: Spot,
     activity: Activity,
     until: GameTime,
+    // Sources of their own; those of their place are kept by place.
+    sources: BTreeSet<SourceId>,
+    profile: Vec<Demand>,
     needs: needs::Needs,
 }
 
@@ -96,6 +103,18 @@ impl Person {
         self.activity
     }
 
+    /// What they need, at their own rhythm.
+    pub fn profile(&self) -> &[Demand] {
+        &self.profile
+    }
+
+    pub(super) fn demand(&self, need: NeedId) -> Option<Demand> {
+        self.profile
+            .iter()
+            .copied()
+            .find(|demand| demand.need == need)
+    }
+
     /// When that ends, and they decide again.
     pub fn until(&self) -> GameTime {
         self.until
@@ -105,12 +124,14 @@ impl Person {
 /// Every inhabitant of the world.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct People {
-    goods: Option<(GoodId, GoodId)>,
+    kinds: Vec<NeedKind>,
+    sources: Vec<Source>,
+    of_places: BTreeSet<(PlaceId, SourceId)>,
     homes: Vec<Home>,
     workplaces: Vec<Workplace>,
     persons: Vec<Person>,
-    // Who is waiting at a place for something to drink or eat.
-    waiting: BTreeMap<(PlaceId, needs::Need), BTreeSet<PersonId>>,
+    // Who is waiting at a place for the good of a need.
+    waiting: BTreeMap<(PlaceId, NeedId), BTreeSet<PersonId>>,
 }
 
 impl People {
@@ -134,9 +155,9 @@ impl People {
         self.homes[self.persons[id.0].home].place
     }
 
-    /// The goods inhabitants drink and eat, if anyone was born.
-    pub fn consumed_goods(&self) -> Option<(GoodId, GoodId)> {
-        self.goods
+    /// Every need an inhabitant may have, by rank.
+    pub fn need_kinds(&self) -> &[NeedKind] {
+        &self.kinds
     }
 
     /// Where an inhabitant is inside their place, at a date of their present activity.
@@ -157,7 +178,7 @@ impl People {
         }
     }
 
-    // Everybody is born at home, rested, fed, and with a post if one is left in their place.
+    // Everybody is born at home, every need satisfied, and with a post if one is left in their place.
     // The population has been checked: there is a bed for each.
     pub(crate) fn born(
         population: Population,
@@ -165,19 +186,24 @@ impl People {
         randomness: &mut Randomness,
     ) -> Self {
         let mut people = Self {
-            goods: Some((population.water, population.food)),
+            kinds: population.needs,
+            sources: population.sources,
+            of_places: population.of_places.into_iter().collect(),
             homes: population.homes,
             workplaces: population.workplaces,
             persons: Vec::new(),
             waiting: BTreeMap::new(),
         };
-        people.house(population.inhabitants, randomness);
+        people.house(population.inhabitants, &population.everyone, randomness);
+        for id in people.ids() {
+            people.reprofile(id, GameTime::START);
+        }
         people.hire(matter, randomness);
         people
     }
 
     // Each newborn takes one of the free beds, any of them.
-    fn house(&mut self, inhabitants: u32, randomness: &mut Randomness) {
+    fn house(&mut self, inhabitants: u32, sources: &[SourceId], randomness: &mut Randomness) {
         let mut beds: Vec<usize> = (0..self.homes.len())
             .flat_map(|home| (0..self.homes[home].beds).map(move |_| home))
             .collect();
@@ -189,6 +215,8 @@ impl People {
                 at: Spot::Home(home),
                 activity: Activity::Free,
                 until: GameTime::START,
+                sources: sources.iter().copied().collect(),
+                profile: Vec::new(),
                 needs: needs::Needs::default(),
             });
         }

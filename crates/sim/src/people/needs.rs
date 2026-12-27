@@ -1,30 +1,14 @@
-//! Thirst, hunger and sleep, kept as the date each was last satisfied: nothing drifts hour by
-//! hour. The longest wait is remembered, so that a world can be judged.
+//! Needs as they are lived: each is kept as the date it was last satisfied, so nothing drifts
+//! hour by hour. The longest wait is remembered, so that a world can be judged.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::profile::{Demand, NeedId, Satisfaction};
 use super::{People, PersonId};
 use crate::matter::{Matter, PlaceId};
 use crate::time::GameTime;
-
-// Water and food are taken again once this long has passed: one of each a day.
-const DUE_AFTER: u64 = 20 * 3_600;
-
-/// Something an inhabitant cannot do without.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Need {
-    /// Thirst.
-    Water,
-    /// Hunger.
-    Food,
-    /// Sleep.
-    Rest,
-}
-
-impl Need {
-    /// Every need.
-    pub const ALL: [Self; 3] = [Self::Water, Self::Food, Self::Rest];
-}
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 struct Record {
@@ -32,54 +16,69 @@ struct Record {
     longest: u64,
 }
 
-// Everybody is born with every need just satisfied.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
-pub(super) struct Needs {
-    water: Record,
-    food: Record,
-    rest: Record,
+impl Record {
+    fn waited(&self, now: GameTime) -> u64 {
+        now.seconds() - self.last.seconds()
+    }
 }
 
+// A need is born just satisfied. A need once lost keeps its longest wait.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(super) struct Needs(BTreeMap<NeedId, Record>);
+
 impl Needs {
-    fn record(&self, need: Need) -> &Record {
-        match need {
-            Need::Water => &self.water,
-            Need::Food => &self.food,
-            Need::Rest => &self.rest,
-        }
+    pub(super) fn since(&self, need: NeedId, now: GameTime) -> u64 {
+        self.0.get(&need).map_or(0, |record| record.waited(now))
     }
 
-    pub(super) fn since(&self, need: Need, now: GameTime) -> u64 {
-        now.seconds() - self.record(need).last.seconds()
-    }
-
-    pub(super) fn satisfy(&mut self, need: Need, now: GameTime) {
-        let waited = self.since(need, now);
-        let record = match need {
-            Need::Water => &mut self.water,
-            Need::Food => &mut self.food,
-            Need::Rest => &mut self.rest,
-        };
-        record.longest = record.longest.max(waited);
+    pub(super) fn satisfy(&mut self, need: NeedId, now: GameTime) {
+        let record = self.0.entry(need).or_default();
+        record.longest = record.longest.max(record.waited(now));
         record.last = now;
+    }
+
+    // Follows a change of profile: a wait stops with its need, and starts with it.
+    pub(super) fn follow(&mut self, before: &[Demand], after: &[Demand], now: GameTime) {
+        let has = |demands: &[Demand], need| demands.iter().any(|demand| demand.need == need);
+        for demand in before {
+            if !has(after, demand.need) {
+                self.satisfy(demand.need, now);
+            }
+        }
+        for demand in after {
+            if !has(before, demand.need) {
+                self.0.entry(demand.need).or_default().last = now;
+            }
+        }
     }
 }
 
 impl People {
-    /// The longest an inhabitant has gone without something, up to now.
-    pub fn longest_without(&self, id: PersonId, need: Need, now: GameTime) -> u64 {
-        let needs = &self.persons[id.index()].needs;
-        needs.record(need).longest.max(needs.since(need, now))
+    /// The longest an inhabitant has gone without something they needed, up to now.
+    pub fn longest_without(&self, id: PersonId, need: NeedId, now: GameTime) -> u64 {
+        let person = &self.persons[id.index()];
+        let waiting = if person.demand(need).is_some() {
+            person.needs.since(need, now)
+        } else {
+            0
+        };
+        let longest = person.needs.0.get(&need).map_or(0, |record| record.longest);
+        longest.max(waiting)
     }
 
-    // Drinks and eats what is due, where the inhabitant lives. What is missing is waited for.
+    // Takes everything that is due, where the inhabitant lives. What is missing is waited for.
     pub(super) fn consume(&mut self, id: PersonId, matter: &mut Matter, now: GameTime) {
-        for need in [Need::Water, Need::Food] {
-            if self.persons[id.index()].needs.since(need, now) < DUE_AFTER {
-                continue;
-            }
-            let place = self.place_of(id);
-            if !self.take(id, need, matter, now) {
+        let person = &self.persons[id.index()];
+        let due: Vec<NeedId> = person
+            .profile
+            .iter()
+            .filter(|demand| person.needs.since(demand.need, now) >= demand.every)
+            .map(|demand| demand.need)
+            .collect();
+        let place = self.place_of(id);
+        for need in due {
+            let taken = matches!(self.kinds[need.index()].by, Satisfaction::Take(_));
+            if taken && !self.take(id, need, matter, now) {
                 self.waiting.entry((place, need)).or_default().insert(id);
             }
         }
@@ -87,12 +86,14 @@ impl People {
 
     // Goods reached a place: those who waited there for them are served, while there is enough.
     pub(crate) fn serve(&mut self, place: PlaceId, matter: &mut Matter, now: GameTime) {
-        for need in [Need::Water, Need::Food] {
+        for need in (0..self.kinds.len()).map(NeedId::new) {
             let Some(mut queue) = self.waiting.remove(&(place, need)) else {
                 continue;
             };
             while let Some(&id) = queue.first() {
-                if !self.take(id, need, matter, now) {
+                // Someone may have lost the need while they were waiting.
+                let wanted = self.persons[id.index()].demand(need).is_some();
+                if wanted && !self.take(id, need, matter, now) {
                     break;
                 }
                 queue.pop_first();
@@ -103,15 +104,9 @@ impl People {
         }
     }
 
-    fn take(&mut self, id: PersonId, need: Need, matter: &mut Matter, now: GameTime) -> bool {
-        let Some((water, food)) = self.goods else {
+    fn take(&mut self, id: PersonId, need: NeedId, matter: &mut Matter, now: GameTime) -> bool {
+        let Satisfaction::Take(good) = self.kinds[need.index()].by else {
             return false;
-        };
-        let good = match need {
-            Need::Water => water,
-            Need::Food => food,
-            // Sleep is not taken from a stock.
-            Need::Rest => return false,
         };
         let place = self.place_of(id);
         let taken = matter.consume(place, good);
