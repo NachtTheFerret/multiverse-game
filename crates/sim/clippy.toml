@@ -1,11 +1,22 @@
 # Applies to the sim crate only. It replaces the root file, so shared settings are repeated.
 allow-unwrap-in-tests = true
 
+# The files, network and process entries are the usual doors, not every one.
 disallowed-types = [
+    { path = "std::fs::File", reason = "the simulation has no file access" },
+    { path = "std::fs::OpenOptions", reason = "the simulation has no file access" },
+    { path = "std::net::TcpListener", reason = "the simulation has no network access" },
+    { path = "std::net::TcpStream", reason = "the simulation has no network access" },
+    { path = "std::net::UdpSocket", reason = "the simulation has no network access" },
+    { path = "std::process::Command", reason = "the simulation starts no process" },
     { path = "std::collections::HashMap", reason = "unstable iteration order breaks replays" },
     { path = "std::collections::HashSet", reason = "unstable iteration order breaks replays" },
 ]
 disallowed-methods = [
+    { path = "std::fs::read", reason = "the simulation has no file access" },
+    { path = "std::fs::read_to_string", reason = "the simulation has no file access" },
+    { path = "std::fs::write", reason = "the simulation has no file access" },
+    { path = "std::env::var", reason = "the simulation depends only on its inputs" },
     { path = "std::time::Instant::now", reason = "the simulation never reads the real clock" },
     { path = "std::time::SystemTime::now", reason = "the simulation never reads the real clock" },
 ]
