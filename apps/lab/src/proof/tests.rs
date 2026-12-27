@@ -28,3 +28,11 @@ fn reports_a_photo_file_it_cannot_write() {
     assert!(matches!(run(42, 1, &folder), Err(ProofError::File(_))));
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn fails_when_the_two_worlds_differ() {
+    assert!(matches!(
+        compare(&World::new(1), &World::new(2)),
+        Err(ProofError::Differ { .. })
+    ));
+}
