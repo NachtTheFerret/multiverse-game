@@ -157,3 +157,24 @@ fn raises_its_wage_while_posts_stay_empty() {
     let (economy, _) = read(&world);
     assert!(economy.firms()[0].wage().units() > 10);
 }
+
+#[test]
+fn keeps_no_team_it_cannot_pay() {
+    let poor = EconomySetup {
+        per_firm: Amount::new(25),
+        ..economy()
+    };
+    let world = world(3, 2, poor, 40);
+    let (economy, matter) = read(&world);
+    let cash = economy.cash(matter, FirmId::new(0)).units();
+    let wage = economy.firms()[0].wage().units();
+    assert!(cash >= wage * u64::try_from(posts(&world)).unwrap());
+}
+
+#[test]
+fn asks_no_less_than_what_a_unit_costs_to_make() {
+    // Ten a day to each of three workers for two units: nobody can sell under fifteen.
+    let world = world(3, 2, economy(), 3);
+    let (economy, _) = read(&world);
+    assert!(economy.firms()[0].price().units() >= 10);
+}

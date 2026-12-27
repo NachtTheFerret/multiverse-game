@@ -427,3 +427,29 @@ fn of_two_wanted_rests_the_most_urgent_wins() {
         );
     }
 }
+
+#[test]
+fn hires_for_the_best_paid_posts_first_and_only_the_teams_wanted() {
+    let mut population = population(2);
+    population.workplaces.push(Workplace {
+        machine: Machine::Extractor(1),
+        at: Point { x: 5_000, y: 0 },
+        crew: 2,
+    });
+    let mut plan = crate::matter::Plan::new(GameTime::START);
+    let ledger = crate::ledger::Ledger::default();
+    let matter = Matter::start(ledger, setup(), &population.teams(), &mut plan).unwrap();
+    let mut randomness = Randomness::new(1);
+    let mut people = People::born(population, &matter, &mut randomness);
+    people.dismiss(0, 0, &mut matter.clone());
+
+    let offer = |shifts, wage| Offer { shifts, wage };
+    people.hire(&matter, &[offer(3, 5), offer(1, 9)], &mut randomness);
+
+    let held: Vec<usize> = people
+        .ids()
+        .filter_map(|id| people.person(id).job())
+        .map(|job| job.workplace)
+        .collect();
+    assert_eq!(held, [1, 1]);
+}

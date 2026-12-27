@@ -93,12 +93,16 @@ impl Economy {
         }
         for person in jobless {
             let place = people.place_of(person);
+            let purse = self.purses[person.index()];
+            // What they keep at home already needs no help.
             let cost: u64 = people
                 .goods_taken(person)
                 .into_iter()
-                .map(|good| RESERVE * self.cheapest(matter, place, good))
+                .map(|good| {
+                    let wants = RESERVE.saturating_sub(matter.held(purse, good));
+                    wants * self.cheapest(matter, place, good)
+                })
                 .sum();
-            let purse = self.purses[person.index()];
             let missing = cost.saturating_sub(matter.money(purse).units());
             let sum = missing.min(matter.money(self.treasury).units());
             matter.transfer(&[money(self.treasury, purse, sum)]);
@@ -124,7 +128,9 @@ impl Economy {
             let cash = matter.money(firm.account).units();
             let losing = cash < firm.held_before && cash < self.working;
             firm.held_before = cash;
-            let broke = losing && cash < wage.saturating_mul(held * CUSHION);
+            // Short of today's wages, or soon to be.
+            let broke = cash < wage.saturating_mul(held)
+                || (losing && cash < wage.saturating_mul(held * CUSHION));
             if losing {
                 firm.wage = Amount::new(wage.saturating_sub(step).max(1));
             } else if held < team * u64::from(firm.shifts) {
@@ -168,12 +174,14 @@ impl Economy {
             // One team is enough to keep a slow cycle going; more let a factory work longer.
             let teams = u64::from(firm.shifts.max(1));
             let wages = firm.wage.units() * u64::from(work.crew) * teams;
-            let made = match batches {
-                0 => daily,
-                _ => daily * teams / u64::from(SHIFTS),
+            let floor = if batches == 0 {
+                wages.div_ceil(daily.max(1))
+            } else {
+                // A factory works only while its teams are there: keep the parts of a day whole.
+                let spent = (wages.saturating_mul(u64::from(SHIFTS)))
+                    .saturating_add(inputs.saturating_mul(batches * teams));
+                spent.div_ceil((daily * teams).max(1))
             };
-            let materials = inputs.saturating_mul(batches * teams / u64::from(SHIFTS));
-            let floor = wages.saturating_add(materials).div_ceil(made.max(1));
             self.firms[at].floor = floor.clamp(1, HIGHEST);
         }
     }
