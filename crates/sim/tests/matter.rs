@@ -14,6 +14,7 @@ fn setup() -> Setup {
     let units = Quantity::new;
     let place = |name: &str, x, y| PlaceSetup {
         name: name.into(),
+        system: "home".into(),
         at: Point { x, y },
     };
     Setup {

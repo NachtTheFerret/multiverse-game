@@ -13,6 +13,19 @@ Decision: [ADR 0004](../decisions/0004-matter-and-trips.md).
 `World::with_matter` builds a world from a `Setup`. `World::matter` reads it; `Matter::check`
 adds up the accounts and the deposits.
 
+## Content and proof
+
+`crates/content` reads `content/` (format in its README) into a `Setup` and refuses unknown
+names and keys.
+
+```sh
+just matter          # seed 42, one year
+just lab matter 7    # another seed
+```
+
+The lab runs the world of `content/` day by day, checks the totals each day and reports the ore
+dug, the metal made and where each ship is. `just proof` replays the same world.
+
 ## Adding a rule
 
 - Move goods only through the ledger, with a named source or sink.

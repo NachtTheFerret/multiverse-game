@@ -22,3 +22,7 @@ proof:
 # Prove that the accounts add up after a million random operations
 accounts:
     cargo run --release -p lab -- accounts
+
+# Prove that ore of the belt becomes metal on a planet
+matter:
+    cargo run --release -p lab -- matter

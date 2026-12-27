@@ -17,6 +17,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 sim = { path = "crates/sim" }
 thiserror = "2.0.24"
+toml = "1.2.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

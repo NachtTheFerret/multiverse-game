@@ -9,8 +9,9 @@ wants every movement to be visible in the world, of any vehicle or character.
 
 ## Decision
 
-- A place has fixed integer coordinates. The stock of a place and the hold of a ship are accounts
-  of the ledger, which joins the world and its photos (version 2).
+- A place belongs to a system, the future region of computation, and has fixed integer
+  coordinates. A ship stays within one system. The stock of a place and the hold of a ship are accounts
+  of the ledger, which joins the world and its photos (version 3).
 - A deposit is a finite reserve. An extractor takes from it, cycle after cycle. A factory uses up
   its inputs when a batch starts and makes its output when it ends.
 - No good changes place without a trip: two places and two dates. The position of the traveller is
@@ -19,6 +20,7 @@ wants every movement to be visible in the world, of any vehicle or character.
 - The duration of a trip is the distance over the speed of the ship. Its fuel is taken from the
   stock of the place it leaves, together with its cargo, or nothing is taken.
 - An idle factory or ship is woken when goods reach its place. Nothing is retried in a loop.
+- The files of `content/` are TOML, read with the `toml` crate and checked at load.
 - Until characters decide, a ship goes back and forth with one good.
 
 ```mermaid

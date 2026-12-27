@@ -24,6 +24,8 @@ pub fn good(number: usize) -> GoodId {
 pub struct PlaceSetup {
     /// Its name.
     pub name: String,
+    /// The system it belongs to, later the region that computes it.
+    pub system: String,
     /// Where it is.
     pub at: Point,
 }
@@ -170,6 +172,8 @@ impl Setup {
             require(ends && known(ship.good) && known(ship.fuel), "a ship")?;
             let fine = sound(ship.capacity.units()) && sound(ship.speed) && sound(ship.range);
             bound(fine && ship.load_at != ship.unload_at, "a ship")?;
+            let system = |place: PlaceId| &self.places[place.index()].system;
+            require(system(ship.load_at) == system(ship.unload_at), "a ship")?;
         }
         Ok(())
     }

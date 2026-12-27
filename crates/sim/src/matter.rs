@@ -95,6 +95,7 @@ pub enum MatterError {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Place {
     name: String,
+    system: String,
     at: Point,
     stock: AccountId,
     factories: Vec<usize>,
@@ -126,6 +127,7 @@ impl Matter {
             .into_iter()
             .map(|place| Place {
                 name: place.name,
+                system: place.system,
                 at: place.at,
                 stock: ledger.open_account(),
                 factories: Vec::new(),
@@ -195,6 +197,17 @@ impl Matter {
         self.places.iter().map(|place| place.name.as_str())
     }
 
+    /// The system a place belongs to.
+    pub fn system(&self, place: PlaceId) -> &str {
+        &self.places[place.index()].system
+    }
+
+    /// The good of that name.
+    pub fn good_named(&self, name: &str) -> Option<GoodId> {
+        let number = self.goods.iter().position(|good| good == name)?;
+        Some(setup::good(number))
+    }
+
     /// The name of a good.
     pub fn good_name(&self, good: GoodId) -> Option<&str> {
         self.goods.get(good.index()).map(String::as_str)
@@ -230,6 +243,11 @@ impl Matter {
                 trip.position(self.place_position(from), self.place_position(to), at)
             }
         }
+    }
+
+    /// What has been taken out of deposits since the birth of the world.
+    pub fn extracted(&self, good: GoodId) -> Quantity {
+        self.ledger.created(good, Source::Deposit)
     }
 
     /// What factories have made of a good since the birth of the world.

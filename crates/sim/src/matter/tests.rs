@@ -22,6 +22,7 @@ fn day(number: u64) -> GameTime {
 pub(crate) fn setup() -> Setup {
     let place = |name: &str, x| PlaceSetup {
         name: name.into(),
+        system: "home".into(),
         at: Point { x, y: 0 },
     };
     let deposit = |place, kind, left| Deposit {
