@@ -67,6 +67,10 @@ recipe = "food"
 place = "planet-two"
 recipe = "food"
 
+[[factory]]
+place = "planet-one"
+recipe = "parts"
+
 # `speed` is the distance covered in one hour, `range` the distance covered with one fuel.
 [[ship]]
 name = "hauler-one"

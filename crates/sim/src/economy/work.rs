@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::market::HIGHEST;
 use super::{CURRENCY, Economy, Property, RESERVE, draw_below};
-use crate::ledger::{AccountId, Amount, Movement};
+use crate::ledger::{AccountId, Amount, GoodId, Movement};
 use crate::matter::crew::Machine;
 use crate::matter::{Matter, PlaceId};
 use crate::people::setup::SHIFTS;
@@ -100,7 +100,8 @@ impl Economy {
                 .into_iter()
                 .map(|good| {
                     let wants = RESERVE.saturating_sub(matter.held(purse, good));
-                    wants * self.cheapest(matter, place, good)
+                    // Nothing on sale needs no money.
+                    wants * self.on_sale(matter, place, good).unwrap_or(0)
                 })
                 .sum();
             let missing = cost.saturating_sub(matter.money(purse).units());
@@ -109,9 +110,33 @@ impl Economy {
         }
     }
 
+    // The owner of a company with no team, whose goods are missed, puts savings back into it, if
+    // they can pay a team for a few days.
+    fn invest(&self, matter: &mut Matter, people: &People) {
+        for work in people.workplaces() {
+            let Some(firm) = self.firm_of(work.machine).map(|at| &self.firms[at]) else {
+                continue;
+            };
+            let Some(owner) = firm.owner else {
+                continue;
+            };
+            let idle = firm.shifts == 0 && !matter.is_starved(work.machine);
+            if !idle || !matter.is_short(work.machine) {
+                continue;
+            }
+            let needed = firm.wage.units() * u64::from(work.crew) * CUSHION;
+            let missing = needed.saturating_sub(matter.money(firm.account).units());
+            let purse = self.purses[owner.index()];
+            if matter.money(purse).units() >= missing {
+                matter.transfer(&[money(purse, firm.account, missing)]);
+            }
+        }
+    }
+
     // Each morning, each company with posts looks at its stock and its money: it raises or
     // lowers its wage and the teams it wants. Returns the teams to dismiss.
-    pub(crate) fn review(&mut self, matter: &Matter, people: &People) -> Vec<(usize, u32)> {
+    pub(crate) fn review(&mut self, matter: &mut Matter, people: &People) -> Vec<(usize, u32)> {
+        self.invest(matter, people);
         let mut dismissed = Vec::new();
         let holders = holders(people);
         for (rank, work) in people.workplaces().iter().enumerate() {
@@ -122,6 +147,7 @@ impl Economy {
             let team = u64::from(work.crew);
             let short = matter.is_short(work.machine);
             let full = matter.is_full(work.machine);
+            let starved = matter.is_starved(work.machine);
             let firm = &mut self.firms[at];
             let wage = firm.wage.units();
             let step = (wage / STEP).max(1);
@@ -136,16 +162,21 @@ impl Economy {
             } else if held < team * u64::from(firm.shifts) {
                 firm.wage = Amount::new((wage + step).min(HIGHEST));
             }
-            if (full || broke) && firm.shifts > 0 {
+            if (full || broke || starved) && firm.shifts > 0 {
                 firm.shifts -= 1;
                 dismissed.push((rank, firm.shifts));
             } else if short
+                && !starved
                 && !losing
                 && firm.shifts < SHIFTS
                 && held >= team * u64::from(firm.shifts)
                 && cash >= wage.saturating_mul(held + team)
             {
                 firm.shifts += 1;
+            } else if short && !starved && firm.shifts == 0 && held == 0 && cash >= team {
+                // Idle and short of money, it starts again with what it can pay.
+                firm.wage = Amount::new((cash / team).min(wage));
+                firm.shifts = 1;
             }
         }
         self.reckon(matter, people);
@@ -164,7 +195,7 @@ impl Economy {
                     let inputs: u64 = recipe
                         .inputs
                         .iter()
-                        .map(|&(good, q)| q.units() * self.cheapest(matter, place, good))
+                        .map(|&(good, q)| q.units() * self.cost_of(matter, place, good))
                         .sum();
                     (matter.daily_output(work.machine), batches, inputs)
                 }
@@ -182,7 +213,8 @@ impl Economy {
                     .saturating_add(inputs.saturating_mul(batches * teams));
                 spent.div_ceil((daily * teams).max(1))
             };
-            self.firms[at].floor = floor.clamp(1, HIGHEST);
+            let firm = &mut self.firms[at];
+            firm.floors.insert(firm.main, floor.clamp(1, HIGHEST));
         }
     }
 
@@ -191,15 +223,26 @@ impl Economy {
         firms.position(|firm| !firm.closed && firm.property == Property::Machine(machine))
     }
 
-    // What one unit costs at the cheapest stall of a place, or at birth if it has none.
-    fn cheapest(&self, matter: &Matter, place: PlaceId, good: crate::ledger::GoodId) -> u64 {
+    // What an input costs: on sale, else as last paid, else as at the start. A price asked for
+    // what nobody sells is not a cost.
+    fn cost_of(&self, matter: &Matter, place: PlaceId, good: GoodId) -> u64 {
+        let paid = || {
+            self.last
+                .get(&(place, good))
+                .map(|price| price.amount.units())
+        };
+        let first = || self.prices[good.index()].units();
+        let on_sale = self.on_sale(matter, place, good);
+        on_sale.or_else(paid).unwrap_or_else(first)
+    }
+
+    fn on_sale(&self, matter: &Matter, place: PlaceId, good: GoodId) -> Option<u64> {
         let stalls = self.firms.iter().filter(|firm| {
-            firm.stores.get(&place).is_some_and(|&store| {
-                self.sells(matter, firm) == (place, good) && matter.held(store, good) > 0
-            })
+            let store = firm.stores.get(&place);
+            store.is_some_and(|&store| matter.held(store, good) > 0)
+                && firm.asks.contains_key(&(place, good))
         });
-        let cheapest = stalls.map(|firm| firm.price.units()).min();
-        cheapest.unwrap_or(self.prices[good.index()].units())
+        stalls.map(|firm| firm.asks[&(place, good)]).min()
     }
 }
 

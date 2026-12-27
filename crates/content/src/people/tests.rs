@@ -43,7 +43,7 @@ fn loads_the_inhabitants_of_the_repository() {
     let (_, population) = load_inhabited(&repository_content()).unwrap();
 
     assert_eq!(population.inhabitants, 500);
-    assert_eq!(population.workplaces.len(), 5);
+    assert_eq!(population.workplaces.len(), 6);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn refuses_a_workplace_without_its_machine() {
         "people.toml",
         "machine",
         r#"recipe = "metal""#,
-        r#"recipe = "parts""#,
+        r#"recipe = "materials""#,
     );
 
     assert!(matches!(

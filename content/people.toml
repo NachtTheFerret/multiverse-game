@@ -65,3 +65,10 @@ recipe = "food"
 x = 0
 y = 500
 crew = 30
+
+[[workplace]]
+place = "planet-one"
+recipe = "parts"
+x = 2500
+y = 1500
+crew = 10

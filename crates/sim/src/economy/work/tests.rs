@@ -77,6 +77,7 @@ fn economy() -> EconomySetup {
         wage: Amount::new(10),
         untaxed: Amount::new(5),
         tax_percent: 50,
+        upkeep: None,
         prices: vec![Amount::new(1)],
     }
 }

@@ -17,7 +17,9 @@ owners there can be no price and no failure.
   buyers can pay.
 - Companies pay wages, pay their owner and can go bankrupt. An inhabitant with savings can take
   an idle machine over.
-- Machines and ships wear and use parts.
+- Machines and ships wear and use parts. Without one they go half as fast rather than stop: a
+  stop would let one missing factory kill the world.
+- An owner puts savings back into their idle company when its goods are missed.
 - Carriers decide from the prices they know, which may be old.
 - The amount of money is fixed at birth. A tax feeds a public treasury, which helps those without
   a post while it has money. Nothing else saves anyone.

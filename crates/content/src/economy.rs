@@ -6,6 +6,8 @@ use std::path::Path;
 use serde::Deserialize;
 use sim::economy::setup::EconomySetup;
 use sim::ledger::Amount;
+use sim::matter::setup::good;
+use sim::matter::upkeep::Upkeep;
 
 use super::{ContentError, Goods, Names, read};
 
@@ -18,7 +20,16 @@ struct Economy {
     wage: u64,
     untaxed: u64,
     tax_percent: u32,
+    upkeep: UpkeepFile,
     price: BTreeMap<String, u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpkeepFile {
+    part: String,
+    machine_days: u64,
+    ship_trips: u64,
 }
 
 /// Reads the money and first prices of the content. Every good needs a price.
@@ -44,6 +55,11 @@ pub fn load_economy(folder: &Path) -> Result<EconomySetup, ContentError> {
         wage: Amount::new(economy.wage),
         untaxed: Amount::new(economy.untaxed),
         tax_percent: economy.tax_percent,
+        upkeep: Some(Upkeep {
+            part: good(names.rank(&economy.upkeep.part)?),
+            machine_days: economy.upkeep.machine_days,
+            ship_trips: economy.upkeep.ship_trips,
+        }),
         prices: prices.collect::<Result<_, ContentError>>()?,
     };
     setup.check(goods.goods.len())?;

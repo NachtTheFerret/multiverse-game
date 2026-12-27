@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::crew::Machine;
 use super::setup::{self, Recipe};
-use super::ship::State;
+use super::upkeep::Upkeep;
 use super::{Matter, PlaceId, ShipId};
 use crate::ledger::{AccountId, GoodId, Movement, Quantity, Sink, Source};
 use crate::time::SECONDS_PER_DAY;
@@ -18,23 +18,13 @@ const DAYS_UNSOLD: u64 = 2;
 // The accounts of a machine or ship that has an owner.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct Owned {
-    machines: BTreeMap<Machine, AccountId>,
+    pub(super) machines: BTreeMap<Machine, AccountId>,
     ships: BTreeMap<ShipId, BTreeMap<PlaceId, AccountId>>,
     pub(super) pantries: BTreeMap<usize, AccountId>,
-}
-
-/// What a ship needs to work: where it goes, with what, and what it burns.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Route {
-    pub(crate) load_at: PlaceId,
-    pub(crate) unload_at: PlaceId,
-    pub(crate) good: GoodId,
-    pub(crate) capacity: u64,
-    pub(crate) fuel: GoodId,
-    /// Fuel burnt by one way.
-    pub(crate) burns: u64,
-    /// Whether it left the world.
-    pub(crate) gone: bool,
+    pub(super) upkeep: Option<Upkeep>,
+    // Runs of each machine and trips of each ship since its last part.
+    pub(super) runs: BTreeMap<Machine, u64>,
+    pub(super) trips: BTreeMap<ShipId, u64>,
 }
 
 impl Matter {
@@ -55,6 +45,24 @@ impl Matter {
             let held = self.ledger.goods(store, self.output_of(machine)).units();
             held >= self.daily_output(machine).saturating_mul(DAYS_UNSOLD)
         })
+    }
+
+    // Where a ship was first meant to sell, and what.
+    pub(crate) fn cargo_of(&self, ship: ShipId) -> (PlaceId, GoodId) {
+        let setup = self.ships[ship.index()].setup();
+        (setup.unload_at, setup.good)
+    }
+
+    pub(crate) fn capacity(&self, ship: ShipId) -> u64 {
+        self.ships[ship.index()].setup().capacity.units()
+    }
+
+    pub(crate) fn fuel(&self, ship: ShipId) -> GoodId {
+        self.ships[ship.index()].setup().fuel
+    }
+
+    pub(crate) fn goods(&self) -> impl Iterator<Item = GoodId> + use<> {
+        (0..self.goods.len()).map(setup::good)
     }
 
     // Whether less than a day of output is left to sell.
@@ -86,19 +94,29 @@ impl Matter {
         Some((recipe, (SECONDS_PER_DAY / recipe.duration).max(1)))
     }
 
-    pub(crate) fn route(&self, ship: ShipId) -> Route {
-        let ship = &self.ships[ship.index()];
-        let setup = ship.setup();
-        let from = self.place_position(setup.load_at);
-        let distance = from.distance(self.place_position(setup.unload_at));
-        Route {
-            load_at: setup.load_at,
-            unload_at: setup.unload_at,
-            good: setup.good,
-            capacity: setup.capacity.units(),
-            fuel: setup.fuel,
-            burns: distance.div_ceil(setup.range),
-            gone: matches!(ship.state(), State::Gone { .. }),
+    // The account a ship keeps its cargo, fuel and parts in.
+    pub(crate) fn hold(&self, ship: ShipId) -> AccountId {
+        self.ships[ship.index()].hold()
+    }
+
+    // Fuel burnt from one place to another.
+    pub(crate) fn burns(&self, ship: ShipId, from: PlaceId, to: PlaceId) -> u64 {
+        let way = self.place_position(from).distance(self.place_position(to));
+        way.div_ceil(self.ships[ship.index()].setup().range)
+    }
+
+    // What a ship puts ashore without going anywhere.
+    pub(crate) fn unload(&mut self, ship: ShipId, place: PlaceId) {
+        let (hold, store) = (self.hold(ship), self.ship_store(ship, place));
+        for number in 0..self.goods.len() {
+            let good = setup::good(number);
+            let quantity = self.ledger.goods(hold, good);
+            self.add(&[Movement::Deliver {
+                from: hold,
+                to: store,
+                good,
+                quantity,
+            }]);
         }
     }
 
@@ -115,10 +133,19 @@ impl Matter {
         store
     }
 
-    // A ship has an account at each end of its way.
+    pub(super) fn is_owned(&self, ship: ShipId) -> bool {
+        self.owned.ships.contains_key(&ship)
+    }
+
+    // A ship has an account to sell from at each place of its system.
     pub(crate) fn own_ship(&mut self, ship: ShipId) -> BTreeMap<PlaceId, AccountId> {
-        let route = self.route(ship);
-        let stores: BTreeMap<PlaceId, AccountId> = [route.load_at, route.unload_at]
+        let home = self.ships[ship.index()].setup().load_at;
+        let system = self.system(home).to_owned();
+        let places: Vec<PlaceId> = (0..self.places.len())
+            .map(PlaceId::new)
+            .filter(|&place| self.system(place) == system)
+            .collect();
+        let stores: BTreeMap<PlaceId, AccountId> = places
             .into_iter()
             .map(|place| (place, self.open_store(place)))
             .collect();

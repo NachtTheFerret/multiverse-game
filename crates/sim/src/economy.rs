@@ -13,15 +13,19 @@ use crate::matter::{Matter, PlaceId, ShipId};
 use crate::people::setup::SHIFTS;
 use crate::people::{People, PersonId};
 use crate::random::{Randomness, Stream};
+use haulage::{Course, News, Report};
 use market::Price;
 use setup::EconomySetup;
 
+mod haulage;
 pub mod market;
 pub mod setup;
 mod work;
 
 // What an inhabitant keeps at home of each thing they eat or drink.
 const RESERVE: u64 = 3;
+// The parts a machine or ship keeps at hand.
+const SPARES: u64 = 2;
 
 /// The only currency so far.
 pub const CURRENCY: CurrencyId = CurrencyId::new(0);
@@ -60,17 +64,22 @@ pub struct Firm {
     account: AccountId,
     // Its property left the world. The entry stays, as its trace, and sells what is left.
     closed: bool,
-    // What it asks for one unit of what it sells.
-    price: Amount,
+    // Where it mainly sells, and what.
+    main: (PlaceId, GoodId),
+    // What it asks for one unit, for each thing it sells somewhere.
+    asks: BTreeMap<(PlaceId, GoodId), u64>,
+    // It asks no less than what one unit cost it to make or to buy.
+    floors: BTreeMap<(PlaceId, GoodId), u64>,
     // Where its goods are.
     stores: BTreeMap<PlaceId, AccountId>,
     // What it pays each worker a day, and how many teams it wants.
     wage: Amount,
     shifts: u32,
-    // It asks no less than what one unit costs it to make.
-    floor: u64,
     // What it held at the last review, to know whether it loses money.
     held_before: u64,
+    // The trip a ship has in mind, and what it paid for the cargo it is loading.
+    course: Option<Course>,
+    spent: u64,
 }
 
 impl Firm {
@@ -94,9 +103,9 @@ impl Firm {
         self.shifts
     }
 
-    /// What it asks for one unit of what it sells.
+    /// What it asks for one unit of what it mainly sells.
     pub fn price(&self) -> Amount {
-        self.price
+        Amount::new(self.asks.get(&self.main).copied().unwrap_or(0))
     }
 
     /// Whether it closed, its machine or ship being gone.
@@ -116,6 +125,9 @@ pub struct Economy {
     prices: Vec<Amount>,
     // The last price paid for each good in each place.
     last: BTreeMap<(PlaceId, GoodId), Price>,
+    // The going price of each good in each place, sold there or not.
+    quotes: BTreeMap<(PlaceId, GoodId), u64>,
+    news: News,
     // What a company keeps to work with: its owner only takes from what is above.
     working: u64,
     first_wage: Amount,
@@ -161,12 +173,27 @@ impl Economy {
     ) -> Self {
         let inhabitants: Vec<PersonId> = people.ids().collect();
         let (purses, accounts) = birth[1..].split_at(inhabitants.len());
+        if let Some(upkeep) = setup.upkeep {
+            matter.wear_out(upkeep);
+        }
+        // Everyone starts from the same prices.
+        let mut today = BTreeMap::new();
+        let mut quotes = BTreeMap::new();
+        for place in (0..matter.places().count()).map(PlaceId::new) {
+            for good in matter.goods() {
+                let price = setup.prices[good.index()].units();
+                quotes.insert((place, good), price);
+                today.insert((place, good), Report { price, stock: 0 });
+            }
+        }
         let mut economy = Self {
             treasury: birth[0],
             purses: purses.to_vec(),
             firms: Vec::new(),
             prices: setup.prices,
             last: BTreeMap::new(),
+            quotes,
+            news: News::from([today]),
             working: setup.per_firm.units(),
             first_wage: setup.wage,
             untaxed: setup.untaxed.units(),
@@ -196,26 +223,49 @@ impl Economy {
         account: AccountId,
         matter: &mut Matter,
     ) {
-        let (stores, good) = match property {
+        let (stores, main) = match property {
             Property::Machine(machine) => {
                 let store = matter.own_machine(machine);
                 let place = matter.place_of(machine);
-                (BTreeMap::from([(place, store)]), matter.output_of(machine))
+                let main = (place, matter.output_of(machine));
+                self.spare_parts(matter, store);
+                (BTreeMap::from([(place, store)]), main)
             }
-            Property::Ship(ship) => (matter.own_ship(ship), matter.route(ship).good),
+            Property::Ship(ship) => {
+                let stores = matter.own_ship(ship);
+                self.spare_parts(matter, matter.hold(ship));
+                (stores, matter.cargo_of(ship))
+            }
         };
+        let asks = BTreeMap::from([(main, self.quote(main))]);
         self.firms.push(Firm {
             property,
             owner,
             account,
             closed: false,
-            price: self.prices[good.index()],
+            main,
+            asks,
+            floors: BTreeMap::new(),
             stores,
             wage: self.first_wage,
             shifts: SHIFTS,
-            floor: 1,
             held_before: matter.money(account).units(),
+            course: None,
+            spent: 0,
         });
+    }
+
+    // A new machine or ship starts with a couple of parts.
+    fn spare_parts(&self, matter: &mut Matter, account: AccountId) {
+        if let Some(upkeep) = matter.upkeep() {
+            matter.endow(account, upkeep.part, Quantity::new(SPARES));
+        }
+    }
+
+    // The going price of a good in a place.
+    fn quote(&self, key: (PlaceId, GoodId)) -> u64 {
+        let first = || self.prices[key.1.index()].units();
+        self.quotes.get(&key).copied().unwrap_or_else(first)
     }
 
     /// Every company, by rank.

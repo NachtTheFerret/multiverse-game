@@ -25,6 +25,7 @@ pub mod setup;
 pub mod ship;
 pub mod stores;
 pub mod trip;
+pub mod upkeep;
 
 /// A place, known by its rank in the setup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -178,7 +179,7 @@ impl Matter {
             .map(|ship| Ship::new(ship, ledger.open_account()))
             .collect();
         for (number, ship) in ships.iter().enumerate() {
-            let quay = ship.load_at().index();
+            let quay = ship.setup().load_at.index();
             places[quay].docked.insert(ShipId::new(number));
         }
         let mut matter = Self {
