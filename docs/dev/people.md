@@ -11,7 +11,9 @@ Decisions: [ADR 0005](../decisions/0005-inhabitants.md),
 | `people/profile.rs`     | Needs, sources and how sources act together         |
 | `people/sources.rs`     | Sources that start or stop during a life            |
 | `people/needs.rs`       | How long each need has waited, who waits for goods  |
-| `people.rs`             | The inhabitants, their housing and hiring           |
+| `people.rs`             | The inhabitants and their housing                   |
+| `people/hiring.rs`      | Who holds which post                                |
+| `people/changes.rs`     | Inhabitants who arrive or leave, posts that close   |
 | `matter/crew.rs`        | Machines that only run with their team              |
 | `matter/changes.rs`     | Machines and ships that arrive or leave             |
 | `world/changes.rs`      | The arrivals and departures a world accepts         |

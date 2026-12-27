@@ -57,6 +57,8 @@ impl People {
     /// The longest an inhabitant has gone without something they needed, up to now.
     pub fn longest_without(&self, id: PersonId, need: NeedId, now: GameTime) -> u64 {
         let person = &self.persons[id.index()];
+        // Nobody waits for anything once gone.
+        let now = person.left.map_or(now, |left| left.min(now));
         let waiting = if person.demand(need).is_some() {
             person.needs.since(need, now)
         } else {

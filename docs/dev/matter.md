@@ -31,3 +31,6 @@ dug, the metal made and where each ship is. `just proof` replays the same world.
 - Move goods only through the ledger, with a named source or sink.
 - If it adds goods to a place, call `wake` for that place.
 - Never retry on a timer: wait in the place and be woken.
+
+Machines and ships can also arrive and leave after birth: `matter/changes.rs`, decided in
+[ADR 0007](../decisions/0007-arrivals-and-departures.md).
