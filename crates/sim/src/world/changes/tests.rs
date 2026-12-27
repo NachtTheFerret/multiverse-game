@@ -289,7 +289,8 @@ fn whoever_left_while_waiting_is_not_served() {
     let mut world = born(8);
     // No water before the first cycle of the well ends: everybody waits from hour 20.
     world.run_until(hours(23));
-    let gone = world.people().ids().next().unwrap();
+    // The second of them is in the queue at that hour.
+    let gone = world.people().ids().nth(1).unwrap();
     world.remove_inhabitant(gone).unwrap();
 
     world.run_until(hours(25));
@@ -311,15 +312,16 @@ fn workers_of_a_closed_machine_go_home_before_their_new_post() {
     // The first shift is on its way to the well, the others are at home.
     world.run_until(GameTime::from_seconds(HOUR / 2));
     let on_the_way = workers(&world, 0);
-    world.run_until(hours(4));
+    // Taken away just before the day's hiring, while some are still far from home.
+    world.run_until(hours(23));
     let team = Team {
         at: Point { x: -5_000, y: 0 },
-        crew: 1,
+        crew: 2,
     };
     world.remove_machine(WELL).unwrap();
     world.add_extractor(extractor(1), Some(team)).unwrap();
 
-    for hour in 4..100 {
+    for hour in 23..100 {
         world.run_until(hours(hour));
         assert_eq!(world.matter().present(WELL), 0);
         for &id in &on_the_way {
@@ -344,4 +346,37 @@ fn whoever_was_walking_to_a_machine_that_closed_never_clocks_in() {
     world.run_until(hours(2));
 
     assert_eq!(world.matter().present(WELL), 0);
+}
+
+#[test]
+fn whoever_is_hired_while_still_at_a_closed_machine_walks_home_from_it() {
+    let mut world = born(8);
+    world.run_until(hours(23));
+    let there: Vec<PersonId> = workers(&world, 0)
+        .into_iter()
+        .filter(|&id| world.people().person(id).activity() == Activity::Working)
+        .collect();
+    let team = Team {
+        at: Point { x: -5_000, y: 0 },
+        crew: 2,
+    };
+    world.remove_machine(WELL).unwrap();
+    world.add_extractor(extractor(1), Some(team)).unwrap();
+
+    // The day's hiring comes before their shift ends.
+    world.run_until(hours(24));
+
+    assert!(!there.is_empty());
+    assert!(
+        there
+            .iter()
+            .any(|&id| world.people().person(id).job().is_some())
+    );
+    for id in there {
+        let activity = world.people().person(id).activity();
+        assert!(
+            matches!(activity, Activity::Travelling(trip) if trip.from == Spot::Work(0)),
+            "{activity:?}"
+        );
+    }
 }
