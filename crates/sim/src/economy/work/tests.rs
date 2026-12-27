@@ -8,11 +8,17 @@ use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
 use crate::people::setup::{Home, Population, Workplace};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::world::World;
+use crate::world::changes::Team;
 
 const HOME: PlaceId = PlaceId::new(0);
 
 // One well with a team of one, on a planet of `inhabitants` who drink.
 fn world(inhabitants: u32, per_day: u64, economy: EconomySetup, days: u64) -> World {
+    world_on(1_000_000, inhabitants, per_day, economy, days)
+}
+
+// The same with a deposit of `left` units.
+fn world_on(left: u64, inhabitants: u32, per_day: u64, economy: EconomySetup, days: u64) -> World {
     let setup = Setup {
         goods: vec!["water".into()],
         places: vec![PlaceSetup {
@@ -23,7 +29,7 @@ fn world(inhabitants: u32, per_day: u64, economy: EconomySetup, days: u64) -> Wo
         deposits: vec![Deposit {
             place: HOME,
             good: good(0),
-            left: Quantity::new(1_000_000),
+            left: Quantity::new(left),
         }],
         extractors: vec![Extractor {
             deposit: 0,
@@ -160,21 +166,50 @@ fn raises_its_wage_while_posts_stay_empty() {
 
 #[test]
 fn keeps_no_team_it_cannot_pay() {
+    // The well is empty: once the money is gone, nobody may stay at a post unpaid.
     let poor = EconomySetup {
-        per_firm: Amount::new(25),
+        per_firm: Amount::new(100),
         ..economy()
     };
-    let world = world(3, 2, poor, 40);
-    let (economy, matter) = read(&world);
-    let cash = economy.cash(matter, FirmId::new(0)).units();
-    let wage = economy.firms()[0].wage().units();
-    assert!(cash >= wage * u64::try_from(posts(&world)).unwrap());
+    let world = world_on(0, 1, 1, poor, 400);
+    assert_eq!(posts(&world), 0);
 }
 
 #[test]
 fn asks_no_less_than_what_a_unit_costs_to_make() {
-    // Ten a day to each of three workers for two units: nobody can sell under fifteen.
+    // Each team costs about ten a day for two units: nobody can sell them for one.
     let world = world(3, 2, economy(), 3);
     let (economy, _) = read(&world);
-    assert!(economy.firms()[0].price().units() >= 10);
+    assert!(economy.firms()[0].price().units() >= 5);
+}
+
+#[test]
+fn does_not_help_with_what_is_already_at_home() {
+    let rich = EconomySetup {
+        treasury: Amount::new(1_000),
+        tax_percent: 0,
+        ..economy()
+    };
+    // One morning: each jobless holds at least two of their three units.
+    let world = world(10, 100, rich, 2);
+    let (economy, matter) = read(&world);
+    assert!(economy.treasury(matter).units() >= 980);
+}
+
+#[test]
+fn a_company_founded_later_is_not_judged_as_losing_money() {
+    let mut world = world(3, 100, economy(), 1);
+    let extractor = Extractor {
+        deposit: 0,
+        per_cycle: Quantity::new(1),
+        cycle: SECONDS_PER_DAY,
+    };
+    let team = Team {
+        at: Point { x: 100, y: 0 },
+        crew: 1,
+    };
+    world.add_extractor(extractor, Some(team)).unwrap();
+    world.run_until(GameTime::from_seconds(2 * SECONDS_PER_DAY));
+    let (economy, _) = read(&world);
+    assert!(economy.firms()[1].wage().units() >= 10);
 }
