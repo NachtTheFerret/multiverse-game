@@ -280,6 +280,11 @@ impl Economy {
         &self.firms
     }
 
+    /// What a good is worth in a place today, sold there or not.
+    pub fn going_price(&self, place: PlaceId, good: GoodId) -> Amount {
+        Amount::new(self.quote((place, good)))
+    }
+
     /// The money of an inhabitant.
     pub fn purse(&self, matter: &Matter, person: PersonId) -> Amount {
         matter.money(self.purses[person.index()])

@@ -380,3 +380,27 @@ fn whoever_is_hired_while_still_at_a_closed_machine_walks_home_from_it() {
         );
     }
 }
+
+#[test]
+fn a_cut_mine_takes_less_from_then_on() {
+    let mut world = born(0);
+    world.add_extractor(extractor(1), None).unwrap();
+    world.run_until(GameTime::from_seconds(10 * SECONDS_PER_DAY));
+    let before = world.matter().extracted(good(1)).units();
+
+    world
+        .change_yield(Machine::Extractor(1), Quantity::new(50))
+        .unwrap();
+    world.run_until(GameTime::from_seconds(20 * SECONDS_PER_DAY));
+
+    assert_eq!(world.matter().extracted(good(1)).units(), before + 10 * 50);
+}
+
+#[test]
+fn only_a_mine_that_is_there_changes_its_yield() {
+    let mut world = born(0);
+    let gone = world.change_yield(Machine::Extractor(9), Quantity::new(1));
+    assert_eq!(gone, Err(ChangeError::UnknownMachine));
+    let factory = world.change_yield(Machine::Factory(0), Quantity::new(1));
+    assert_eq!(factory, Err(ChangeError::UnknownMachine));
+}

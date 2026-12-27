@@ -65,9 +65,30 @@ Each morning, before the market:
   machine over, if its inputs are on sale and its output would sell for more than it costs. The
   richest who can pay its fuel takes an idle ship. No spare part comes with it.
 
+## The proof and the run of ten years
+
 ```sh
 just economy          # seed 42, one year, one line a month
+just market           # two worlds, the ore mine cut in half in one
+just decade           # seed 42, ten years
 ```
+
+`lab market` runs a world for 182 days, cuts the ore mine of one of two identical copies and
+compares the next 90 days. It passes if metal gets at least 20% dearer and parts then get 10%
+dearer or 10% fewer are made. These thresholds were set before the first run.
+
+First results, on 2026-12-27:
+
+| Seed | Metal price, whole / cut | Parts made, whole / cut | Proof  |
+| ---- | ------------------------ | ----------------------- | ------ |
+| 42   | 75 / 75                  | 10 / 10                 | fails  |
+| 1    | 494 / 640                | 29 / 20                 | passes |
+| 7    | 168 / 188                | 28 / 20                 | fails  |
+
+- With seed 42 the mine digs about a tenth of what it could: ships rarely fetch its ore, so
+  halving it changes nothing (issue #35).
+- Over ten years with seed 42, nobody works any more after about seven years. The treasury holds
+  most of the money, and no inhabitant has enough left to take a company over (issue #36).
 
 ## Adding a rule
 
