@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::market::HIGHEST;
 use super::{CURRENCY, Economy, Property, RESERVE, draw_below};
-use crate::ledger::{AccountId, Amount, GoodId, Movement, Quantity};
+use crate::ledger::{AccountId, Amount, GoodId, Movement};
 use crate::matter::crew::Machine;
 use crate::matter::{Matter, PlaceId};
 use crate::people::setup::SHIFTS;
@@ -13,7 +13,7 @@ use crate::people::{Offer, People, PersonId};
 use crate::random::Randomness;
 
 // A company losing money keeps this many days of wages at hand, or lets a team go.
-const CUSHION: u64 = 2;
+pub(super) const CUSHION: u64 = 2;
 // The part of what a company holds above its starting money that its owner takes each day.
 const DIVIDEND: u64 = 10;
 // A wage moves by one part in this many, each day.
@@ -27,7 +27,8 @@ impl Economy {
             .map(|work| {
                 let firm = self.firm_of(work.machine);
                 Offer {
-                    shifts: firm.map_or(SHIFTS, |at| self.firms[at].shifts),
+                    // Without a company, nobody is wanted.
+                    shifts: firm.map_or(0, |at| self.firms[at].shifts),
                     wage: firm.map_or(0, |at| self.firms[at].wage.units()),
                 }
             })
@@ -124,15 +125,10 @@ impl Economy {
                 continue;
             }
             // A few days of wages, and for a factory a day of inputs.
-            let place = matter.place_of(work.machine);
-            let inputs: u64 = matter
+            let batches = matter
                 .recipe_of(work.machine)
-                .map_or(0, |(recipe, batches)| {
-                    let cost = |&(good, q): &(GoodId, Quantity)| {
-                        q.units() * self.cost_of(matter, place, good)
-                    };
-                    recipe.inputs.iter().map(cost).sum::<u64>() * batches
-                });
+                .map_or(0, |(_, batches)| batches);
+            let inputs = self.inputs(matter, work.machine, batches);
             let wages = firm.wage.units() * u64::from(work.crew) * CUSHION;
             let needed = wages.saturating_add(inputs);
             let missing = needed.saturating_sub(matter.money(firm.account).units());
@@ -147,6 +143,8 @@ impl Economy {
     // lowers its wage and the teams it wants. Returns the teams to dismiss.
     pub(crate) fn review(&mut self, matter: &mut Matter, people: &People) -> Vec<(usize, u32)> {
         self.invest(matter, people);
+        self.fail(matter, people);
+        self.take_over(matter, people);
         let mut dismissed = Vec::new();
         let holders = holders(people);
         for (rank, work) in people.workplaces().iter().enumerate() {
@@ -228,14 +226,14 @@ impl Economy {
         }
     }
 
-    fn firm_of(&self, machine: Machine) -> Option<usize> {
+    pub(super) fn firm_of(&self, machine: Machine) -> Option<usize> {
         let mut firms = self.firms.iter();
         firms.position(|firm| !firm.closed && firm.property == Property::Machine(machine))
     }
 
     // What an input costs: on sale, else as last paid, else as at the start. A price asked for
     // what nobody sells is not a cost.
-    fn cost_of(&self, matter: &Matter, place: PlaceId, good: GoodId) -> u64 {
+    pub(super) fn cost_of(&self, matter: &Matter, place: PlaceId, good: GoodId) -> u64 {
         let paid = || {
             self.last
                 .get(&(place, good))
@@ -266,7 +264,7 @@ fn money(from: AccountId, to: AccountId, sum: u64) -> Movement {
 }
 
 // Who holds a post, by workplace, with their shift.
-fn holders(people: &People) -> BTreeMap<usize, Vec<(PersonId, u32)>> {
+pub(super) fn holders(people: &People) -> BTreeMap<usize, Vec<(PersonId, u32)>> {
     let mut holders: BTreeMap<usize, Vec<(PersonId, u32)>> = BTreeMap::new();
     for id in people.ids() {
         if let Some(job) = people.person(id).job() {
