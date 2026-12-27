@@ -6,6 +6,12 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+rand_core.workspace = true
+rand_pcg.workspace = true
+rmp-serde.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

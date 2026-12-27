@@ -1,6 +1,7 @@
 # Developer guide
 
 - [Architecture](architecture.md): the parts and how they depend on each other.
+- [World time and replay](world-time.md): clock, events, chance and photos.
 - [Tests](tests.md): which ones exist and how to run them.
 - [Decisions](../decisions/README.md): why things are as they are.
 - [AGENTS.md](../../AGENTS.md): the rules. Read it before a first change.
@@ -21,6 +22,7 @@ just check
 | `just check`       | Everything CI runs: before each pull request |
 | `just check-rust`  | Format, clippy and Rust tests              |
 | `just check-web`   | Format, lint, types and TypeScript tests   |
-| `just lab`         | Run the lab                                |
+| `just proof`       | Prove that a world replays identically     |
+| `just lab`         | Run the lab, with its arguments            |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |
