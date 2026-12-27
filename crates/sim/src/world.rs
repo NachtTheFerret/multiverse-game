@@ -12,6 +12,8 @@ use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
+pub mod changes;
+
 const PULSES: u32 = 16;
 const LONGEST_WAIT: u32 = 86_400;
 const _: () = assert!(LONGEST_WAIT as u64 == SECONDS_PER_DAY);
@@ -24,6 +26,8 @@ enum Event {
     Matter(MatterEvent),
     // The end of what an inhabitant was doing: one per inhabitant is waiting at any time.
     Person(PersonId),
+    // Once a day, free posts are offered to those without one.
+    Hiring,
 }
 
 /// Everything that exists. Two worlds built from the same seed and run to the same date are equal.
@@ -79,6 +83,8 @@ impl World {
         for person in world.people.ids() {
             world.queue.schedule(world.now, Event::Person(person));
         }
+        let tomorrow = world.now.after(SECONDS_PER_DAY);
+        world.queue.schedule(tomorrow, Event::Hiring);
         Ok(world)
     }
 
@@ -143,6 +149,8 @@ impl World {
                 self.matter.apply(event, &mut plan);
                 self.settle(plan);
             }
+            // Whoever left has one last event waiting, which is dropped.
+            Event::Person(person) if self.people.person(person).left().is_some() => {}
             Event::Person(person) => {
                 let mut plan = Plan::new(self.now);
                 let next =
@@ -150,6 +158,11 @@ impl World {
                         .act(person, &mut self.matter, &mut self.randomness, &mut plan);
                 self.queue.schedule(next, Event::Person(person));
                 self.settle(plan);
+            }
+            Event::Hiring => {
+                self.people.hire(&self.matter, &mut self.randomness);
+                let tomorrow = self.now.after(SECONDS_PER_DAY);
+                self.queue.schedule(tomorrow, Event::Hiring);
             }
         }
         self.events_applied += 1;

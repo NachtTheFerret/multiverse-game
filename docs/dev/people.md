@@ -1,7 +1,8 @@
 # Inhabitants
 
 Decisions: [ADR 0005](../decisions/0005-inhabitants.md),
-[ADR 0006](../decisions/0006-sources-of-needs.md).
+[ADR 0006](../decisions/0006-sources-of-needs.md),
+[ADR 0007](../decisions/0007-arrivals-and-departures.md).
 
 | File (`crates/sim/src`) | Role                                                |
 | ----------------------- | --------------------------------------------------- |
@@ -12,6 +13,8 @@ Decisions: [ADR 0005](../decisions/0005-inhabitants.md),
 | `people/needs.rs`       | How long each need has waited, who waits for goods  |
 | `people.rs`             | The inhabitants, their housing and hiring           |
 | `matter/crew.rs`        | Machines that only run with their team              |
+| `matter/changes.rs`     | Machines and ships that arrive or leave             |
+| `world/changes.rs`      | The arrivals and departures a world accepts         |
 
 `World::with_inhabitants` builds a world from a `Setup` and a `Population`. `World::people`
 reads it; `longest_without` tells how long someone has gone without something.
@@ -24,6 +27,7 @@ it with the rest.
 ```sh
 just people          # seed 42, one year
 just lab people 7    # another seed: other homes and other habits
+just changes         # the same year with arrivals and departures, stopped and resumed
 ```
 
 The lab checks every day that the totals are exact, that everyone has something planned and
@@ -32,6 +36,7 @@ that nobody has gone more than two days without water, food or sleep. It fails n
 ## Adding a rule
 
 - Teams are hired whole: a machine never runs with part of its crew.
+- Ranks are never reused: mark what left, never erase it. Skip it where all are listed.
 - Draw from `Stream::People`.
 - A new source, or a new need satisfied in a known way, goes in `content/needs.toml`: no code.
 - What is taken goes through the ledger, with the sink `Living`; whoever finds nothing waits

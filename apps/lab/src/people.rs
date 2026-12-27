@@ -64,36 +64,47 @@ pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, PeopleProofEr
 
     for day in 1..=days {
         world.run_until(GameTime::from_seconds(day * SECONDS_PER_DAY));
-        let now = world.now();
-        world
-            .matter()
-            .check()
-            .map_err(|error| PeopleProofError::Wrong { day, error })?;
-        let people = world.people();
-        for id in people.ids() {
-            let person = id.index();
-            if people.person(id).until() < now {
-                return Err(PeopleProofError::NothingPlanned { day, person });
-            }
-            for (rank, worst) in worst.iter_mut().enumerate() {
-                let need = NeedId::new(rank);
-                let without = people.longest_without(id, need, now);
-                if without > LONGEST {
-                    return Err(PeopleProofError::Without {
-                        day,
-                        person,
-                        what: people.need_kinds()[rank].name.clone(),
-                        hours: without / SECONDS_PER_HOUR,
-                    });
-                }
-                *worst = without.max(*worst);
-            }
-        }
+        check_day(&world, day, &mut worst)?;
     }
     Ok(report(seed, days, &world, &worst))
 }
 
-fn report(seed: u64, days: u64, world: &World, worst: &[u64]) -> String {
+/// Checks that the totals are exact and that nobody is stuck, and keeps the longest waits.
+pub(crate) fn check_day(
+    world: &World,
+    day: u64,
+    worst: &mut [u64],
+) -> Result<(), PeopleProofError> {
+    let now = world.now();
+    world
+        .matter()
+        .check()
+        .map_err(|error| PeopleProofError::Wrong { day, error })?;
+    let people = world.people();
+    for id in people.ids() {
+        let person = id.index();
+        if people.person(id).until() < now {
+            return Err(PeopleProofError::NothingPlanned { day, person });
+        }
+        for (rank, worst) in worst.iter_mut().enumerate() {
+            let need = NeedId::new(rank);
+            let without = people.longest_without(id, need, now);
+            if without > LONGEST {
+                return Err(PeopleProofError::Without {
+                    day,
+                    person,
+                    what: people.need_kinds()[rank].name.clone(),
+                    hours: without / SECONDS_PER_HOUR,
+                });
+            }
+            *worst = without.max(*worst);
+        }
+    }
+    Ok(())
+}
+
+/// The report of a world that passed every day.
+pub(crate) fn report(seed: u64, days: u64, world: &World, worst: &[u64]) -> String {
     let (matter, people) = (world.matter(), world.people());
     let everyone = people.ids().count();
     let places: Vec<&str> = matter.places().collect();
@@ -109,6 +120,9 @@ fn report(seed: u64, days: u64, world: &World, worst: &[u64]) -> String {
     );
     for (rank, work) in people.workplaces().iter().enumerate() {
         let good = matter.output_of(work.machine);
+        if people.is_closed(rank) {
+            continue;
+        }
         writeln!(
             report,
             "{} at {}: {} of {} posts held",

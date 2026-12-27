@@ -10,7 +10,8 @@ impl Matter {
         // An empty deposit stops its extractor for good.
         let empty = self.deposits[machine.deposit].left.units() == 0;
         let cycle = machine.cycle;
-        if empty || !self.staffed(Machine::Extractor(extractor)) {
+        let gone = !self.has_machine(Machine::Extractor(extractor));
+        if empty || gone || !self.staffed(Machine::Extractor(extractor)) {
             return;
         }
         if self.digging.insert(extractor) {
@@ -39,7 +40,8 @@ impl Matter {
 
     // The inputs go into the machine at the start of a batch: all of them, or none.
     pub(super) fn start_batch(&mut self, factory: usize, plan: &mut Plan) {
-        if self.busy.contains(&factory) || !self.staffed(Machine::Factory(factory)) {
+        let machine = Machine::Factory(factory);
+        if self.busy.contains(&factory) || !self.has_machine(machine) || !self.staffed(machine) {
             return;
         }
         let machine = &self.factories[factory];

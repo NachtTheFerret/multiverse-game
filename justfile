@@ -30,3 +30,7 @@ matter:
 # Prove that inhabitants live a year without anyone getting stuck
 people:
     cargo run --release -p lab -- people
+
+# Prove that a world takes arrivals and departures during its life
+changes:
+    cargo run --release -p lab -- changes

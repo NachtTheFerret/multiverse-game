@@ -36,6 +36,7 @@ impl People {
         let person = self
             .persons
             .get_mut(id.index())
+            .filter(|person| person.left().is_none())
             .ok_or(SourceError::UnknownPerson)?;
         if acts {
             person.sources.insert(source);
@@ -60,10 +61,12 @@ impl People {
         } else {
             self.of_places.remove(&(place, source));
         }
-        for id in self.ids() {
-            if self.place_of(id) == place {
-                self.reprofile(id, now);
-            }
+        let here: Vec<PersonId> = self
+            .ids()
+            .filter(|&id| self.place_of(id) == place)
+            .collect();
+        for id in here {
+            self.reprofile(id, now);
         }
         Ok(())
     }
