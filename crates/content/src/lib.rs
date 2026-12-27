@@ -5,6 +5,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+pub use people::load_inhabited;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use sim::ledger::Quantity;
@@ -13,8 +14,11 @@ use sim::matter::setup::{
     Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, SetupError, ShipSetup, good,
 };
 use sim::matter::trip::Point;
+use sim::people::setup::PopulationError;
 use sim::time::SECONDS_PER_DAY;
 use thiserror::Error;
+
+mod people;
 
 const SECONDS_PER_HOUR: u64 = SECONDS_PER_DAY / 24;
 
@@ -56,6 +60,9 @@ pub enum ContentError {
     /// The world refuses what the files describe.
     #[error(transparent)]
     Setup(#[from] SetupError),
+    /// The world refuses the inhabitants.
+    #[error(transparent)]
+    Population(#[from] PopulationError),
 }
 
 #[derive(Deserialize)]

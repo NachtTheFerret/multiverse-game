@@ -46,12 +46,26 @@ per_day = 20
 [[deposit]]
 place = "planet-two"
 good = "water"
-units = 5000
-per_day = 5
+units = 1000000
+per_day = 1000
+
+[[deposit]]
+place = "planet-one"
+good = "water"
+units = 1000000
+per_day = 1000
 
 [[factory]]
 place = "planet-one"
 recipe = "metal"
+
+[[factory]]
+place = "planet-one"
+recipe = "food"
+
+[[factory]]
+place = "planet-two"
+recipe = "food"
 
 # `speed` is the distance covered in one hour, `range` the distance covered with one fuel.
 [[ship]]
