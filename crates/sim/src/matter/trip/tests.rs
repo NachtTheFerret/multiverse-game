@@ -6,8 +6,8 @@ fn at(x: i64, y: i64) -> Point {
 
 fn trip() -> Trip {
     Trip {
-        from: 0,
-        to: 1,
+        from: PlaceId::new(0),
+        to: PlaceId::new(1),
         departed: GameTime::from_seconds(100),
         arrives: GameTime::from_seconds(200),
     }

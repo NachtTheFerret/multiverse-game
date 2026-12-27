@@ -20,9 +20,36 @@ pub mod ship;
 pub mod trip;
 
 /// A place, known by its rank in the setup.
-pub type PlaceId = usize;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct PlaceId(usize);
+
+impl PlaceId {
+    /// The place of that rank.
+    pub const fn new(rank: usize) -> Self {
+        Self(rank)
+    }
+
+    /// Its rank, to look it up in the list of places.
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
+
 /// A ship, known by its rank in the setup.
-pub type ShipId = usize;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ShipId(usize);
+
+impl ShipId {
+    /// The ship of that rank.
+    pub const fn new(rank: usize) -> Self {
+        Self(rank)
+    }
+
+    /// Its rank, to look it up in the list of ships.
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
 
 /// What matter does at a date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,7 +133,7 @@ impl Matter {
             })
             .collect();
         for (number, factory) in setup.factories.iter().enumerate() {
-            places[factory.place].factories.push(number);
+            places[factory.place.index()].factories.push(number);
         }
         let ships: Vec<Ship> = setup
             .ships
@@ -114,7 +141,8 @@ impl Matter {
             .map(|ship| Ship::new(ship, ledger.open_account()))
             .collect();
         for (number, ship) in ships.iter().enumerate() {
-            places[ship.load_at()].docked.insert(number);
+            let quay = ship.load_at().index();
+            places[quay].docked.insert(ShipId::new(number));
         }
         let mut matter = Self {
             ledger,
@@ -132,7 +160,7 @@ impl Matter {
             matter.plan_extraction(extractor, plan);
         }
         for place in 0..matter.places.len() {
-            matter.wake(place, plan);
+            matter.wake(PlaceId::new(place), plan);
         }
         Ok(matter)
     }
@@ -147,10 +175,10 @@ impl Matter {
 
     // Goods reached a place: whatever waited there for them may start.
     fn wake(&mut self, place: PlaceId, plan: &mut Plan) {
-        for factory in self.places[place].factories.clone() {
+        for factory in self.places[place.index()].factories.clone() {
             self.start_batch(factory, plan);
         }
-        for ship in self.places[place].docked.clone() {
+        for ship in self.places[place.index()].docked.clone() {
             self.try_to_leave(ship, plan);
         }
     }
@@ -174,7 +202,7 @@ impl Matter {
 
     /// What a place holds of a good.
     pub fn stock(&self, place: PlaceId, good: GoodId) -> Quantity {
-        self.ledger.goods(self.places[place].stock, good)
+        self.ledger.goods(self.places[place.index()].stock, good)
     }
 
     /// Every ship, by number.
@@ -184,15 +212,22 @@ impl Matter {
 
     /// What a ship carries of a good.
     pub fn cargo(&self, ship: ShipId, good: GoodId) -> Quantity {
-        self.ledger.goods(self.ships[ship].hold(), good)
+        self.ledger.goods(self.ships[ship.index()].hold(), good)
     }
 
-    /// Where a ship is at a date: at its quay, or between the two ends of its trip.
+    /// Where a place is.
+    pub fn place_position(&self, place: PlaceId) -> Point {
+        self.places[place.index()].at
+    }
+
+    /// Where a ship is at a date of its present state: at its quay, or between the two ends of
+    /// its trip. It knows nothing of earlier or later trips.
     pub fn position(&self, ship: ShipId, at: GameTime) -> Point {
-        match self.ships[ship].state() {
-            ship::State::Docked(place) => self.places[place].at,
+        match self.ships[ship.index()].state() {
+            ship::State::Docked(place) => self.place_position(place),
             ship::State::Travelling(trip) => {
-                trip.position(self.places[trip.from].at, self.places[trip.to].at, at)
+                let (from, to) = (trip.from, trip.to);
+                trip.position(self.place_position(from), self.place_position(to), at)
             }
         }
     }
@@ -223,4 +258,4 @@ impl Matter {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

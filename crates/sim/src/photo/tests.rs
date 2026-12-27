@@ -70,3 +70,18 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
         )
     );
 }
+
+// The same for a world with places, machines and a ship on its way.
+#[test]
+fn keeps_the_fingerprint_of_a_known_world_with_matter_for_this_version() {
+    let mut world = World::with_matter(5, crate::matter::tests::setup()).unwrap();
+    world.run_until(GameTime::from_seconds(260_000));
+
+    assert_eq!(
+        (VERSION, fingerprint(&world).as_str()),
+        (
+            2,
+            "84f6fb78d166b537086c65fd442b9346d96559f4b868447091d1a4210fc4fae2"
+        )
+    );
+}

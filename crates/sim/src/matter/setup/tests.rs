@@ -9,7 +9,7 @@ fn sound() -> Setup {
         goods: vec!["ore".into(), "fuel".into()],
         places: vec![place("belt", 0), place("planet", 100)],
         deposits: vec![Deposit {
-            place: 0,
+            place: PlaceId::new(0),
             good: good(0),
             left: Quantity::new(10),
         }],
@@ -24,13 +24,13 @@ fn sound() -> Setup {
             duration: 60,
         }],
         factories: vec![Factory {
-            place: 1,
+            place: PlaceId::new(1),
             recipe: 0,
         }],
         ships: vec![ShipSetup {
             name: "mule".into(),
-            load_at: 0,
-            unload_at: 1,
+            load_at: PlaceId::new(0),
+            unload_at: PlaceId::new(1),
             good: good(0),
             capacity: Quantity::new(5),
             speed: 10,
@@ -48,6 +48,19 @@ fn refusal(change: impl FnOnce(&mut Setup)) -> Option<SetupError> {
 }
 
 #[test]
+fn refuses_batches_large_enough_to_overflow_a_total() {
+    use SetupError::OutOfBounds;
+    assert_eq!(
+        refusal(|setup| setup.recipes[0].output.1 = Quantity::new(BATCH + 1)),
+        Some(OutOfBounds("a recipe"))
+    );
+    assert_eq!(
+        refusal(|setup| setup.extractors[0].per_cycle = Quantity::new(BATCH + 1)),
+        Some(OutOfBounds("an extractor"))
+    );
+}
+
+#[test]
 fn accepts_a_sound_setup() {
     assert_eq!(sound().check(), Ok(()));
 }
@@ -56,7 +69,7 @@ fn accepts_a_sound_setup() {
 fn refuses_what_points_to_nothing() {
     use SetupError::Unknown;
     assert_eq!(
-        refusal(|setup| setup.deposits[0].place = 2),
+        refusal(|setup| setup.deposits[0].place = PlaceId::new(2)),
         Some(Unknown("a deposit"))
     );
     assert_eq!(
@@ -72,7 +85,7 @@ fn refuses_what_points_to_nothing() {
         Some(Unknown("a factory"))
     );
     assert_eq!(
-        refusal(|setup| setup.ships[0].unload_at = 2),
+        refusal(|setup| setup.ships[0].unload_at = PlaceId::new(2)),
         Some(Unknown("a ship"))
     );
 }
@@ -97,7 +110,7 @@ fn refuses_numbers_that_would_stop_or_fool_the_world() {
         Some(OutOfBounds("a ship"))
     );
     assert_eq!(
-        refusal(|setup| setup.ships[0].unload_at = 0),
+        refusal(|setup| setup.ships[0].unload_at = PlaceId::new(0)),
         Some(OutOfBounds("a ship"))
     );
 }
