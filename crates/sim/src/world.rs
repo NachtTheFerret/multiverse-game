@@ -2,8 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::economy::setup::{EconomyError, Money};
+use crate::economy::{Birth, Economy, Property};
+use crate::ledger::Ledger;
 use crate::matter::setup::{Setup, SetupError};
-use crate::matter::{Matter, MatterEvent, PlaceId, Plan};
+use crate::matter::{Matter, MatterEvent, PlaceId, Plan, ShipId};
 use crate::people::profile::SourceId;
 use crate::people::setup::{Population, PopulationError};
 use crate::people::sources::SourceError;
@@ -39,6 +42,7 @@ pub struct World {
     events_applied: u64,
     matter: Matter,
     people: People,
+    economy: Option<Economy>,
 }
 
 impl World {
@@ -51,6 +55,7 @@ impl World {
             events_applied: 0,
             matter: Matter::default(),
             people: People::default(),
+            economy: None,
         };
         for pulse in 0..PULSES {
             world.schedule_pulse(pulse);
@@ -62,7 +67,7 @@ impl World {
     pub fn with_matter(seed: u64, setup: Setup) -> Result<Self, SetupError> {
         let mut world = Self::new(seed);
         let mut plan = Plan::new(world.now);
-        world.matter = Matter::start(setup, &[], &mut plan)?;
+        world.matter = Matter::start(Ledger::default(), setup, &[], &mut plan)?;
         world.schedule_matter(plan);
         Ok(world)
     }
@@ -75,9 +80,52 @@ impl World {
         population: Population,
     ) -> Result<Self, PopulationError> {
         population.check(&setup)?;
+        Self::populated(seed, Ledger::default(), setup, population)
+    }
+
+    /// The same inhabited world with money: each machine and ship belongs to a company, run by
+    /// an inhabitant.
+    pub fn with_economy(
+        seed: u64,
+        setup: Setup,
+        population: Population,
+        money: Money,
+    ) -> Result<Self, EconomyError> {
+        money.check()?;
+        population.check(&setup)?;
+        let inhabitants =
+            usize::try_from(population.inhabitants).expect("a checked population fits an index");
+        let machines = setup.extractors.len() + setup.factories.len();
+        let ships = setup.ships.len();
+        let birth = Birth::new(money, inhabitants, machines + ships);
+        let accounts = birth.accounts().to_vec();
+        let mut world = Self::populated(seed, birth.ledger, setup, population)?;
+        let properties: Vec<Property> = world
+            .matter
+            .machines()
+            .map(Property::Machine)
+            .chain((0..ships).map(|rank| Property::Ship(ShipId::new(rank))))
+            .collect();
+        let everyone: Vec<PersonId> = world.people.ids().collect();
+        world.economy = Some(Economy::born(
+            &accounts,
+            &properties,
+            &everyone,
+            &mut world.randomness,
+        ));
+        Ok(world)
+    }
+
+    // The population has been checked.
+    fn populated(
+        seed: u64,
+        ledger: Ledger,
+        setup: Setup,
+        population: Population,
+    ) -> Result<Self, PopulationError> {
         let mut world = Self::new(seed);
         let mut plan = Plan::new(world.now);
-        world.matter = Matter::start(setup, &population.teams(), &mut plan)?;
+        world.matter = Matter::start(ledger, setup, &population.teams(), &mut plan)?;
         world.schedule_matter(plan);
         world.people = People::born(population, &world.matter, &mut world.randomness);
         for person in world.people.ids() {
@@ -109,6 +157,11 @@ impl World {
             return Err(SourceError::UnknownPlace);
         }
         self.people.set_place_source(place, source, acts, self.now)
+    }
+
+    /// The money and companies of the world, if it has any.
+    pub fn economy(&self) -> Option<&Economy> {
+        self.economy.as_ref()
     }
 
     /// The inhabitants of the world.

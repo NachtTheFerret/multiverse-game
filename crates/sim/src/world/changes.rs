@@ -52,17 +52,23 @@ impl World {
             .people
             .arrive(place, &mut self.randomness, self.now)
             .ok_or(ChangeError::NoBed)?;
+        if let Some(economy) = &mut self.economy {
+            economy.welcome(&mut self.matter);
+        }
         self.queue.schedule(self.now, Event::Person(id));
         Ok(id)
     }
 
     /// Someone leaves: their bed and post are free again.
     pub fn remove_inhabitant(&mut self, person: PersonId) -> Result<(), ChangeError> {
-        if self.people.leave(person, &mut self.matter, self.now) {
-            Ok(())
-        } else {
-            Err(ChangeError::UnknownPerson)
+        if !self.people.leave(person, &mut self.matter, self.now) {
+            return Err(ChangeError::UnknownPerson);
         }
+        if let Some(economy) = &mut self.economy {
+            let heirs: Vec<PersonId> = self.people.ids().collect();
+            economy.farewell(person, &mut self.matter, &heirs, &mut self.randomness);
+        }
+        Ok(())
     }
 
     /// Builds an extractor. With a team, it only runs once the team is hired.
