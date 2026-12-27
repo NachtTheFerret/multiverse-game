@@ -1,6 +1,6 @@
 # 0001. Monorepo layout
 
-Date: 2026-12-27. Status: proposed.
+Date: 2026-12-27. Status: accepted, built as empty shells.
 
 ## Context
 
