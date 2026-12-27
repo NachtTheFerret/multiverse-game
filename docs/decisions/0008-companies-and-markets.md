@@ -27,7 +27,7 @@ owners there can be no price and no failure.
 - A company goes bankrupt after 28 days idle without the money to work again: no team for a
   machine, no fuel for a ship.
 - Chosen while building, not confirmed by the owner: the 28 days, and that the richest
-  inhabitant takes over.
+  inhabitant takes over, a ship whether or not a trip would pay.
 - Carriers decide from the prices they know, which may be old.
 - The amount of money is fixed at birth. A tax feeds a public treasury, which helps those without
   a post while it has money. Nothing else saves anyone.
