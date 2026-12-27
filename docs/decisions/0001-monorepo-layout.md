@@ -14,7 +14,19 @@ One developer, a Rust simulation and a TypeScript browser app that share message
 - The server is one program, not several services.
 - `just check` is the single verification command.
 
-The diagram is in [the architecture page](../dev/architecture.md).
+```mermaid
+flowchart LR
+  lab["apps/lab"] --> sim["crates/sim"]
+  lab --> content["crates/content"]
+  server["apps/server"] --> sim
+  server --> content
+  server --> protocol["crates/protocol"]
+  content --> sim
+  protocol --> sim
+  web["apps/web"] -. generated types .-> protocol
+```
+
+Arrows mean "uses". The roles of the folders are in [the architecture page](../dev/architecture.md).
 
 ## Rejected
 

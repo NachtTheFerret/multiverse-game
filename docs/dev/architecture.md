@@ -23,7 +23,7 @@ flowchart LR
 | `crates/protocol` | Messages between server and browser               | 2     |
 | `apps/server`     | Runs the live world, serves players               | 2     |
 | `apps/web`        | Browser app                                       | 2     |
-| `content/`        | Game data (TOML)                                  |       |
+| `content/`        | Game data files                                  |       |
 | `packages/`       | Shared TypeScript                                 |       |
 | `tooling/`        | Shared configuration                              |       |
 | `scripts/`        | Repository scripts (git hooks)                    |       |

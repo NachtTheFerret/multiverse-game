@@ -1,3 +1,5 @@
+set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+
 # Full check, run locally and by CI
 check: check-rust check-web
 
