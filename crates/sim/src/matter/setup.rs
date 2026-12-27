@@ -135,10 +135,6 @@ impl Setup {
             return Err(SetupError::OutOfBounds("the list of goods"));
         }
         let known = |good: GoodId| good.index() < goods;
-        let sound = |number: u64| (1..=LARGEST).contains(&number);
-        let require = |found: bool, what| found.then_some(()).ok_or(SetupError::Unknown(what));
-        let bound = |fine: bool, what| fine.then_some(()).ok_or(SetupError::OutOfBounds(what));
-
         for place in &self.places {
             let near = |value: i64| (-FARTHEST..=FARTHEST).contains(&value);
             bound(near(place.at.x) && near(place.at.y), "a place")?;
@@ -151,10 +147,7 @@ impl Setup {
             bound(deposit.left.units() <= LARGEST, "a deposit")?;
         }
         for extractor in &self.extractors {
-            require(extractor.deposit < self.deposits.len(), "an extractor")?;
-            let per_cycle = (1..=BATCH).contains(&extractor.per_cycle.units());
-            let fine = sound(extractor.cycle) && per_cycle;
-            bound(fine, "an extractor")?;
+            check_extractor(extractor, self.deposits.len())?;
         }
         for recipe in &self.recipes {
             let mut used = recipe.inputs.iter().chain([&recipe.output]);
@@ -167,21 +160,59 @@ impl Setup {
             )?;
         }
         for factory in &self.factories {
-            let found = factory.place.index() < places && factory.recipe < self.recipes.len();
-            require(found, "a factory")?;
+            check_factory(factory, places, self.recipes.len())?;
         }
+        let systems: Vec<&str> = self.places.iter().map(|p| p.system.as_str()).collect();
         for ship in &self.ships {
-            let ends = ship.load_at.index() < places && ship.unload_at.index() < places;
-            require(ends && known(ship.good) && known(ship.fuel), "a ship")?;
-            let fine = sound(ship.capacity.units()) && sound(ship.speed) && sound(ship.range);
-            bound(fine && ship.load_at != ship.unload_at, "a ship")?;
-            let system = |place: PlaceId| &self.places[place.index()].system;
-            if system(ship.load_at) != system(ship.unload_at) {
-                return Err(SetupError::BetweenSystems);
-            }
+            check_ship(ship, goods, &systems)?;
         }
         Ok(())
     }
+}
+
+fn require(found: bool, what: &'static str) -> Result<(), SetupError> {
+    found.then_some(()).ok_or(SetupError::Unknown(what))
+}
+
+fn bound(fine: bool, what: &'static str) -> Result<(), SetupError> {
+    fine.then_some(()).ok_or(SetupError::OutOfBounds(what))
+}
+
+fn sound(number: u64) -> bool {
+    (1..=LARGEST).contains(&number)
+}
+
+// The checks of one machine or ship serve at birth and for those that arrive later.
+pub(super) fn check_extractor(extractor: &Extractor, deposits: usize) -> Result<(), SetupError> {
+    require(extractor.deposit < deposits, "an extractor")?;
+    let per_cycle = (1..=BATCH).contains(&extractor.per_cycle.units());
+    bound(sound(extractor.cycle) && per_cycle, "an extractor")
+}
+
+pub(super) fn check_factory(
+    factory: &Factory,
+    places: usize,
+    recipes: usize,
+) -> Result<(), SetupError> {
+    let found = factory.place.index() < places && factory.recipe < recipes;
+    require(found, "a factory")
+}
+
+// `systems` names the system of each place.
+pub(super) fn check_ship(
+    ship: &ShipSetup,
+    goods: usize,
+    systems: &[&str],
+) -> Result<(), SetupError> {
+    let ends = ship.load_at.index() < systems.len() && ship.unload_at.index() < systems.len();
+    let known = ship.good.index() < goods && ship.fuel.index() < goods;
+    require(ends && known, "a ship")?;
+    let fine = sound(ship.capacity.units()) && sound(ship.speed) && sound(ship.range);
+    bound(fine && ship.load_at != ship.unload_at, "a ship")?;
+    if systems[ship.load_at.index()] != systems[ship.unload_at.index()] {
+        return Err(SetupError::BetweenSystems);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! Runs worlds at accelerated speed, measures them and writes a report.
 
 mod accounts;
+mod changes;
 mod matter;
 mod people;
 mod proof;
@@ -9,7 +10,7 @@ use std::fmt::Display;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: lab <proof|accounts|matter|people> [seed]";
+const USAGE: &str = "usage: lab <proof|accounts|matter|people|changes> [seed]";
 const DEFAULT_SEED: u64 = 42;
 const YEARS: u64 = 100;
 const OPERATIONS: u64 = 1_000_000;
@@ -21,8 +22,13 @@ const PHOTO_PATH: &str = "target/lab/halfway.photo";
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (command, seed) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [command @ ("proof" | "accounts" | "matter" | "people")] => (command, Ok(DEFAULT_SEED)),
-        [command @ ("proof" | "accounts" | "matter" | "people"), seed] => (command, seed.parse()),
+        [command @ ("proof" | "accounts" | "matter" | "people" | "changes")] => {
+            (command, Ok(DEFAULT_SEED))
+        }
+        [
+            command @ ("proof" | "accounts" | "matter" | "people" | "changes"),
+            seed,
+        ] => (command, seed.parse()),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::FAILURE;
@@ -36,6 +42,7 @@ fn main() -> ExitCode {
         "accounts" => report(accounts::run(seed, OPERATIONS)),
         "matter" => report(matter::run(seed, MATTER_DAYS, Path::new(CONTENT))),
         "people" => report(people::run(seed, PEOPLE_DAYS, Path::new(CONTENT))),
+        "changes" => report(changes::run(seed, PEOPLE_DAYS, Path::new(CONTENT))),
         _ => report(proof::run(
             seed,
             YEARS,

@@ -84,6 +84,20 @@ pub enum PopulationError {
     TwoTeams,
 }
 
+fn near(at: Point) -> bool {
+    let close = |value: i64| (-FARTHEST..=FARTHEST).contains(&value);
+    close(at.x) && close(at.y)
+}
+
+// Posts that fit their place, at birth or added later.
+pub(crate) fn check_team(at: Point, crew: u32) -> Result<(), SetupError> {
+    if near(at) && (1..=MOST_PEOPLE).contains(&crew) {
+        Ok(())
+    } else {
+        Err(SetupError::OutOfBounds("a workplace"))
+    }
+}
+
 impl Population {
     /// Refuses a population that does not fit the world it is born in.
     pub fn check(&self, setup: &Setup) -> Result<(), PopulationError> {
@@ -92,10 +106,6 @@ impl Population {
             return Err(PopulationError::OutOfBounds("the number of inhabitants"));
         }
         self.check_profiles(setup)?;
-        let near = |at: Point| {
-            let close = |value: i64| (-FARTHEST..=FARTHEST).contains(&value);
-            close(at.x) && close(at.y)
-        };
         let mut beds: u64 = 0;
         for home in &self.homes {
             if home.place.index() >= setup.places.len() {
@@ -120,7 +130,7 @@ impl Population {
             if !found {
                 return Err(PopulationError::Unknown("a workplace"));
             }
-            if !near(workplace.at) || !(1..=MOST_PEOPLE).contains(&workplace.crew) {
+            if check_team(workplace.at, workplace.crew).is_err() {
                 return Err(PopulationError::OutOfBounds("a workplace"));
             }
             let mut before = self.workplaces[..number].iter();

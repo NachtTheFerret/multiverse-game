@@ -15,6 +15,7 @@ use setup::{Deposit, Extractor, Factory, Recipe, Setup, SetupError};
 use ship::Ship;
 use trip::Point;
 
+pub mod changes;
 pub mod crew;
 pub mod machine;
 pub mod setup;
@@ -129,6 +130,10 @@ pub struct Matter {
     digging: BTreeSet<usize>,
     // The machines which need a team; the others run by themselves.
     crews: BTreeMap<Machine, Crew>,
+    // Machines that left, and when. Their entries stay, as a trace.
+    closed: BTreeMap<Machine, GameTime>,
+    // Ships that leave once they arrive.
+    retiring: BTreeSet<ShipId>,
 }
 
 impl Matter {
@@ -179,6 +184,8 @@ impl Matter {
                 .iter()
                 .map(|&(machine, needed)| (machine, Crew::new(needed)))
                 .collect(),
+            closed: BTreeMap::new(),
+            retiring: BTreeSet::new(),
         };
         for extractor in 0..matter.extractors.len() {
             matter.plan_extraction(extractor, plan);
@@ -276,7 +283,9 @@ impl Matter {
     /// its trip. It knows nothing of earlier or later trips.
     pub fn position(&self, ship: ShipId, at: GameTime) -> Point {
         match self.ships[ship.index()].state() {
-            ship::State::Docked(place) => self.place_position(place),
+            ship::State::Docked(place) | ship::State::Gone { from: place, .. } => {
+                self.place_position(place)
+            }
             ship::State::Travelling(trip) => {
                 let (from, to) = (trip.from, trip.to);
                 trip.position(self.place_position(from), self.place_position(to), at)

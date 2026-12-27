@@ -6,6 +6,7 @@ use super::setup::ShipSetup;
 use super::trip::{self, Trip};
 use super::{Matter, MatterEvent, PlaceId, Plan, ShipId};
 use crate::ledger::{AccountId, Movement, Quantity, Sink};
+use crate::time::GameTime;
 
 /// Where a ship is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,6 +15,13 @@ pub enum State {
     Docked(PlaceId),
     /// On its way.
     Travelling(Trip),
+    /// Left the world.
+    Gone {
+        /// Where it was last.
+        from: PlaceId,
+        /// When.
+        since: GameTime,
+    },
 }
 
 /// A ship of the world.
@@ -38,6 +46,10 @@ impl Ship {
     /// Where it is.
     pub fn state(&self) -> State {
         self.state
+    }
+
+    pub(super) fn leave(&mut self, from: PlaceId, since: GameTime) {
+        self.state = State::Gone { from, since };
     }
 
     pub(super) fn load_at(&self) -> PlaceId {
@@ -105,8 +117,12 @@ impl Matter {
             good,
             quantity,
         }]);
-        self.ships[ship.index()].state = State::Docked(trip.to);
-        self.places[trip.to.index()].docked.insert(ship);
+        if self.retiring.remove(&ship) {
+            self.ships[ship.index()].leave(trip.to, plan.now);
+        } else {
+            self.ships[ship.index()].state = State::Docked(trip.to);
+            self.places[trip.to.index()].docked.insert(ship);
+        }
         self.wake(trip.to, plan);
     }
 }

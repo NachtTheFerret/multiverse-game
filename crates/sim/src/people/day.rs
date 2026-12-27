@@ -47,9 +47,21 @@ impl People {
         let now = plan.now();
         self.finish(id, matter, plan);
         self.consume(id, matter, now);
-        let (activity, until) = match self.persons[id.index()].job {
-            Some(job) => self.with_a_post(id, job, matter, randomness, now),
-            None => self.at_home(id, None, randomness, now),
+        let person = &self.persons[id.index()];
+        let (home, at, job) = (Spot::Home(person.home), person.at, person.job);
+        // Whoever is still in a building that is no longer their post goes home first.
+        let stranded = match at {
+            Spot::Work(rank) => job.is_none_or(|job| job.workplace != rank),
+            Spot::Home(_) => false,
+        };
+        let (activity, until) = if stranded {
+            let walk = trip::duration(self.spot(at).distance(self.spot(home)), SPEED);
+            self.travel(id, at, home, walk, now)
+        } else {
+            match job {
+                Some(job) => self.with_a_post(id, job, matter, randomness, now),
+                None => self.at_home(id, None, randomness, now),
+            }
         };
         let person = &mut self.persons[id.index()];
         person.activity = activity;
@@ -63,7 +75,9 @@ impl People {
         match person.activity {
             Activity::Travelling(trip) => {
                 person.at = trip.to;
-                if let Spot::Work(rank) = trip.to {
+                if let Spot::Work(rank) = trip.to
+                    && person.job.is_some_and(|job| job.workplace == rank)
+                {
                     matter.clock_in(self.workplaces[rank].machine, plan);
                 }
             }

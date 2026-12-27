@@ -308,14 +308,14 @@ fn whoever_a_source_frees_of_sleep_never_rests() {
 #[test]
 fn a_source_can_start_and_stop_during_a_life() {
     let mut world = world(setup(), population(10), hours(48));
-    for id in world.people().ids() {
+    for id in world.people().ids().collect::<Vec<_>>() {
         world.set_source(id, NO_SLEEP, true).unwrap();
     }
     // Nights already begun end first.
     world.run_until(hours(60));
     assert_eq!(hours_with_rest(&mut world, 61, 160), 0);
 
-    for id in world.people().ids() {
+    for id in world.people().ids().collect::<Vec<_>>() {
         world.set_source(id, NO_SLEEP, false).unwrap();
     }
     assert!(hours_with_rest(&mut world, 161, 220) > 0);
@@ -369,11 +369,11 @@ fn whoever_stops_needing_something_while_waiting_is_not_served_before_it_is_due_
     setup.extractors[FOOD].cycle = 3 * SECONDS_PER_DAY;
     let mut world = world(setup, population(10), hours(50));
     let fasting = SourceId::new(3);
-    for id in world.people().ids() {
+    for id in world.people().ids().collect::<Vec<_>>() {
         world.set_source(id, fasting, true).unwrap();
     }
     world.run_until(hours(60));
-    for id in world.people().ids() {
+    for id in world.people().ids().collect::<Vec<_>>() {
         world.set_source(id, fasting, false).unwrap();
     }
 

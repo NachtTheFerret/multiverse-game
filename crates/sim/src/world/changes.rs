@@ -1,0 +1,142 @@
+//! What can arrive in a world, or leave it, after its birth. A refused change changes nothing.
+
+use thiserror::Error;
+
+use super::{Event, World};
+use crate::matter::crew::Machine;
+use crate::matter::setup::{Extractor, Factory, SetupError, ShipSetup};
+use crate::matter::trip::Point;
+use crate::matter::{PlaceId, Plan, ShipId};
+use crate::people::PersonId;
+use crate::people::setup::{Workplace, check_team};
+
+/// Why an arrival or a departure was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum ChangeError {
+    /// No place has that rank.
+    #[error("there is no such place")]
+    UnknownPlace,
+    /// Nobody of that rank is there.
+    #[error("there is no such inhabitant")]
+    UnknownPerson,
+    /// No machine of that rank is there.
+    #[error("there is no such machine")]
+    UnknownMachine,
+    /// No ship of that rank is there.
+    #[error("there is no such ship")]
+    UnknownShip,
+    /// Every bed of the place is taken.
+    #[error("there is no free bed in this place")]
+    NoBed,
+    /// The machine or ship itself is refused.
+    #[error(transparent)]
+    Refused(#[from] SetupError),
+}
+
+/// The posts a new machine comes with.
+#[derive(Debug, Clone, Copy)]
+pub struct Team {
+    /// Where the machine stands inside its place.
+    pub at: Point,
+    /// Workers it needs at once.
+    pub crew: u32,
+}
+
+impl World {
+    /// Someone new moves into a place and decides at once what to do.
+    pub fn add_inhabitant(&mut self, place: PlaceId) -> Result<PersonId, ChangeError> {
+        if place.index() >= self.matter.places().count() {
+            return Err(ChangeError::UnknownPlace);
+        }
+        let id = self
+            .people
+            .arrive(place, &mut self.randomness, self.now)
+            .ok_or(ChangeError::NoBed)?;
+        self.queue.schedule(self.now, Event::Person(id));
+        Ok(id)
+    }
+
+    /// Someone leaves: their bed and post are free again.
+    pub fn remove_inhabitant(&mut self, person: PersonId) -> Result<(), ChangeError> {
+        if self.people.leave(person, &mut self.matter, self.now) {
+            Ok(())
+        } else {
+            Err(ChangeError::UnknownPerson)
+        }
+    }
+
+    /// Builds an extractor. With a team, it only runs once the team is hired.
+    pub fn add_extractor(
+        &mut self,
+        extractor: Extractor,
+        team: Option<Team>,
+    ) -> Result<Machine, ChangeError> {
+        let crew = checked(team)?;
+        let mut plan = Plan::new(self.now);
+        let machine = self.matter.add_extractor(extractor, crew, &mut plan)?;
+        self.open(machine, team);
+        self.settle(plan);
+        Ok(machine)
+    }
+
+    /// Builds a factory. With a team, it only runs once the team is hired.
+    pub fn add_factory(
+        &mut self,
+        factory: Factory,
+        team: Option<Team>,
+    ) -> Result<Machine, ChangeError> {
+        let crew = checked(team)?;
+        let mut plan = Plan::new(self.now);
+        let machine = self.matter.add_factory(factory, crew, &mut plan)?;
+        self.open(machine, team);
+        self.settle(plan);
+        Ok(machine)
+    }
+
+    fn open(&mut self, machine: Machine, team: Option<Team>) {
+        if let Some(Team { at, crew }) = team {
+            self.people.open_posts(Workplace { machine, at, crew });
+        }
+    }
+
+    /// Takes a machine away. What it has started still ends.
+    pub fn remove_machine(&mut self, machine: Machine) -> Result<(), ChangeError> {
+        if !self.matter.has_machine(machine) {
+            return Err(ChangeError::UnknownMachine);
+        }
+        self.people.close_posts(machine, &mut self.matter);
+        self.matter.close(machine, self.now);
+        Ok(())
+    }
+
+    /// Puts a new ship at the quay where it loads.
+    pub fn add_ship(&mut self, ship: ShipSetup) -> Result<ShipId, ChangeError> {
+        let mut plan = Plan::new(self.now);
+        let id = self.matter.add_ship(ship, &mut plan)?;
+        self.settle(plan);
+        Ok(id)
+    }
+
+    /// Takes a ship away, at once if it is at a quay, else once it has delivered.
+    pub fn remove_ship(&mut self, ship: ShipId) -> Result<(), ChangeError> {
+        if self.matter.remove_ship(ship, self.now) {
+            Ok(())
+        } else {
+            Err(ChangeError::UnknownShip)
+        }
+    }
+}
+
+// The size of the team, 0 without one.
+fn checked(team: Option<Team>) -> Result<u32, ChangeError> {
+    match team {
+        Some(team) => {
+            check_team(team.at, team.crew)?;
+            Ok(team.crew)
+        }
+        None => Ok(0),
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -75,6 +75,7 @@ pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, MatterProofEr
         let at = matter.position(number, world.now());
         let state = match ship.state() {
             State::Docked(place) => format!("waits at {}", names[place.index()]),
+            State::Gone { from, .. } => format!("left from {}", names[from.index()]),
             State::Travelling(trip) => format!(
                 "goes from {} to {}, arrives on day {}",
                 names[trip.from.index()],
