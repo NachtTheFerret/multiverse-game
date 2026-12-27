@@ -47,21 +47,24 @@ pub fn run(seed: u64, years: u64, photo_path: &Path) -> Result<String, ProofErro
     let mut resumed = photo::load(&fs::read(photo_path)?)?;
     resumed.run_until(end);
 
-    let expected = photo::fingerprint(&straight);
-    let found = photo::fingerprint(&resumed);
-    if expected != found {
-        return Err(ProofError::Differ {
-            straight: expected,
-            resumed: found,
-        });
-    }
+    let expected = compare(&straight, &resumed)?;
     Ok(format!(
         "seed {seed}, {years} years, {events} events\n\
          in one go:           {expected}\n\
-         stopped and resumed: {found}\n\
+         stopped and resumed: {expected}\n\
          PASSED: both worlds are identical",
         events = straight.events_applied(),
     ))
+}
+
+// Returns the fingerprint the two worlds share.
+fn compare(straight: &World, resumed: &World) -> Result<String, ProofError> {
+    let straight = photo::fingerprint(straight);
+    let resumed = photo::fingerprint(resumed);
+    if straight != resumed {
+        return Err(ProofError::Differ { straight, resumed });
+    }
+    Ok(straight)
 }
 
 #[cfg(test)]

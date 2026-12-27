@@ -23,6 +23,6 @@ just check
 | `just check-rust`  | Format, clippy and Rust tests              |
 | `just check-web`   | Format, lint, types and TypeScript tests   |
 | `just proof`       | Prove that a world replays identically     |
-| `just lab`         | Run the lab, with its arguments            |
+| `just lab <args>`  | Run the lab, for example `just lab proof`  |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |

@@ -58,3 +58,15 @@ fn refuses_an_intact_body_that_is_not_a_world() {
 
     assert!(matches!(load(&photo), Err(PhotoError::Unreadable(_))));
 }
+
+// Fails when the shape or the rules of the world change: then raise VERSION and this value.
+#[test]
+fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
+    assert_eq!(
+        (VERSION, fingerprint(&lived_world()).as_str()),
+        (
+            1,
+            "abbf381d2940ad9189dad7652ba9f7c1ee7a92d506b521d202b71128de60a516"
+        )
+    );
+}
