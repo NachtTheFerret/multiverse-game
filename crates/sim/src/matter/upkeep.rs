@@ -95,7 +95,7 @@ impl Matter {
             .is_some_and(|upkeep| done >= upkeep.ship_trips)
     }
 
-    pub(super) fn count_trip(&mut self, ship: ShipId) {
+    pub(crate) fn count_trip(&mut self, ship: ShipId) {
         if self.owned.upkeep.is_some() {
             *self.owned.trips.entry(ship).or_default() += 1;
         }

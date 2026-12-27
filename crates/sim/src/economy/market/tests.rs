@@ -8,6 +8,7 @@ use crate::matter::setup::{
 };
 use crate::matter::ship::State;
 use crate::matter::trip::Point;
+use crate::matter::upkeep::Upkeep;
 use crate::people::PersonId;
 use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
 use crate::people::setup::{Home, Population};
@@ -266,4 +267,42 @@ fn who_leaves_takes_no_money_of_a_closed_company_and_leaves_no_pantry() {
     let economy = world.economy().unwrap();
     assert_eq!(economy.purse(world.matter(), owner), Amount::new(0));
     world.matter().check().unwrap();
+}
+
+// What a company of `setup` at birth asks to buy of `good`, once `change` is done to the world.
+fn wanted(setup: Setup, good: GoodId, change: impl Fn(&mut Economy, &mut Matter)) -> Vec<u64> {
+    let money = EconomySetup {
+        upkeep: Some(Upkeep {
+            part: crate::matter::setup::good(FOOD),
+            machine_days: 5,
+            ship_trips: 1,
+        }),
+        ..economy(5, 0)
+    };
+    let world = World::with_economy(3, setup, population(), money).unwrap();
+    let mut economy = world.economy().unwrap().clone();
+    let mut matter = world.matter().clone();
+    change(&mut economy, &mut matter);
+    let mut stalls = Stalls::new();
+    economy.company_buyers(&matter, &mut stalls);
+    let stall = stalls.remove(&(PLANET, good));
+    let buyers = stall.map(|stall| stall.buyers).unwrap_or_default();
+    buyers.iter().map(|buyer| buyer.wants).collect()
+}
+
+#[test]
+fn a_worn_ship_bids_for_a_part() {
+    let part = good(FOOD);
+    // Born with its spares, it wants nothing.
+    assert!(wanted(with_a_ship(), part, |_, _| {}).is_empty());
+
+    let worn = wanted(with_a_ship(), part, |_, matter| {
+        let ship = ShipId::new(0);
+        let hold = matter.hold(ship);
+        matter.unload(ship, PLANET);
+        matter.count_trip(ship);
+        assert_eq!(matter.held(hold, part), 0);
+    });
+    // The planet's well has spares; only the ship lacks one.
+    assert_eq!(worn, [1]);
 }

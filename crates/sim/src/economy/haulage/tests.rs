@@ -1,7 +1,9 @@
 use super::*;
+use crate::economy::SPARES;
 use crate::matter::ShipId;
 use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, ShipSetup};
 use crate::matter::trip::Point;
+use crate::matter::upkeep::Upkeep;
 use crate::people::setup::{Home, Population};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::world::World;
@@ -159,4 +161,44 @@ fn drops_a_course_it_has_no_fuel_to_start() {
     dispatch(&mut economy, &mut matter);
 
     assert!(economy.firms[1].course.is_none());
+}
+
+#[test]
+fn never_sells_its_spare_parts_as_cargo() {
+    let (mut economy, mut matter) = loading(PLANET, 0);
+    let part = GoodId::new(0);
+    matter.wear_out(Upkeep {
+        part,
+        machine_days: 5,
+        ship_trips: 5,
+    });
+    let hold = matter.hold(ShipId::new(0));
+    // Its spares and the unit the way burns: nothing to sell.
+    matter.endow(hold, part, Quantity::new(SPARES + 1));
+    let course = economy.firms[1].course.expect("set above");
+
+    assert_eq!(economy.cargo(&matter, ShipId::new(0), course), 0);
+    dispatch(&mut economy, &mut matter);
+    assert_eq!(matter.held(hold, part), SPARES + 1);
+}
+
+#[test]
+fn chooses_no_source_it_has_no_fuel_to_reach() {
+    let world = world();
+    let mut economy = world.economy().unwrap().clone();
+    // Twenty cheap units on the moon, where the ship, on the planet, has no fuel to go.
+    let cheap = Report {
+        price: 1,
+        stock: 20,
+    };
+    let dear = Report {
+        price: 500,
+        stock: 0,
+    };
+    let today = BTreeMap::from([((FAR, WATER), cheap), ((PLANET, WATER), dear)]);
+    economy.news = News::from(vec![today; NEWS_KEPT]);
+
+    economy.steer(world.matter());
+
+    assert!(economy.firms.iter().all(|firm| firm.course.is_none()));
 }
