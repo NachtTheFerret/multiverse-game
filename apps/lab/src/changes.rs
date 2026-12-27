@@ -16,7 +16,7 @@ use thiserror::Error;
 
 use crate::people::{self, PeopleProofError};
 
-// The days of the changes, and how many days the proof needs to see them all.
+// The days of the changes. A shorter run stops before the later ones.
 const DEPARTURES: u64 = 30;
 const ARRIVALS: u64 = 60;
 const BUILDING: u64 = 90;
@@ -29,6 +29,9 @@ const ARRIVING: usize = 30;
 /// Why the proof did not pass.
 #[derive(Debug, Error)]
 pub enum ChangesProofError {
+    /// The run ends before the last change.
+    #[error("FAILED: the run ends before the last change")]
+    TooShort,
     /// The content files were refused.
     #[error(transparent)]
     Content(#[from] ContentError),
@@ -129,6 +132,9 @@ struct Lived {
 
 /// Runs the content with arrivals and departures, twice, and returns the report.
 pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, ChangesProofError> {
+    if days <= SCRAPPING {
+        return Err(ChangesProofError::TooShort);
+    }
     let straight = live(seed, days, content, false)?;
     let resumed = live(seed, days, content, true)?;
     if photo::fingerprint(&straight.world) != photo::fingerprint(&resumed.world) {

@@ -2,9 +2,10 @@ use super::*;
 use crate::ledger::{GoodId, Quantity};
 use crate::matter::setup::{Deposit, PlaceSetup, Recipe, Setup, good};
 use crate::matter::ship::State;
-use crate::people::Activity;
 use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
 use crate::people::setup::{Home, Population};
+use crate::people::sources::SourceError;
+use crate::people::{Activity, Spot};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
 const PLANET: PlaceId = PlaceId::new(0);
@@ -248,4 +249,99 @@ fn refuses_what_does_not_fit_and_changes_nothing() {
         Err(ChangeError::UnknownPerson)
     );
     assert_eq!(crate::photo::fingerprint(&world), before);
+}
+
+fn gone_from(world: &World, ship: ShipId) -> Option<PlaceId> {
+    match world.matter().ships()[ship.index()].state() {
+        State::Gone { from, .. } => Some(from),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_ship_waiting_at_a_quay_leaves_at_once_and_for_good() {
+    let mut world = born(8);
+    // Nothing to load yet: the well has not ended its first cycle.
+    let id = world.add_ship(ship()).unwrap();
+
+    world.remove_ship(id).unwrap();
+    assert_eq!(gone_from(&world, id), Some(PLANET));
+    assert_eq!(world.remove_ship(id), Err(ChangeError::UnknownShip));
+    world.run_until(hours(100));
+
+    assert_eq!(gone_from(&world, id), Some(PLANET));
+    assert_eq!(world.matter().stock(MOON, water()), Quantity::new(0));
+}
+
+#[test]
+fn an_extractor_taken_away_ends_its_cycle_and_digs_no_more() {
+    let mut world = born(8);
+    let farm = world.add_extractor(extractor(1), None).unwrap();
+
+    world.remove_machine(farm).unwrap();
+    world.run_until(hours(100));
+
+    assert_eq!(world.matter().extracted(good(1)), Quantity::new(100));
+}
+
+#[test]
+fn whoever_left_while_waiting_is_not_served() {
+    let mut world = born(8);
+    // No water before the first cycle of the well ends: everybody waits from hour 20.
+    world.run_until(hours(23));
+    let gone = world.people().ids().next().unwrap();
+    world.remove_inhabitant(gone).unwrap();
+
+    world.run_until(hours(25));
+
+    assert_eq!(world.matter().consumed(water()), Quantity::new(7));
+    let waited = world
+        .people()
+        .longest_without(gone, NeedId::new(0), world.now());
+    assert_eq!(waited, 23 * HOUR);
+    assert_eq!(
+        world.set_source(gone, SourceId::new(0), true),
+        Err(SourceError::UnknownPerson)
+    );
+}
+
+#[test]
+fn workers_of_a_closed_machine_go_home_before_their_new_post() {
+    let mut world = born(8);
+    // The first shift is on its way to the well, the others are at home.
+    world.run_until(GameTime::from_seconds(HOUR / 2));
+    let on_the_way = workers(&world, 0);
+    world.run_until(hours(4));
+    let team = Team {
+        at: Point { x: -5_000, y: 0 },
+        crew: 1,
+    };
+    world.remove_machine(WELL).unwrap();
+    world.add_extractor(extractor(1), Some(team)).unwrap();
+
+    for hour in 4..100 {
+        world.run_until(hours(hour));
+        assert_eq!(world.matter().present(WELL), 0);
+        for &id in &on_the_way {
+            let person = world.people().person(id);
+            // Nobody sets out for the new post from anywhere but home.
+            if let Activity::Travelling(trip) = person.activity()
+                && trip.to == Spot::Work(1)
+            {
+                assert!(matches!(trip.from, Spot::Home(_)));
+            }
+        }
+    }
+    assert!(world.matter().extracted(good(1)).units() > 0);
+}
+
+#[test]
+fn whoever_was_walking_to_a_machine_that_closed_never_clocks_in() {
+    let mut world = born(8);
+    world.run_until(GameTime::from_seconds(HOUR / 2));
+
+    world.remove_machine(WELL).unwrap();
+    world.run_until(hours(2));
+
+    assert_eq!(world.matter().present(WELL), 0);
 }
