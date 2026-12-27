@@ -81,6 +81,11 @@ fn sources() -> Vec<Source> {
             }],
             ..Source::default()
         },
+        Source {
+            name: "fasting".into(),
+            removes: vec![HUNGER],
+            ..Source::default()
+        },
     ]
 }
 
@@ -356,4 +361,69 @@ fn refuses_a_change_of_source_that_points_nowhere() {
     assert_eq!(nobody, Err(SourceError::UnknownPerson));
     assert_eq!(nothing, Err(SourceError::UnknownSource));
     assert_eq!(nowhere, Err(SourceError::UnknownPlace));
+}
+
+#[test]
+fn whoever_stops_needing_something_while_waiting_is_not_served_before_it_is_due_again() {
+    let mut setup = setup();
+    setup.extractors[FOOD].cycle = 3 * SECONDS_PER_DAY;
+    let mut world = world(setup, population(10), hours(50));
+    let fasting = SourceId::new(3);
+    for id in world.people().ids() {
+        world.set_source(id, fasting, true).unwrap();
+    }
+    world.run_until(hours(60));
+    for id in world.people().ids() {
+        world.set_source(id, fasting, false).unwrap();
+    }
+
+    world.run_until(hours(73));
+
+    assert_eq!(world.matter().consumed(good(FOOD)), Quantity::new(0));
+}
+
+// A rest too long to fit before work never counts, so it grows more urgent all morning.
+fn second_shift_at_nine(wanted_every: u64) -> Activity {
+    let mut population = population(10);
+    population.needs[SLEEP.index()] = NeedKind {
+        name: "sleep".into(),
+        by: Satisfaction::Rest { lasts: 40 * HOUR },
+        every: wanted_every * HOUR,
+    };
+    let world = world(setup(), population, hours(9));
+    let worker = on_shift(&world, 1)[0];
+    world.people().person(worker).activity()
+}
+
+#[test]
+fn a_rest_wins_over_work_only_when_twice_overdue() {
+    // They leave at seven: 175 % of a rest wanted every four hours, 233 % of every three.
+    assert_eq!(second_shift_at_nine(4), Activity::Working);
+    assert!(matches!(second_shift_at_nine(3), Activity::Resting { .. }));
+}
+
+#[test]
+fn of_two_wanted_rests_the_most_urgent_wins() {
+    let recharge = NeedId::new(3);
+    let rest = |name: &str, every: u64| NeedKind {
+        name: name.into(),
+        by: Satisfaction::Rest { lasts: 8 * HOUR },
+        every: every * HOUR,
+    };
+    let mut population = population(10);
+    population.needs[SLEEP.index()] = rest("sleep", 2);
+    population.needs.push(rest("recharge", 1));
+    population.sources[BODY.index()].gives.push(recharge);
+    population.workplaces.clear();
+
+    let world = world(setup(), population, hours(3));
+
+    let people = world.people();
+    for id in people.ids() {
+        let activity = people.person(id).activity();
+        assert!(
+            matches!(activity, Activity::Resting { need, .. } if need == recharge),
+            "{activity:?}"
+        );
+    }
 }

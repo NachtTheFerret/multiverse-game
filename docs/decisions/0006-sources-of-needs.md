@@ -10,6 +10,9 @@ place, an illness, magic, and others to come.
 
 ## Decision
 
+It replaces the point of [ADR 0005](0005-inhabitants.md) that fixes needs to water, food and
+sleep.
+
 - A need is data: how it is satisfied (take a good, or rest) and how often it is wanted.
 - A source is data: needs it gives, needs it removes, rhythms it changes in percent. The world
   does not know what a source stands for.
