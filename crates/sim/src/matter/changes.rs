@@ -5,6 +5,7 @@ use super::crew::{Crew, Machine};
 use super::setup::{self, Extractor, Factory, SetupError, ShipSetup};
 use super::ship::{self, Ship};
 use super::{Matter, PlaceId, Plan, ShipId};
+use crate::ledger::Quantity;
 use crate::time::GameTime;
 
 impl Matter {
@@ -15,6 +16,18 @@ impl Matter {
             Machine::Factory(rank) => rank < self.factories.len(),
         };
         known && !self.closed.contains_key(&machine)
+    }
+
+    // From its next cycle on, an extractor takes that much. Returns false if there is none.
+    pub(crate) fn set_yield(&mut self, machine: Machine, per_cycle: Quantity) -> bool {
+        let Machine::Extractor(rank) = machine else {
+            return false;
+        };
+        if !self.has_machine(machine) {
+            return false;
+        }
+        self.extractors[rank].per_cycle = per_cycle;
+        true
     }
 
     // A crew of 0 means the machine runs by itself.

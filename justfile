@@ -38,3 +38,11 @@ people:
 # Prove that a world takes arrivals and departures during its life
 changes:
     cargo run --release -p lab -- changes
+
+# Two worlds, the ore mine cut in half in one.
+market:
+    cargo run --release -p lab -- market
+
+# Ten years of the world with money.
+decade:
+    cargo run --release -p lab -- decade

@@ -4,6 +4,7 @@ use thiserror::Error;
 
 use super::{Event, World};
 use crate::economy::Property;
+use crate::ledger::Quantity;
 use crate::matter::crew::Machine;
 use crate::matter::setup::{Extractor, Factory, SetupError, ShipSetup};
 use crate::matter::trip::Point;
@@ -120,6 +121,16 @@ impl World {
         if let Some(Team { at, crew }) = team {
             self.people.open_posts(Workplace { machine, at, crew });
         }
+    }
+
+    /// Makes an extractor take more or less each cycle: a mine that floods, or a new seam.
+    pub fn change_yield(
+        &mut self,
+        machine: Machine,
+        per_cycle: Quantity,
+    ) -> Result<(), ChangeError> {
+        let found = self.matter.set_yield(machine, per_cycle);
+        found.then_some(()).ok_or(ChangeError::UnknownMachine)
     }
 
     /// Takes a machine away. What it has started still ends.
