@@ -18,3 +18,5 @@ Goods still belong to nobody: markets come next.
 - Money only moves, through `Movement::Pay`. Nothing creates it.
 - Draw from `Stream::Economy`.
 - Whoever leaves gives their money to the treasury, and their company a new owner.
+- A machine or ship built later founds a company without money. One that leaves closes its
+  company, whose money goes to its owner.

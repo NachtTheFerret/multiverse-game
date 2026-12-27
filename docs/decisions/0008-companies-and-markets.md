@@ -48,4 +48,5 @@ flowchart TB
 ## Consequences
 
 - Photos move to version 7.
-- Building new machines and moving them to another place are left for later.
+- Building new machines (issue 25) and moving them to another place (issue 28) are left for
+  later.

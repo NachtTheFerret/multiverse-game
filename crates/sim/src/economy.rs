@@ -49,6 +49,8 @@ pub struct Firm {
     // Nobody, in a world where everyone left.
     owner: Option<PersonId>,
     account: AccountId,
+    // Its property left the world. The entry stays, as its trace.
+    closed: bool,
 }
 
 impl Firm {
@@ -60,6 +62,11 @@ impl Firm {
     /// The inhabitant who owns it.
     pub fn owner(&self) -> Option<PersonId> {
         self.owner
+    }
+
+    /// Whether it closed, its machine or ship being gone.
+    pub fn is_closed(&self) -> bool {
+        self.closed
     }
 }
 
@@ -119,6 +126,7 @@ impl Economy {
                     property,
                     owner,
                     account,
+                    closed: false,
                 }
             })
             .collect();
@@ -149,9 +157,58 @@ impl Economy {
         matter.money(self.treasury)
     }
 
-    // A newcomer has no money yet.
-    pub(crate) fn welcome(&mut self, matter: &mut Matter) {
+    // A newcomer has no money yet. A company left without owner becomes theirs.
+    pub(crate) fn welcome(&mut self, person: PersonId, matter: &mut Matter) {
         self.purses.push(matter.open_account());
+        for firm in &mut self.firms {
+            if !firm.closed && firm.owner.is_none() {
+                firm.owner = Some(person);
+            }
+        }
+    }
+
+    // A new machine or ship comes with its company, which has no money yet. Its owner is drawn
+    // among those who own the fewest.
+    pub(crate) fn found(
+        &mut self,
+        property: Property,
+        matter: &mut Matter,
+        inhabitants: &[PersonId],
+        randomness: &mut Randomness,
+    ) {
+        let owned = |person: &PersonId| {
+            let firms = self.firms.iter().filter(|firm| !firm.closed);
+            firms.filter(|firm| firm.owner == Some(*person)).count()
+        };
+        let fewest = inhabitants.iter().map(owned).min();
+        let candidates: Vec<PersonId> = inhabitants
+            .iter()
+            .copied()
+            .filter(|person| Some(owned(person)) == fewest)
+            .collect();
+        let owner = draw(randomness, &candidates).map(|at| candidates[at]);
+        self.firms.push(Firm {
+            property,
+            owner,
+            account: matter.open_account(),
+            closed: false,
+        });
+    }
+
+    // Its money goes to its owner, or to the treasury without one.
+    pub(crate) fn close(&mut self, property: Property, matter: &mut Matter) {
+        let mut closing = self.firms.iter_mut();
+        let Some(firm) = closing.find(|firm| !firm.closed && firm.property == property) else {
+            return;
+        };
+        firm.closed = true;
+        let heir = firm.owner.map(|owner| self.purses[owner.index()]);
+        matter.transfer(&[Movement::Pay {
+            from: firm.account,
+            to: heir.unwrap_or(self.treasury),
+            currency: CURRENCY,
+            amount: matter.money(firm.account),
+        }]);
     }
 
     // Who leaves gives their money to the treasury, and their companies pass to someone else.
@@ -170,7 +227,7 @@ impl Economy {
             amount: matter.money(purse),
         }]);
         for firm in &mut self.firms {
-            if firm.owner == Some(person) {
+            if !firm.closed && firm.owner == Some(person) {
                 firm.owner = draw(randomness, heirs).map(|at| heirs[at]);
             }
         }
