@@ -20,6 +20,8 @@ owners there can be no price and no failure.
 - Machines and ships wear and use parts. Without one they go half as fast rather than stop: a
   stop would let one missing factory kill the world.
 - An owner puts savings back into their idle company when its goods are missed.
+- The last two rules above (half speed, owner's savings) were added while building; the owner
+  has not confirmed them yet.
 - Carriers decide from the prices they know, which may be old.
 - The amount of money is fixed at birth. A tax feeds a public treasury, which helps those without
   a post while it has money. Nothing else saves anyone.

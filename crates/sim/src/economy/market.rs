@@ -307,7 +307,12 @@ impl Economy {
                     }
                     if let Some(course) = firm.course.filter(|course| course.source == here) {
                         // Where the cargo is also the fuel, it is loaded on top of the tank.
-                        let under = if course.good == fuel { tank } else { 0 };
+                        // Spare parts aboard are not cargo either.
+                        let under = match course.good {
+                            good if good == fuel => tank,
+                            good if Some(good) == part => SPARES,
+                            _ => 0,
+                        };
                         let target = matter.capacity(ship).saturating_add(under);
                         let carrier = Some(rank);
                         want(

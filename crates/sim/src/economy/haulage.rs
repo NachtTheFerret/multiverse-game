@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Economy, Property};
+use super::{Economy, Property, SPARES};
 use crate::ledger::{GoodId, Quantity};
 use crate::matter::ship::State;
 use crate::matter::trip;
@@ -80,6 +80,11 @@ impl Economy {
         let fuel_price = self.known(matter, here, here, matter.fuel(ship)).price;
         let mut best: Option<(u64, Course)> = None;
         for &source in firm.stores.keys() {
+            // A way it has no fuel to start is no course.
+            let tank = matter.held(matter.hold(ship), matter.fuel(ship));
+            if matter.burns(ship, here, source) > tank {
+                continue;
+            }
             for &destination in firm.stores.keys() {
                 if source == destination {
                     continue;
@@ -121,9 +126,30 @@ impl Economy {
             let Property::Ship(ship) = firm.property else {
                 return None;
             };
-            (course.source == source && course.good == good).then(|| matter.capacity(ship))
+            // A load already aboard is no longer on the quay.
+            let loaded = matter.ships()[ship.index()].state() == State::Docked(source)
+                && self.cargo(matter, ship, course) > 0;
+            let to_fetch = course.source == source && course.good == good && !loaded;
+            to_fetch.then(|| matter.capacity(ship))
         });
         ships.sum()
+    }
+
+    // What a ship holds that it may sell at the end of its course: not the fuel of the way, nor
+    // its spare parts.
+    fn cargo(&self, matter: &Matter, ship: ShipId, course: Course) -> u64 {
+        let held = matter.held(matter.hold(ship), course.good);
+        let mut kept = 0;
+        if course.good == matter.fuel(ship) {
+            kept = matter.burns(ship, course.source, course.destination);
+        }
+        if matter
+            .upkeep()
+            .is_some_and(|upkeep| upkeep.part == course.good)
+        {
+            kept += SPARES;
+        }
+        held.saturating_sub(kept).min(matter.capacity(ship))
     }
 
     // After the market: ships leave, to fetch their cargo or to sell it.
@@ -139,24 +165,21 @@ impl Economy {
                 continue;
             };
             if here != course.source {
-                matter.sail(
-                    ship,
-                    course.source,
-                    (course.good, Quantity::default()),
-                    plan,
-                );
+                let empty = (course.good, Quantity::default());
+                if !matter.sail(ship, course.source, empty, plan) {
+                    self.firms[at].course = None;
+                }
                 continue;
             }
-            let held = matter.held(matter.hold(ship), course.good);
-            // Where the cargo is also the fuel, what the way burns is not cargo.
-            let fuel = if course.good == matter.fuel(ship) {
-                matter.burns(ship, here, course.destination)
-            } else {
-                0
-            };
-            let cargo = held.saturating_sub(fuel).min(matter.capacity(ship));
+            let cargo = self.cargo(matter, ship, course);
+            if cargo == 0 {
+                // Nothing bought: think again.
+                self.firms[at].course = None;
+                continue;
+            }
+            // Short of fuel, it keeps its load and tries again tomorrow.
             let carrying = (course.good, Quantity::new(cargo));
-            if cargo > 0 && matter.sail(ship, course.destination, carrying, plan) {
+            if matter.sail(ship, course.destination, carrying, plan) {
                 let key = (course.destination, course.good);
                 let paid = std::mem::take(&mut self.firms[at].spent);
                 let cost = paid.div_ceil(cargo);
@@ -166,9 +189,8 @@ impl Economy {
                 let firm = &mut self.firms[at];
                 firm.floors.insert(key, cost.max(1));
                 firm.asks.insert(key, price.max(cost).max(1));
+                firm.course = None;
             }
-            // Nothing bought, or gone: think again.
-            self.firms[at].course = None;
         }
     }
 }

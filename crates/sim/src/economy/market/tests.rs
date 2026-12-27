@@ -249,7 +249,7 @@ fn a_ship_that_burns_its_cargo_good_keeps_leaving() {
         let world = carried(setup, 60);
         let drunk = world.matter().consumed(good(WATER)).units();
         // More than two full holds reached the thirsty.
-        assert!(drunk >= 40, "{per_day}: {drunk}");
+        assert!(drunk >= 70, "{per_day}: {drunk}");
     }
 }
 

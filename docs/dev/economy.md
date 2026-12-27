@@ -44,7 +44,9 @@ matter, so the totals check covers it.
 
 Each morning, before the market:
 
-- The owner of a company with no team, whose goods are missed, puts savings back into it.
+- The owner of a company with no team, whose goods are missed, puts savings back into it: a
+  few days of wages and a day of inputs.
+- Short of money, such a company starts again with one team at the wage it can pay.
 - A company with posts looks at its stock and money. It drops a team while its output stays
   unsold, when it cannot pay or when it has nothing to work on, takes one back when stock is short, lowers its wage while it
   loses money and raises it while posts stay empty.
