@@ -273,9 +273,12 @@ impl Economy {
             currency: CURRENCY,
             amount: matter.money(purse),
         }]);
+        matter.empty_pantry(person.index());
         for firm in &mut self.firms {
-            if !firm.closed && firm.owner == Some(person) {
-                firm.owner = draw(randomness, heirs).map(|at| heirs[at]);
+            if firm.owner == Some(person) {
+                // What a closed company has left is sold for the treasury.
+                let heir = (!firm.closed).then(|| draw(randomness, heirs)).flatten();
+                firm.owner = heir.map(|at| heirs[at]);
             }
         }
     }

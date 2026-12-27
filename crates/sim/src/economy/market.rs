@@ -185,9 +185,10 @@ impl Economy {
     fn company_buyers(&self, matter: &Matter) -> Stalls<Buyer> {
         let mut stalls = Stalls::new();
         for firm in self.firms.iter().filter(|firm| !firm.closed) {
-            let mut want = |place: PlaceId, good: GoodId, target: u64, limit: u64| {
+            // `covered` units of the target are already asked for by an earlier want.
+            let mut want = |place: PlaceId, good: GoodId, covered: u64, target: u64, limit: u64| {
                 let goods = firm.stores[&place];
-                let wants = target.saturating_sub(matter.held(goods, good));
+                let wants = target.saturating_sub(matter.held(goods, good).max(covered));
                 if wants > 0 {
                     stalls
                         .entry((place, good))
@@ -210,7 +211,7 @@ impl Economy {
                     let limit = (revenue / used.max(1)).max(1);
                     let place = matter.place_of(machine);
                     for &(good, quantity) in &recipe.inputs {
-                        want(place, good, quantity.units() * batches, limit);
+                        want(place, good, 0, quantity.units() * batches, limit);
                     }
                 }
                 Property::Ship(ship) => {
@@ -219,11 +220,20 @@ impl Economy {
                         continue;
                     }
                     // Fuel first: without it the cargo stays where it is.
+                    let fuel = route.burns * 2;
                     for place in [route.load_at, route.unload_at] {
-                        want(place, route.fuel, route.burns * 2, HIGHEST);
+                        want(place, route.fuel, 0, fuel, HIGHEST);
                     }
+                    // Where the cargo is also the fuel, the hold is filled on top of the tank.
+                    let tank = if route.good == route.fuel { fuel } else { 0 };
                     let price = firm.price.units();
-                    want(route.load_at, route.good, route.capacity, price);
+                    want(
+                        route.load_at,
+                        route.good,
+                        tank,
+                        route.capacity + tank,
+                        price,
+                    );
                 }
             }
         }
