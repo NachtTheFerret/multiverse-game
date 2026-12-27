@@ -1,12 +1,15 @@
 # Inhabitants
 
-Decision: [ADR 0005](../decisions/0005-inhabitants.md).
+Decisions: [ADR 0005](../decisions/0005-inhabitants.md),
+[ADR 0006](../decisions/0006-sources-of-needs.md).
 
 | File (`crates/sim/src`) | Role                                                |
 | ----------------------- | --------------------------------------------------- |
 | `people/setup.rs`       | Homes, posts and inhabitants of a new world, checks |
 | `people/day.rs`         | What comes next when an activity ends               |
-| `people/needs.rs`       | Water, food, sleep and who waits for goods          |
+| `people/profile.rs`     | Needs, sources and how sources act together         |
+| `people/sources.rs`     | Sources that start or stop during a life            |
+| `people/needs.rs`       | How long each need has waited, who waits for goods  |
 | `people.rs`             | The inhabitants, their housing and hiring           |
 | `matter/crew.rs`        | Machines that only run with their team              |
 
@@ -30,6 +33,8 @@ that nobody has gone more than two days without water, food or sleep. It fails n
 
 - Teams are hired whole: a machine never runs with part of its crew.
 - Draw from `Stream::People`.
-- A new need is taken through the ledger, with the sink `Living`; whoever finds nothing waits
+- A new source, or a new need satisfied in a known way, goes in `content/needs.toml`: no code.
+- What is taken goes through the ledger, with the sink `Living`; whoever finds nothing waits
   in `waiting` and is served from `Matter`'s restocked places.
+- `World::set_source` and `World::set_place_source` start and stop a source.
 - Never add something that feeds or saves people out of nothing.

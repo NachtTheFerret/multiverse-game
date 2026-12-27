@@ -1,6 +1,8 @@
 //! The day of an inhabitant: when something ends, what comes next.
 
-use super::needs::Need;
+use std::cmp::Reverse;
+
+use super::profile::{Demand, Satisfaction};
 use super::{Activity, Job, People, PersonId, Spot, setup};
 use crate::matter::trip::{self, Trip};
 use crate::matter::{Matter, Plan};
@@ -11,11 +13,10 @@ const HOUR: u64 = SECONDS_PER_DAY / 24;
 const SHIFT: u64 = SECONDS_PER_DAY / setup::SHIFTS as u64;
 // Distance walked or ridden in one hour, inside a place.
 const SPEED: u64 = 5_000;
-// Sleep is wanted after this long awake, and lasts this long.
-const AWAKE: u64 = 14 * HOUR;
-const NIGHT: u64 = 8 * HOUR;
-// A shorter sleep is only a nap and does not count as rest.
-const REAL_SLEEP: u64 = 4 * HOUR;
+// Urgency is the time waited, in percent of the rhythm of the need: a need is wanted from 100.
+// Going to work counts as this much, so only a rest twice overdue keeps someone from it.
+const WANTED: u64 = 100;
+const WORK: u64 = 200;
 
 // A draw from 0 to `bound - 1`.
 pub(super) fn draw(randomness: &mut Randomness, bound: usize) -> usize {
@@ -66,9 +67,13 @@ impl People {
                     matter.clock_in(self.workplaces[rank].machine, plan);
                 }
             }
-            Activity::Sleeping { since } => {
-                if now.seconds() - since.seconds() >= REAL_SLEEP {
-                    person.needs.satisfy(Need::Rest, now);
+            Activity::Resting { need, since } => {
+                // Under half its length, a rest does not count.
+                let enough = person
+                    .demand(need)
+                    .is_some_and(|demand| now.seconds() - since.seconds() >= demand.lasts / 2);
+                if enough {
+                    person.needs.satisfy(need, now);
                 }
             }
             Activity::Free | Activity::Working => {}
@@ -88,6 +93,17 @@ impl People {
         let work = Spot::Work(job.workplace);
         let distance = self.spot(home).distance(self.spot(work));
         let walk = trip::duration(distance, SPEED);
+        // A rest more urgent than work sends them home, or keeps them there.
+        if self
+            .rest_wanted(id, now)
+            .is_some_and(|(urgency, _)| urgency > WORK)
+        {
+            if person.at == work {
+                matter.clock_out(self.workplaces[job.workplace].machine);
+                return self.travel(id, work, home, walk, now);
+            }
+            return self.at_home(id, None, randomness, now);
+        }
         if person.at == work {
             let (start, end) = shift_after(job.shift, now.seconds());
             if now.seconds() >= start {
@@ -124,7 +140,25 @@ impl People {
         (Activity::Travelling(trip), arrives)
     }
 
-    // Sleep if awake for long, or else idle a few hours; never past the time to leave.
+    // The most urgent of the rests that are wanted, with its urgency.
+    fn rest_wanted(&self, id: PersonId, now: GameTime) -> Option<(u64, Demand)> {
+        let person = &self.persons[id.index()];
+        person
+            .profile
+            .iter()
+            .filter(|demand| {
+                let by = self.kinds[demand.need.index()].by;
+                matches!(by, Satisfaction::Rest { .. })
+            })
+            .map(|&demand| {
+                let waited = person.needs.since(demand.need, now);
+                (waited * WANTED / demand.every, demand)
+            })
+            .filter(|&(urgency, _)| urgency >= WANTED)
+            .max_by_key(|&(urgency, demand)| (urgency, Reverse(demand.need)))
+    }
+
+    // Rest if one is wanted, or else idle a few hours; never past the time to leave.
     fn at_home(
         &self,
         id: PersonId,
@@ -132,12 +166,18 @@ impl People {
         randomness: &mut Randomness,
         now: GameTime,
     ) -> (Activity, GameTime) {
-        let awake = self.persons[id.index()].needs.since(Need::Rest, now);
-        let (activity, lasts) = if awake >= AWAKE {
-            (Activity::Sleeping { since: now }, NIGHT)
-        } else {
-            let hours = 1 + draw(randomness, 3);
-            (Activity::Free, hours as u64 * HOUR)
+        let (activity, lasts) = match self.rest_wanted(id, now) {
+            Some((_, demand)) => {
+                let activity = Activity::Resting {
+                    need: demand.need,
+                    since: now,
+                };
+                (activity, demand.lasts)
+            }
+            None => {
+                let hours = 1 + draw(randomness, 3);
+                (Activity::Free, hours as u64 * HOUR)
+            }
         };
         let end = now.seconds() + lasts;
         let end = leave.map_or(end, |leave| end.min(leave));

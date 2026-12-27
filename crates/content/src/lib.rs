@@ -18,6 +18,7 @@ use sim::people::setup::PopulationError;
 use sim::time::SECONDS_PER_DAY;
 use thiserror::Error;
 
+mod needs;
 mod people;
 
 const SECONDS_PER_HOUR: u64 = SECONDS_PER_DAY / 24;
@@ -65,6 +66,9 @@ pub enum ContentError {
         /// What it failed to do.
         rule: &'static str,
     },
+    /// A need is not satisfied in exactly one way.
+    #[error("the need {0} must take a good or rest, not both")]
+    Need(String),
     /// The world refuses what the files describe.
     #[error(transparent)]
     Setup(#[from] SetupError),

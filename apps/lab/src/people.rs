@@ -4,7 +4,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use content::ContentError;
-use sim::people::needs::Need;
+use sim::people::profile::{NeedId, Satisfaction};
 use sim::people::setup::{PopulationError, SHIFTS};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::world::World;
@@ -46,27 +46,19 @@ pub enum PeopleProofError {
         day: u64,
         /// Who.
         person: usize,
-        /// Water, food or sleep.
-        what: &'static str,
+        /// The name of the need.
+        what: String,
         /// For how long.
         hours: u64,
     },
-}
-
-fn name(need: Need) -> &'static str {
-    match need {
-        Need::Water => "water",
-        Need::Food => "food",
-        Need::Rest => "sleep",
-    }
 }
 
 /// Runs the inhabited world of the content day by day, checks everyone and returns the report.
 pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, PeopleProofError> {
     let (setup, population) = content::load_inhabited(content)?;
     let mut world = World::with_inhabitants(seed, setup, population)?;
-    // The longest wait of anyone, for water, food and sleep.
-    let mut worst = [0; 3];
+    // The longest wait of anyone, for each need.
+    let mut worst = vec![0; world.people().need_kinds().len()];
 
     for day in 1..=days {
         world.run_until(GameTime::from_seconds(day * SECONDS_PER_DAY));
@@ -81,13 +73,14 @@ pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, PeopleProofEr
             if people.person(id).until() < now {
                 return Err(PeopleProofError::NothingPlanned { day, person });
             }
-            for (need, worst) in Need::ALL.into_iter().zip(&mut worst) {
+            for (rank, worst) in worst.iter_mut().enumerate() {
+                let need = NeedId::new(rank);
                 let without = people.longest_without(id, need, now);
                 if without > LONGEST {
                     return Err(PeopleProofError::Without {
                         day,
                         person,
-                        what: name(need),
+                        what: people.need_kinds()[rank].name.clone(),
                         hours: without / SECONDS_PER_HOUR,
                     });
                 }
@@ -95,10 +88,10 @@ pub fn run(seed: u64, days: u64, content: &Path) -> Result<String, PeopleProofEr
             }
         }
     }
-    Ok(report(seed, days, &world, worst))
+    Ok(report(seed, days, &world, &worst))
 }
 
-fn report(seed: u64, days: u64, world: &World, worst: [u64; 3]) -> String {
+fn report(seed: u64, days: u64, world: &World, worst: &[u64]) -> String {
     let (matter, people) = (world.matter(), world.people());
     let everyone = people.ids().count();
     let places: Vec<&str> = matter.places().collect();
@@ -124,21 +117,26 @@ fn report(seed: u64, days: u64, world: &World, worst: [u64; 3]) -> String {
         )
         .expect("writing to a text cannot fail");
     }
-    if let Some((water, food)) = people.consumed_goods() {
-        writeln!(
-            report,
-            "water drunk: {}, food eaten: {}",
-            matter.consumed(water).units(),
-            matter.consumed(food).units(),
-        )
+    let kinds = people.need_kinds();
+    let taken: Vec<String> = kinds
+        .iter()
+        .filter_map(|kind| match kind.by {
+            Satisfaction::Take(good) => Some(format!(
+                "{}: {}",
+                matter.good_name(good).unwrap_or("?"),
+                matter.consumed(good).units()
+            )),
+            Satisfaction::Rest { .. } => None,
+        })
+        .collect();
+    let waits: Vec<String> = kinds
+        .iter()
+        .zip(worst)
+        .map(|(kind, seconds)| format!("{} {} h", kind.name, seconds / SECONDS_PER_HOUR))
+        .collect();
+    writeln!(report, "consumed: {}", taken.join(", ")).expect("writing to a text cannot fail");
+    writeln!(report, "longest anyone went without: {}", waits.join(", "))
         .expect("writing to a text cannot fail");
-    }
-    let [water, food, sleep] = worst.map(|seconds| seconds / SECONDS_PER_HOUR);
-    writeln!(
-        report,
-        "longest anyone went without: water {water} h, food {food} h, sleep {sleep} h"
-    )
-    .expect("writing to a text cannot fail");
     report.push_str("PASSED: nobody was stuck and every total was exact every day");
     report
 }

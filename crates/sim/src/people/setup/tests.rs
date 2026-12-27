@@ -1,3 +1,4 @@
+use super::super::profile::{NeedId, Rhythm};
 use super::*;
 use crate::ledger::Quantity;
 use crate::matter::setup::{Deposit, Extractor, PlaceSetup, good};
@@ -29,8 +30,18 @@ fn setup() -> Setup {
 fn population() -> Population {
     Population {
         inhabitants: 2,
-        water: good(0),
-        food: good(1),
+        needs: vec![NeedKind {
+            name: "water".into(),
+            by: Satisfaction::Take(good(0)),
+            every: 20 * 3_600,
+        }],
+        sources: vec![Source {
+            name: "body".into(),
+            gives: vec![NeedId::new(0)],
+            ..Source::default()
+        }],
+        everyone: vec![SourceId::new(0)],
+        of_places: Vec::new(),
         homes: vec![Home {
             place: PLANET,
             at: Point::default(),
@@ -68,8 +79,23 @@ fn refuses_what_does_not_exist() {
     let unknown = |what| Some(PopulationError::Unknown(what));
 
     assert_eq!(
-        refusal(|population| population.food = good(9)),
-        unknown("what inhabitants consume")
+        refusal(|population| population.needs[0].by = Satisfaction::Take(good(9))),
+        unknown("a need")
+    );
+    assert_eq!(
+        refusal(|population| population.sources[0].removes.push(NeedId::new(1))),
+        unknown("a source")
+    );
+    assert_eq!(
+        refusal(|population| population.everyone.push(SourceId::new(1))),
+        unknown("what everyone carries")
+    );
+    assert_eq!(
+        refusal(|population| {
+            let source = (PlaceId::new(1), SourceId::new(0));
+            population.of_places.push(source);
+        }),
+        unknown("a source of a place")
     );
     assert_eq!(
         refusal(|population| population.homes[0].place = PlaceId::new(1)),
@@ -113,5 +139,21 @@ fn refuses_two_teams_for_one_machine() {
     assert_eq!(
         refusal(|population| population.workplaces.push(population.workplaces[0])),
         Some(PopulationError::TwoTeams)
+    );
+}
+
+#[test]
+fn refuses_rhythms_out_of_bounds() {
+    assert_eq!(
+        refusal(|population| population.needs[0].every = 3_599),
+        Some(PopulationError::OutOfBounds("a need"))
+    );
+    assert_eq!(
+        refusal(|population| population.sources[0].rhythms.push(Rhythm {
+            need: NeedId::new(0),
+            every: 1_001,
+            lasts: 0,
+        })),
+        Some(PopulationError::OutOfBounds("a source"))
     );
 }
