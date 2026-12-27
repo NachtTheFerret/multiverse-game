@@ -18,16 +18,27 @@ impl Matter {
         known && !self.closed.contains_key(&machine)
     }
 
-    // From its next cycle on, an extractor takes that much. Returns false if there is none.
-    pub(crate) fn set_yield(&mut self, machine: Machine, per_cycle: Quantity) -> bool {
+    // From its next cycle on, an extractor takes that much, within what a new one may.
+    pub(crate) fn set_yield(
+        &mut self,
+        machine: Machine,
+        per_cycle: Quantity,
+    ) -> Option<Result<(), SetupError>> {
         let Machine::Extractor(rank) = machine else {
-            return false;
+            return None;
         };
         if !self.has_machine(machine) {
-            return false;
+            return None;
         }
-        self.extractors[rank].per_cycle = per_cycle;
-        true
+        let changed = Extractor {
+            per_cycle,
+            ..self.extractors[rank]
+        };
+        let checked = setup::check_extractor(&changed, self.deposits.len());
+        if checked.is_ok() {
+            self.extractors[rank] = changed;
+        }
+        Some(checked)
     }
 
     // A crew of 0 means the machine runs by itself.

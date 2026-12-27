@@ -77,6 +77,9 @@ just decade           # seed 42, ten years
 compares the next 90 days. It passes if metal gets at least 20% dearer and parts then get 10%
 dearer or 10% fewer are made. These thresholds were set before the first run.
 
+`just market` fails today with its default seed. The `PASSED` of `just decade` only says that
+every total was exact.
+
 First results, on 2026-12-27:
 
 | Seed | Metal price, whole / cut | Parts made, whole / cut | Proof  |

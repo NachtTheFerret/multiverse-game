@@ -31,6 +31,8 @@ just check
 | `just matter`      | Prove that ore becomes metal on a planet   |
 | `just people`      | Prove that inhabitants live a year         |
 | `just changes`     | Prove that things can arrive and leave     |
+| `just market`      | Prove that a shortage travels: fails today |
+| `just decade`      | Ten years with money; checks totals only   |
 | `just lab <args>`  | Run the lab, for example `just lab proof`  |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |

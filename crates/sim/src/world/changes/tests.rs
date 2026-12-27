@@ -404,3 +404,15 @@ fn only_a_mine_that_is_there_changes_its_yield() {
     let factory = world.change_yield(Machine::Factory(0), Quantity::new(1));
     assert_eq!(factory, Err(ChangeError::UnknownMachine));
 }
+
+#[test]
+fn a_mine_keeps_its_yield_when_the_new_one_is_refused() {
+    let mut world = born(0);
+    for per_cycle in [0, u64::MAX] {
+        let refused = world.change_yield(WELL, Quantity::new(per_cycle));
+        assert!(
+            matches!(refused, Err(ChangeError::Refused(_))),
+            "{per_cycle}"
+        );
+    }
+}
