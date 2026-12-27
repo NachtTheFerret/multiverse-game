@@ -57,6 +57,14 @@ pub enum ContentError {
         /// The name.
         name: String,
     },
+    /// A workplace does not point to exactly one machine.
+    #[error("the workplace at {place} must {rule}")]
+    Workplace {
+        /// Where it is.
+        place: String,
+        /// What it failed to do.
+        rule: &'static str,
+    },
     /// The world refuses what the files describe.
     #[error(transparent)]
     Setup(#[from] SetupError),
