@@ -118,6 +118,9 @@ pub enum SetupError {
     /// Something points to a good, place, deposit or recipe that is not there.
     #[error("{0} points to something that does not exist")]
     Unknown(&'static str),
+    /// A ship would have to leave its system.
+    #[error("a ship cannot go from one system to another")]
+    BetweenSystems,
     /// A number is zero or too large.
     #[error("{0} has a number out of bounds")]
     OutOfBounds(&'static str),
@@ -173,7 +176,9 @@ impl Setup {
             let fine = sound(ship.capacity.units()) && sound(ship.speed) && sound(ship.range);
             bound(fine && ship.load_at != ship.unload_at, "a ship")?;
             let system = |place: PlaceId| &self.places[place.index()].system;
-            require(system(ship.load_at) == system(ship.unload_at), "a ship")?;
+            if system(ship.load_at) != system(ship.unload_at) {
+                return Err(SetupError::BetweenSystems);
+            }
         }
         Ok(())
     }

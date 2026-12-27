@@ -147,6 +147,11 @@ fn the_ore_of_the_belt_becomes_metal_on_the_planet() {
 }
 
 #[test]
+fn every_place_knows_its_system() {
+    assert_eq!(world(setup(), 0).matter().system(PLANET), "home");
+}
+
+#[test]
 fn a_factory_makes_one_batch_at_a_time() {
     let mut setup = setup();
     setup.recipes[0].duration = 100 * SECONDS_PER_DAY;
