@@ -1,0 +1,29 @@
+# Architecture
+
+One Rust program runs the world, the browser only displays what it receives. See
+[ADR 0001](../decisions/0001-monorepo-layout.md).
+
+```mermaid
+flowchart LR
+  lab["apps/lab"] --> sim["crates/sim"]
+  lab --> content["crates/content"]
+  server["apps/server"] --> sim
+  server --> content
+  server --> protocol["crates/protocol"]
+  content --> sim
+  protocol --> sim
+  web["apps/web"] -. generated types .-> protocol
+```
+
+| Folder            | Role                                              | Stage |
+| ----------------- | ------------------------------------------------- | ----- |
+| `crates/sim`      | Every rule of the world, deterministic, no I/O    | 1     |
+| `crates/content`  | Loads and checks the data files                   | 1     |
+| `apps/lab`        | Runs worlds at accelerated speed and reports      | 1     |
+| `crates/protocol` | Messages between server and browser               | 2     |
+| `apps/server`     | Runs the live world, serves players               | 2     |
+| `apps/web`        | Browser app                                       | 2     |
+| `content/`        | Game data (TOML)                                  |       |
+| `packages/`       | Shared TypeScript                                 |       |
+| `tooling/`        | Shared configuration                              |       |
+| `scripts/`        | Repository scripts (git hooks)                    |       |

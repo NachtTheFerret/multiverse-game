@@ -1,0 +1,14 @@
+{
+  "name": "@multiverse/web",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@multiverse/tsconfig": "workspace:*"
+  }
+}

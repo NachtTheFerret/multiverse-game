@@ -1,0 +1,16 @@
+[
+  { "name": "type:epic", "color": "5319e7", "description": "A large goal made of features" },
+  { "name": "type:feature", "color": "1d76db", "description": "A behavior to deliver" },
+  { "name": "type:task", "color": "bfd4f2", "description": "One pull request" },
+  { "name": "type:bug", "color": "d73a4a", "description": "Something broken" },
+  { "name": "area:sim", "color": "c5def5", "description": "The simulation" },
+  { "name": "area:content", "color": "c5def5", "description": "Game data and its loading" },
+  { "name": "area:lab", "color": "c5def5", "description": "The lab" },
+  { "name": "area:server", "color": "c5def5", "description": "The live server" },
+  { "name": "area:web", "color": "c5def5", "description": "The browser app" },
+  { "name": "area:docs", "color": "c5def5", "description": "Documentation" },
+  { "name": "area:ci", "color": "c5def5", "description": "CI and repository tooling" },
+  { "name": "priority:high", "color": "b60205", "description": "Before the rest" },
+  { "name": "priority:medium", "color": "fbca04", "description": "Planned" },
+  { "name": "priority:low", "color": "0e8a16", "description": "When there is time" }
+]

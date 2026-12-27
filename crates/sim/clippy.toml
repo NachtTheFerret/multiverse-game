@@ -1,0 +1,11 @@
+# Applies to the sim crate only. It replaces the root file, so shared settings are repeated.
+allow-unwrap-in-tests = true
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "unstable iteration order breaks replays" },
+    { path = "std::collections::HashSet", reason = "unstable iteration order breaks replays" },
+]
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "the simulation never reads the real clock" },
+    { path = "std::time::SystemTime::now", reason = "the simulation never reads the real clock" },
+]

@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/lab", "apps/server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+content = { path = "crates/content" }
+protocol = { path = "crates/protocol" }
+sim = { path = "crates/sim" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# The crates are still empty: their dependencies declare the architecture before any code uses it.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+
+# A silent overflow would corrupt the world, so release builds stop on it too.
+[profile.release]
+overflow-checks = true

@@ -1,0 +1,17 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: env files
+      run: node scripts/hooks.ts env {staged_files}
+    - name: format
+      glob: "*.{ts,tsx,json}"
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: rust format
+      glob: "*.rs"
+      run: cargo fmt --all --check
+
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: node scripts/hooks.ts commit-msg {1}

@@ -1,0 +1,30 @@
+{
+  "name": "multiverse-game",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#scripts/*": "./scripts/*.ts"
+  },
+  "scripts": {
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "typecheck": "tsc && pnpm -r typecheck",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "test": "vitest run",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "lefthook": "^2.3.3",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.31.0"
+}

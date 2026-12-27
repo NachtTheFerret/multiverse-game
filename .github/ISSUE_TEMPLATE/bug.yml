@@ -1,0 +1,14 @@
+name: Bug
+description: Something that does not work as expected.
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and how to reproduce it
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
