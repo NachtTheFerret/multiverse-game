@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::crew::Machine;
-use super::setup::Recipe;
+use super::setup::{self, Recipe};
 use super::ship::State;
 use super::{Matter, PlaceId, ShipId};
-use crate::ledger::{AccountId, GoodId, Movement, Quantity, Source};
+use crate::ledger::{AccountId, GoodId, Movement, Quantity, Sink, Source};
 use crate::time::SECONDS_PER_DAY;
 
 // An owned machine stops once it holds that many days of its own output unsold.
@@ -124,6 +124,26 @@ impl Matter {
     pub(crate) fn own_pantry(&mut self, person: usize, place: PlaceId, account: AccountId) {
         self.places[place.index()].accounts.push(account);
         self.owned.pantries.insert(person, account);
+    }
+
+    // Who leaves the world takes what they kept at home with them.
+    pub(crate) fn empty_pantry(&mut self, person: usize) {
+        let Some(pantry) = self.owned.pantries.remove(&person) else {
+            return;
+        };
+        for number in 0..self.goods.len() {
+            let good = setup::good(number);
+            let quantity = self.ledger.goods(pantry, good);
+            self.add(&[Movement::Destroy {
+                from: pantry,
+                good,
+                quantity,
+                sink: Sink::Departure,
+            }]);
+        }
+        for place in &mut self.places {
+            place.accounts.retain(|&account| account != pantry);
+        }
     }
 
     // What an inhabitant holds at birth.

@@ -96,6 +96,8 @@ pub enum Sink {
     Production,
     /// Eaten or drunk by an inhabitant.
     Living,
+    /// Taken away by an inhabitant who left the world.
+    Departure,
 }
 
 /// One movement of an operation.

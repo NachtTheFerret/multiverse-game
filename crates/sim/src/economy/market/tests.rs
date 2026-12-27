@@ -207,3 +207,32 @@ fn a_closed_company_sells_what_is_left_for_its_owner() {
     assert_eq!(economy.cash(world.matter(), FirmId::new(0)), Amount::new(0));
     world.matter().check().unwrap();
 }
+
+#[test]
+fn a_ship_that_burns_its_cargo_good_keeps_leaving() {
+    for per_day in [12, 20, 100] {
+        let mut setup = with_a_ship();
+        setup.extractors[0].per_cycle = Quantity::new(per_day);
+        let world = world(setup, economy(5, 0), 40);
+        // Two full holds and more reached the moon.
+        assert!(
+            world.matter().stock(MOON, good(WATER)).units() >= 40,
+            "{per_day}"
+        );
+    }
+}
+
+#[test]
+fn who_leaves_takes_no_money_of_a_closed_company_and_leaves_no_pantry() {
+    let mut world = World::with_economy(3, setup(100), population(), economy(10, 1_000)).unwrap();
+    world.run_until(day(2));
+    let economy = world.economy().unwrap();
+    let owner = economy.firms()[0].owner().expect("someone owns it");
+    world.remove_machine(Machine::Extractor(0)).unwrap();
+    world.remove_inhabitant(owner).unwrap();
+    world.run_until(day(20));
+
+    let economy = world.economy().unwrap();
+    assert_eq!(economy.purse(world.matter(), owner), Amount::new(0));
+    world.matter().check().unwrap();
+}
