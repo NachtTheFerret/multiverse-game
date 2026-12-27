@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::matter::setup::{Setup, SetupError};
 use crate::matter::{Matter, MatterEvent, Plan};
+use crate::people::setup::{Population, PopulationError};
+use crate::people::{People, PersonId};
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
 use crate::time::{GameTime, SECONDS_PER_DAY};
@@ -18,6 +20,8 @@ const _: () = assert!(LONGEST_WAIT as u64 == SECONDS_PER_DAY);
 enum Event {
     TestPulse { pulse: u32 },
     Matter(MatterEvent),
+    // The end of what an inhabitant was doing: one per inhabitant is waiting at any time.
+    Person(PersonId),
 }
 
 /// Everything that exists. Two worlds built from the same seed and run to the same date are equal.
@@ -28,6 +32,7 @@ pub struct World {
     randomness: Randomness,
     events_applied: u64,
     matter: Matter,
+    people: People,
 }
 
 impl World {
@@ -39,6 +44,7 @@ impl World {
             randomness: Randomness::new(seed),
             events_applied: 0,
             matter: Matter::default(),
+            people: People::default(),
         };
         for pulse in 0..PULSES {
             world.schedule_pulse(pulse);
@@ -50,9 +56,33 @@ impl World {
     pub fn with_matter(seed: u64, setup: Setup) -> Result<Self, SetupError> {
         let mut world = Self::new(seed);
         let mut plan = Plan::new(world.now);
-        world.matter = Matter::start(setup, &mut plan)?;
+        world.matter = Matter::start(setup, &[], &mut plan)?;
         world.schedule_matter(plan);
         Ok(world)
+    }
+
+    /// The same world with inhabitants, who decide at once what to do. The machines which give
+    /// them work only run while their team is there.
+    pub fn with_inhabitants(
+        seed: u64,
+        setup: Setup,
+        population: Population,
+    ) -> Result<Self, PopulationError> {
+        population.check(&setup)?;
+        let mut world = Self::new(seed);
+        let mut plan = Plan::new(world.now);
+        world.matter = Matter::start(setup, &population.teams(), &mut plan)?;
+        world.schedule_matter(plan);
+        world.people = People::born(population, &world.matter, &mut world.randomness);
+        for person in world.people.ids() {
+            world.queue.schedule(world.now, Event::Person(person));
+        }
+        Ok(world)
+    }
+
+    /// The inhabitants of the world.
+    pub fn people(&self) -> &People {
+        &self.people
     }
 
     /// The places of the world, what they hold and what moves between them.
@@ -86,10 +116,26 @@ impl World {
             Event::Matter(event) => {
                 let mut plan = Plan::new(self.now);
                 self.matter.apply(event, &mut plan);
-                self.schedule_matter(plan);
+                self.settle(plan);
+            }
+            Event::Person(person) => {
+                let mut plan = Plan::new(self.now);
+                let next =
+                    self.people
+                        .act(person, &mut self.matter, &mut self.randomness, &mut plan);
+                self.queue.schedule(next, Event::Person(person));
+                self.settle(plan);
             }
         }
         self.events_applied += 1;
+    }
+
+    // Serves those who waited where goods arrived, then keeps what the machines planned.
+    fn settle(&mut self, plan: Plan) {
+        for &place in &plan.restocked {
+            self.people.serve(place, &mut self.matter, self.now);
+        }
+        self.schedule_matter(plan);
     }
 
     fn schedule_matter(&mut self, plan: Plan) {

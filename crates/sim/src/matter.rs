@@ -3,17 +3,19 @@
 //! Goods are held by accounts: one for the stock of each place, one for the hold of each ship.
 //! Nothing is retried in a loop: an idle machine or ship is woken when goods reach its place.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::ledger::{AccountId, GoodId, Imbalance, Ledger, Movement, Quantity, Source};
+use crate::ledger::{AccountId, GoodId, Imbalance, Ledger, Movement, Quantity, Sink, Source};
 use crate::time::GameTime;
+use crew::{Crew, Machine};
 use setup::{Deposit, Extractor, Factory, Recipe, Setup, SetupError};
 use ship::Ship;
 use trip::Point;
 
+pub mod crew;
 pub mod machine;
 pub mod setup;
 pub mod ship;
@@ -66,6 +68,8 @@ pub enum MatterEvent {
 pub(crate) struct Plan {
     now: GameTime,
     pub(crate) events: Vec<(GameTime, MatterEvent)>,
+    // Places goods reached, so that whoever waits there for them is served.
+    pub(crate) restocked: Vec<PlaceId>,
 }
 
 impl Plan {
@@ -73,7 +77,12 @@ impl Plan {
         Self {
             now,
             events: Vec::new(),
+            restocked: Vec::new(),
         }
+    }
+
+    pub(crate) fn now(&self) -> GameTime {
+        self.now
     }
 
     fn after(&mut self, seconds: u64, event: MatterEvent) {
@@ -116,10 +125,18 @@ pub struct Matter {
     recipes: Vec<Recipe>,
     busy: BTreeSet<usize>,
     ships: Vec<Ship>,
+    // Extractors in the middle of a cycle.
+    digging: BTreeSet<usize>,
+    // The machines which need a team; the others run by themselves.
+    crews: BTreeMap<Machine, Crew>,
 }
 
 impl Matter {
-    pub(crate) fn start(setup: Setup, plan: &mut Plan) -> Result<Self, SetupError> {
+    pub(crate) fn start(
+        setup: Setup,
+        teams: &[(Machine, u32)],
+        plan: &mut Plan,
+    ) -> Result<Self, SetupError> {
         setup.check()?;
         let mut ledger = Ledger::default();
         let mut places: Vec<Place> = setup
@@ -157,6 +174,11 @@ impl Matter {
             busy: BTreeSet::new(),
             places,
             ships,
+            digging: BTreeSet::new(),
+            crews: teams
+                .iter()
+                .map(|&(machine, needed)| (machine, Crew::new(needed)))
+                .collect(),
         };
         for extractor in 0..matter.extractors.len() {
             matter.plan_extraction(extractor, plan);
@@ -177,6 +199,7 @@ impl Matter {
 
     // Goods reached a place: whatever waited there for them may start.
     fn wake(&mut self, place: PlaceId, plan: &mut Plan) {
+        plan.restocked.push(place);
         for factory in self.places[place.index()].factories.clone() {
             self.start_batch(factory, plan);
         }
@@ -190,6 +213,22 @@ impl Matter {
         self.ledger
             .apply(movements)
             .expect("goods of a sound setup never overflow a count");
+    }
+
+    /// Uses up one unit of a good of a place, if there is one.
+    pub(crate) fn consume(&mut self, place: PlaceId, good: GoodId) -> bool {
+        let one = Movement::Destroy {
+            from: self.places[place.index()].stock,
+            good,
+            quantity: Quantity::new(1),
+            sink: Sink::Living,
+        };
+        self.ledger.apply(&[one]).is_ok()
+    }
+
+    /// What inhabitants have eaten or drunk of a good since the birth of the world.
+    pub fn consumed(&self, good: GoodId) -> Quantity {
+        self.ledger.destroyed(good, Sink::Living)
     }
 
     /// The names of the places, by number.

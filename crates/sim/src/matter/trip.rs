@@ -33,18 +33,18 @@ pub fn duration(distance: u64, per_hour: u64) -> u64 {
 
 /// A journey: where from, where to, and when.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Trip {
-    /// The place left.
-    pub from: PlaceId,
-    /// The place aimed at.
-    pub to: PlaceId,
+pub struct Trip<End = PlaceId> {
+    /// What is left.
+    pub from: End,
+    /// What is aimed at.
+    pub to: End,
     /// Date of departure.
     pub departed: GameTime,
     /// Date of arrival.
     pub arrives: GameTime,
 }
 
-impl Trip {
+impl<End> Trip<End> {
     /// Where the traveller is at a date, on the straight line between the two ends.
     pub fn position(&self, from: Point, to: Point, at: GameTime) -> Point {
         let whole = self.arrives.seconds() - self.departed.seconds();

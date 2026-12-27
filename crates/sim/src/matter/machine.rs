@@ -1,18 +1,25 @@
 //! Machines: extractors take goods out of deposits, factories turn goods into others.
 
+use super::crew::Machine;
 use super::{Matter, MatterEvent, Plan};
 use crate::ledger::{Movement, Quantity, Sink, Source};
 
 impl Matter {
-    pub(super) fn plan_extraction(&self, extractor: usize, plan: &mut Plan) {
+    pub(super) fn plan_extraction(&mut self, extractor: usize, plan: &mut Plan) {
         let machine = &self.extractors[extractor];
         // An empty deposit stops its extractor for good.
-        if self.deposits[machine.deposit].left.units() > 0 {
-            plan.after(machine.cycle, MatterEvent::Extracted(extractor));
+        let empty = self.deposits[machine.deposit].left.units() == 0;
+        let cycle = machine.cycle;
+        if empty || !self.staffed(Machine::Extractor(extractor)) {
+            return;
+        }
+        if self.digging.insert(extractor) {
+            plan.after(cycle, MatterEvent::Extracted(extractor));
         }
     }
 
     pub(super) fn extract(&mut self, extractor: usize, plan: &mut Plan) {
+        self.digging.remove(&extractor);
         let machine = &self.extractors[extractor];
         let number = machine.deposit;
         let deposit = &mut self.deposits[number];
@@ -32,7 +39,7 @@ impl Matter {
 
     // The inputs go into the machine at the start of a batch: all of them, or none.
     pub(super) fn start_batch(&mut self, factory: usize, plan: &mut Plan) {
-        if self.busy.contains(&factory) {
+        if self.busy.contains(&factory) || !self.staffed(Machine::Factory(factory)) {
             return;
         }
         let machine = &self.factories[factory];
