@@ -1,0 +1,51 @@
+# 0008. Companies, markets and wages
+
+Date: 2026-12-27. Status: accepted. Diagram approved by the owner on 2026-12-27.
+
+## Context
+
+Milestone 5: prices, companies, hiring, bankruptcy. Until now nothing belonged to anyone:
+machines and ships ran by themselves and inhabitants took what they needed for free. Without
+owners there can be no price and no failure.
+
+## Decision
+
+- An economy is something a world is born with. A world without one behaves as before.
+- Each machine and ship belongs to a company, owned by an inhabitant. Each good belongs to a
+  company or an inhabitant.
+- A market per good and per place, once a day: the price comes from what sellers ask and what
+  buyers can pay.
+- Companies pay wages, pay their owner and can go bankrupt. An inhabitant with savings can take
+  an idle machine over.
+- Machines and ships wear and use parts.
+- Carriers decide from the prices they know, which may be old.
+- The amount of money is fixed at birth. A tax feeds a public treasury, which helps those without
+  a post while it has money. Nothing else saves anyone.
+- Built in six steps: owners and money; markets; wages and help; carriers and upkeep;
+  bankruptcies; the proof and a run of ten years.
+
+```mermaid
+flowchart TB
+  go["The owner runs the proof"] --> market["Each day, in each place, a market per good:<br/>sellers and buyers make their offers,<br/>a price comes out of their meeting"]
+  market --> buy["Inhabitants buy water and food.<br/>Companies buy what they need,<br/>parts to keep their machines among it"]
+  market --> ships["Carriers go where it pays,<br/>from the prices they know"]
+  buy --> firm{"Can the company pay?"}
+  ships --> firm
+  firm -->|yes| pay["It pays wages and its owner,<br/>adjusts its wage and its teams"]
+  firm -->|no| bust["Bankrupt: posts lost, goods sold.<br/>An inhabitant with savings can take over"]
+  pay --> money["Money comes back to inhabitants.<br/>A tax helps those without a post,<br/>while the treasury has money"]
+  money --> market
+  bust --> market
+  money --> poor["Without money one goes without:<br/>nothing saves anyone in secret"]
+```
+
+## Rejected
+
+- One company per place or per chain: fewer prices, and a single failure would stop everything.
+- No help at all: with 360 posts for 500 inhabitants, many would soon stop eating.
+- New money to cover losses: it would hide the faults the fixed amount reveals.
+
+## Consequences
+
+- Photos move to version 7.
+- Building new machines and moving them to another place are left for later.

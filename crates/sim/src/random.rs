@@ -14,6 +14,8 @@ pub enum Stream {
     TestPulse,
     /// Who sleeps and works where, and how inhabitants spend their free time.
     People,
+    /// Who owns what, and how trades go.
+    Economy,
 }
 
 impl Stream {
@@ -23,6 +25,7 @@ impl Stream {
         match self {
             Self::TestPulse => 0,
             Self::People => 1,
+            Self::Economy => 2,
         }
     }
 }

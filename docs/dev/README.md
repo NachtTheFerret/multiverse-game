@@ -5,6 +5,7 @@
 - [Accounts](accounts.md): money, goods, and how they are proven to add up.
 - [Places, machines and trips](matter.md): deposits, factories, ships and positions.
 - [Inhabitants](people.md): homes, posts, needs and decisions.
+- [Economy](economy.md): money, companies and owners.
 - [Tests](tests.md): which ones exist and how to run them.
 - [Decisions](../decisions/README.md): why things are as they are.
 - [AGENTS.md](../../AGENTS.md): the rules. Read it before a first change.

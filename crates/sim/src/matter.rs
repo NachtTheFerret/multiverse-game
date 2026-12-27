@@ -8,7 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::ledger::{AccountId, GoodId, Imbalance, Ledger, Movement, Quantity, Sink, Source};
+use crate::economy::CURRENCY;
+use crate::ledger::{
+    AccountId, Amount, GoodId, Imbalance, Ledger, Movement, Quantity, Sink, Source,
+};
 use crate::time::GameTime;
 use crew::{Crew, Machine};
 use setup::{Deposit, Extractor, Factory, Recipe, Setup, SetupError};
@@ -137,13 +140,14 @@ pub struct Matter {
 }
 
 impl Matter {
+    // The ledger holds the money of the world, if it has any.
     pub(crate) fn start(
+        mut ledger: Ledger,
         setup: Setup,
         teams: &[(Machine, u32)],
         plan: &mut Plan,
     ) -> Result<Self, SetupError> {
         setup.check()?;
-        let mut ledger = Ledger::default();
         let mut places: Vec<Place> = setup
             .places
             .into_iter()
@@ -194,6 +198,27 @@ impl Matter {
             matter.wake(PlaceId::new(place), plan);
         }
         Ok(matter)
+    }
+
+    pub(crate) fn open_account(&mut self) -> AccountId {
+        self.ledger.open_account()
+    }
+
+    pub(crate) fn money(&self, account: AccountId) -> Amount {
+        self.ledger.money(account, CURRENCY)
+    }
+
+    // For movements whose sums were just read from the accounts they leave.
+    pub(crate) fn transfer(&mut self, movements: &[Movement]) {
+        self.ledger
+            .apply(movements)
+            .expect("an account holds what was just read from it");
+    }
+
+    /// Every machine, by rank, those gone included.
+    pub(crate) fn machines(&self) -> impl Iterator<Item = Machine> + '_ {
+        let extractors = (0..self.extractors.len()).map(Machine::Extractor);
+        extractors.chain((0..self.factories.len()).map(Machine::Factory))
     }
 
     pub(crate) fn apply(&mut self, event: MatterEvent, plan: &mut Plan) {
