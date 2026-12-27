@@ -3,7 +3,7 @@ use super::setup::{Home, Population, Workplace};
 use super::*;
 use crate::ledger::Quantity;
 use crate::matter::crew::Machine;
-use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
+use crate::matter::setup::{Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, good};
 use crate::time::SECONDS_PER_DAY;
 use crate::world::World;
 
@@ -92,11 +92,52 @@ fn a_machine_hires_its_crew_for_each_of_the_three_shifts() {
 }
 
 #[test]
-fn posts_are_shared_between_shifts_when_people_are_short() {
-    let world = world(setup(), population(4), GameTime::START);
+fn teams_are_hired_whole_when_people_are_short() {
+    let world = world(setup(), population(5), GameTime::START);
 
     let filled: Vec<usize> = (0..3).map(|shift| on_shift(&world, shift).len()).collect();
-    assert_eq!(filled, [2, 1, 1]);
+    assert_eq!(filled, [2, 2, 0]);
+}
+
+#[test]
+fn a_shortage_of_people_leaves_every_machine_running_part_of_the_day() {
+    // Four people for two machines which each want two at once, day and night.
+    let mut short = population(4);
+    short.workplaces.push(Workplace {
+        machine: Machine::Extractor(1),
+        ..short.workplaces[0]
+    });
+
+    let world = world(setup(), short, hours(72));
+
+    assert!(world.matter().extracted(good(WATER)).units() > 0);
+    assert!(world.matter().extracted(good(FOOD)).units() > 0);
+}
+
+#[test]
+fn a_factory_with_posts_makes_nothing_without_its_team() {
+    let mut setup = setup();
+    setup.recipes.push(Recipe {
+        inputs: vec![(good(WATER), Quantity::new(1))],
+        output: (good(FOOD), Quantity::new(1)),
+        duration: HOUR,
+    });
+    setup.factories.push(Factory {
+        place: PLANET,
+        recipe: 0,
+    });
+    // The well runs by itself and the food only comes from the factory.
+    setup.deposits[FOOD].left = Quantity::new(0);
+    let mut staffed = population(10);
+    staffed.workplaces[0].machine = Machine::Factory(0);
+    let mut empty = staffed.clone();
+    empty.inhabitants = 1;
+
+    let empty = world(setup.clone(), empty, hours(72));
+    let staffed = world(setup, staffed, hours(72));
+
+    assert_eq!(empty.matter().produced(good(FOOD)), Quantity::new(0));
+    assert!(staffed.matter().produced(good(FOOD)).units() > 0);
 }
 
 #[test]

@@ -11,12 +11,14 @@ place or bad leadership should break the balance.
 ## Decision
 
 - Each inhabitant is followed one by one. Beds and posts are counted: a home takes no more
-  people than its beds, a machine hires its crew once for each of three shifts.
+  people than its beds, a machine hires its crew once for each of three shifts. A team is hired
+  whole or not at all, and every workplace gets its first shift before any gets a second one.
 - Needs are water, food and sleep. Only the date each was last satisfied is kept.
 - An inhabitant decides when an activity ends, never in between: go to work, work, go home,
   sleep, or idle for one to three hours.
 - Water and food are taken from the stock of the place, one unit of each about once a day. Who
-  finds none waits, and is served when goods arrive.
+  finds none waits, and is served when goods arrive, after the machines and ships that were
+  waiting for them.
 - Walking between two buildings is a dated trip, the same as a ship's.
 - A machine with posts starts only while its whole crew is there. What has started ends.
 - There is no money yet: prices and wages come with the markets.

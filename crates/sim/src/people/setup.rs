@@ -98,6 +98,9 @@ impl Population {
             }
             beds += u64::from(home.beds);
         }
+        if beds > u64::from(MOST_PEOPLE) {
+            return Err(PopulationError::OutOfBounds("the number of beds"));
+        }
         if beds < u64::from(self.inhabitants) {
             return Err(PopulationError::NotEnoughBeds);
         }

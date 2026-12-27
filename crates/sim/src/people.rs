@@ -194,21 +194,18 @@ impl People {
         }
     }
 
-    // Posts are filled one at a time across workplaces and shifts, so that a shortage of people
-    // is shared. Each goes to someone living near, though not always the nearest.
+    // A machine needs its whole team, so teams are hired whole or not at all: when people are
+    // short, some machines run part of the day rather than none at all. Every workplace gets
+    // its first shift before any gets a second one.
     fn hire(&mut self, matter: &Matter, randomness: &mut Randomness) {
-        let largest = self.workplaces.iter().map(|work| work.crew).max();
-        for post in 0..largest.unwrap_or(0) {
+        for shift in 0..setup::SHIFTS {
             for workplace in 0..self.workplaces.len() {
-                for shift in 0..setup::SHIFTS {
-                    if post < self.workplaces[workplace].crew {
-                        self.fill(Job { workplace, shift }, matter, randomness);
-                    }
-                }
+                self.fill(Job { workplace, shift }, matter, randomness);
             }
         }
     }
 
+    // Each post goes to someone living near, though not always the nearest.
     fn fill(&mut self, job: Job, matter: &Matter, randomness: &mut Randomness) {
         const CHOICE: usize = 5;
         let work = &self.workplaces[job.workplace];
@@ -220,10 +217,15 @@ impl People {
             .filter(|(_, person)| person.job.is_none() && self.homes[person.home].place == place)
             .map(|(rank, person)| (self.homes[person.home].at.distance(work.at), rank))
             .collect();
+        let crew = usize::try_from(work.crew).expect("a checked crew fits an index");
+        if near.len() < crew {
+            return;
+        }
         near.sort_unstable();
-        if !near.is_empty() {
+        for _ in 0..crew {
             let chosen = day::draw(randomness, near.len().min(CHOICE));
-            self.persons[near[chosen].1].job = Some(job);
+            let (_, rank) = near.remove(chosen);
+            self.persons[rank].job = Some(job);
         }
     }
 }

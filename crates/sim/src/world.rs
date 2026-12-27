@@ -14,8 +14,8 @@ const PULSES: u32 = 16;
 const LONGEST_WAIT: u32 = 86_400;
 const _: () = assert!(LONGEST_WAIT as u64 == SECONDS_PER_DAY);
 
-// Placeholder until the inhabitants exist: it only gives the clock something to do.
-// It is not game content.
+// TestPulse is a placeholder which gives an empty world something to do. It is not game
+// content, and is due to be removed (issue 16).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 enum Event {
     TestPulse { pulse: u32 },
