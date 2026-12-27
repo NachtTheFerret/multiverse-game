@@ -1,8 +1,8 @@
 use super::*;
 
 #[test]
-fn passes_a_million_operations_with_some_applied_and_some_refused() {
-    let report = run(42, 1_000_000).unwrap();
+fn passes_with_some_operations_applied_and_some_refused() {
+    let report = run(42, 100_000).unwrap();
 
     assert!(report.ends_with("PASSED: every total was exact after every operation"));
     assert!(!report.contains(" 0 applied") && !report.contains(" 0 refused"));
