@@ -15,6 +15,7 @@ reads it; `longest_without` tells how long someone has gone without something.
 
 ## Adding a rule
 
+- Teams are hired whole: a machine never runs with part of its crew.
 - Draw from `Stream::People`.
 - A new need is taken through the ledger, with the sink `Living`; whoever finds nothing waits
   in `waiting` and is served from `Matter`'s restocked places.

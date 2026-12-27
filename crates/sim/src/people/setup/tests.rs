@@ -98,6 +98,17 @@ fn refuses_numbers_out_of_bounds() {
 }
 
 #[test]
+fn refuses_more_beds_than_a_world_can_hold() {
+    assert_eq!(
+        refusal(|population| {
+            population.homes[0].beds = 600_000;
+            population.homes.push(population.homes[0]);
+        }),
+        Some(PopulationError::OutOfBounds("the number of beds"))
+    );
+}
+
+#[test]
 fn refuses_two_teams_for_one_machine() {
     assert_eq!(
         refusal(|population| population.workplaces.push(population.workplaces[0])),
