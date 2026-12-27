@@ -52,7 +52,7 @@ impl Ship {
 impl Matter {
     // Cargo and fuel are taken together: without both, the ship stays and nothing moves.
     pub(super) fn try_to_leave(&mut self, ship: ShipId, plan: &mut Plan) {
-        let Ship { setup, hold, state } = &self.ships[ship];
+        let Ship { setup, hold, state } = &self.ships[ship.index()];
         let State::Docked(from) = *state else {
             return;
         };
@@ -62,8 +62,8 @@ impl Matter {
         } else {
             setup.load_at
         };
-        let distance = self.places[from].at.distance(self.places[to].at);
-        let stock = self.places[from].stock;
+        let distance = self.place_position(from).distance(self.place_position(to));
+        let stock = self.places[from.index()].stock;
         let mut movements = vec![Movement::Destroy {
             from: stock,
             good: setup.fuel,
@@ -82,8 +82,8 @@ impl Matter {
         if self.ledger.apply(&movements).is_err() {
             return;
         }
-        self.places[from].docked.remove(&ship);
-        self.ships[ship].state = State::Travelling(Trip {
+        self.places[from.index()].docked.remove(&ship);
+        self.ships[ship.index()].state = State::Travelling(Trip {
             from,
             to,
             departed: plan.now,
@@ -93,7 +93,7 @@ impl Matter {
     }
 
     pub(super) fn arrive(&mut self, ship: ShipId, plan: &mut Plan) {
-        let Ship { setup, hold, state } = &self.ships[ship];
+        let Ship { setup, hold, state } = &self.ships[ship.index()];
         let State::Travelling(trip) = *state else {
             unreachable!("only a ship on its way arrives");
         };
@@ -101,12 +101,12 @@ impl Matter {
         let quantity = self.ledger.goods(hold, good);
         self.add(&[Movement::Deliver {
             from: hold,
-            to: self.places[trip.to].stock,
+            to: self.places[trip.to.index()].stock,
             good,
             quantity,
         }]);
-        self.ships[ship].state = State::Docked(trip.to);
-        self.places[trip.to].docked.insert(ship);
+        self.ships[ship.index()].state = State::Docked(trip.to);
+        self.places[trip.to.index()].docked.insert(ship);
         self.wake(trip.to, plan);
     }
 }

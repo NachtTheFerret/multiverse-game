@@ -21,7 +21,7 @@ impl Matter {
         self.extracted[number] = Quantity::new(self.extracted[number].units() + taken);
         let (place, good) = (deposit.place, deposit.good);
         self.add(&[Movement::Create {
-            to: self.places[place].stock,
+            to: self.places[place.index()].stock,
             good,
             quantity: Quantity::new(taken),
             source: Source::Deposit,
@@ -37,7 +37,7 @@ impl Matter {
         }
         let machine = &self.factories[factory];
         let recipe = &self.recipes[machine.recipe];
-        let from = self.places[machine.place].stock;
+        let from = self.places[machine.place.index()].stock;
         let inputs: Vec<Movement> = recipe
             .inputs
             .iter()
@@ -60,7 +60,7 @@ impl Matter {
         let (good, quantity) = self.recipes[machine.recipe].output;
         self.busy.remove(&factory);
         self.add(&[Movement::Create {
-            to: self.places[place].stock,
+            to: self.places[place.index()].stock,
             good,
             quantity,
             source: Source::Production,

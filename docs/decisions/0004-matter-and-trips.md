@@ -48,5 +48,7 @@ In the code, "it tries again later" is a wake-up when fuel arrives, not a retry.
 ## Consequences
 
 - A trip is a straight line between two places.
+- A cycle or a batch handles at most a million units, so that no total can overflow.
+- A position is known for the present trip only; past trips are not kept.
 - A ship leaves only with a full hold: the last units of an exhausted deposit stay in place.
 - Crowds will be a second kind of movement (group, count, ends, period) beside the trip.

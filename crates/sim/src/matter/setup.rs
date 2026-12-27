@@ -10,6 +10,9 @@ use crate::ledger::{GoodId, Quantity};
 // Beyond these, distances and durations would no longer fit in a number.
 const FARTHEST: i64 = 1_000_000_000;
 const LARGEST: u64 = 1_000_000_000_000;
+// What one cycle or batch can handle. Even one a second for a century stays far from the
+// largest total the accounts can count.
+const BATCH: u64 = 1_000_000;
 
 /// The good of that rank in the list of goods.
 pub fn good(number: usize) -> GoodId {
@@ -136,18 +139,22 @@ impl Setup {
             bound(near(place.at.x) && near(place.at.y), "a place")?;
         }
         for deposit in &self.deposits {
-            require(deposit.place < places && known(deposit.good), "a deposit")?;
+            require(
+                deposit.place.index() < places && known(deposit.good),
+                "a deposit",
+            )?;
             bound(deposit.left.units() <= LARGEST, "a deposit")?;
         }
         for extractor in &self.extractors {
             require(extractor.deposit < self.deposits.len(), "an extractor")?;
-            let fine = sound(extractor.cycle) && sound(extractor.per_cycle.units());
+            let per_cycle = (1..=BATCH).contains(&extractor.per_cycle.units());
+            let fine = sound(extractor.cycle) && per_cycle;
             bound(fine, "an extractor")?;
         }
         for recipe in &self.recipes {
             let mut used = recipe.inputs.iter().chain([&recipe.output]);
             require(used.clone().all(|&(good, _)| known(good)), "a recipe")?;
-            let fine = used.all(|(_, quantity)| sound(quantity.units()));
+            let fine = used.all(|(_, quantity)| (1..=BATCH).contains(&quantity.units()));
             // Without inputs, a batch would make goods out of nothing.
             bound(
                 fine && sound(recipe.duration) && !recipe.inputs.is_empty(),
@@ -155,11 +162,11 @@ impl Setup {
             )?;
         }
         for factory in &self.factories {
-            let found = factory.place < places && factory.recipe < self.recipes.len();
+            let found = factory.place.index() < places && factory.recipe < self.recipes.len();
             require(found, "a factory")?;
         }
         for ship in &self.ships {
-            let ends = ship.load_at < places && ship.unload_at < places;
+            let ends = ship.load_at.index() < places && ship.unload_at.index() < places;
             require(ends && known(ship.good) && known(ship.fuel), "a ship")?;
             let fine = sound(ship.capacity.units()) && sound(ship.speed) && sound(ship.range);
             bound(fine && ship.load_at != ship.unload_at, "a ship")?;

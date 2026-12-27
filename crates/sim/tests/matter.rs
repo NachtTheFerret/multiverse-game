@@ -3,6 +3,7 @@
 use sim::ledger::Quantity;
 use sim::matter::setup::{Deposit, Extractor, Factory, PlaceSetup, Recipe, Setup, ShipSetup, good};
 use sim::matter::trip::Point;
+use sim::matter::{PlaceId, ShipId};
 use sim::photo;
 use sim::time::{GameTime, SECONDS_PER_DAY, SECONDS_PER_YEAR};
 use sim::world::World;
@@ -20,7 +21,7 @@ fn setup() -> Setup {
         places: vec![place("belt", 900, 700), place("planet", 0, 0)],
         deposits: [(0, 0), (0, 1), (1, 1)]
             .map(|(place, kind)| Deposit {
-                place,
+                place: PlaceId::new(place),
                 good: good(kind),
                 left: units(2_000),
             })
@@ -39,7 +40,7 @@ fn setup() -> Setup {
         }],
         factories: vec![
             Factory {
-                place: 1,
+                place: PlaceId::new(1),
                 recipe: 0,
             };
             2
@@ -47,8 +48,8 @@ fn setup() -> Setup {
         ships: ["one", "two", "three"]
             .map(|name| ShipSetup {
                 name: name.into(),
-                load_at: 0,
-                unload_at: 1,
+                load_at: PlaceId::new(0),
+                unload_at: PlaceId::new(1),
                 good: good(0),
                 capacity: units(30),
                 speed: 9,
@@ -71,7 +72,7 @@ fn a_world_with_cargo_on_the_way_reloads_and_ends_the_same() {
         date = date.after(SECONDS_PER_DAY + 4321).min(END);
         world.run_until(date);
         world.matter().check().unwrap();
-        carried += world.matter().cargo(0, good(0)).units();
+        carried += world.matter().cargo(ShipId::new(0), good(0)).units();
         world = photo::load(&photo::take(&world)).unwrap();
     }
 

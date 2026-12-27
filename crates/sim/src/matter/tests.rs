@@ -6,8 +6,9 @@ use crate::world::World;
 const ORE: usize = 0;
 const FUEL: usize = 1;
 const METAL: usize = 2;
-const BELT: PlaceId = 0;
-const PLANET: PlaceId = 1;
+const BELT: PlaceId = PlaceId::new(0);
+const PLANET: PlaceId = PlaceId::new(1);
+const MULE: ShipId = ShipId::new(0);
 
 fn units(number: u64) -> Quantity {
     Quantity::new(number)
@@ -18,7 +19,7 @@ fn day(number: u64) -> GameTime {
 }
 
 // Ore is dug on the belt and smelted on the planet, two days away. Fuel is dug on both.
-fn setup() -> Setup {
+pub(crate) fn setup() -> Setup {
     let place = |name: &str, x| PlaceSetup {
         name: name.into(),
         at: Point { x, y: 0 },
@@ -91,7 +92,7 @@ fn a_ship_leaves_with_a_full_hold_and_burns_the_fuel_of_the_way() {
     // Ore reaches 20 at the end of the second day.
     let waiting = world(setup(), 1);
     assert_eq!(state(&waiting), ship::State::Docked(BELT));
-    assert_eq!(waiting.matter().cargo(0, good(ORE)), units(0));
+    assert_eq!(waiting.matter().cargo(MULE, good(ORE)), units(0));
 
     let left = world(setup(), 2);
     assert_eq!(
@@ -103,7 +104,7 @@ fn a_ship_leaves_with_a_full_hold_and_burns_the_fuel_of_the_way() {
             arrives: day(4),
         })
     );
-    assert_eq!(left.matter().cargo(0, good(ORE)), units(20));
+    assert_eq!(left.matter().cargo(MULE, good(ORE)), units(20));
     // Ten units dug in two days, five burnt for 480 units of distance.
     assert_eq!(left.matter().stock(BELT, good(FUEL)), units(5));
 }
@@ -112,7 +113,10 @@ fn a_ship_leaves_with_a_full_hold_and_burns_the_fuel_of_the_way() {
 fn a_ship_on_its_way_has_a_position_at_any_date() {
     let world = world(setup(), 3);
 
-    assert_eq!(world.matter().position(0, day(3)), Point { x: 240, y: 0 });
+    assert_eq!(
+        world.matter().position(MULE, day(3)),
+        Point { x: 240, y: 0 }
+    );
 }
 
 #[test]
@@ -122,7 +126,7 @@ fn a_ship_without_fuel_stays_and_keeps_nothing_until_fuel_arrives() {
 
     let stuck = world(setup.clone(), 5);
     assert_eq!(state(&stuck), ship::State::Docked(BELT));
-    assert_eq!(stuck.matter().cargo(0, good(ORE)), units(0));
+    assert_eq!(stuck.matter().cargo(MULE, good(ORE)), units(0));
     assert_eq!(stuck.matter().stock(BELT, good(ORE)), units(25));
 
     let woken = world(setup, 6);
@@ -139,6 +143,17 @@ fn the_ore_of_the_belt_becomes_metal_on_the_planet() {
     assert_eq!(world.matter().stock(PLANET, good(ORE)), units(0));
     // It went back empty and waits: the deposit cannot fill its hold again.
     assert_eq!(state(&world), ship::State::Docked(BELT));
+}
+
+#[test]
+fn a_factory_makes_one_batch_at_a_time() {
+    let mut setup = setup();
+    setup.recipes[0].duration = 100 * SECONDS_PER_DAY;
+
+    // Ore is on the planet since day 4: a single batch has taken its share of it.
+    let world = world(setup, 10);
+
+    assert_eq!(world.matter().stock(PLANET, good(ORE)), units(18));
 }
 
 #[test]
