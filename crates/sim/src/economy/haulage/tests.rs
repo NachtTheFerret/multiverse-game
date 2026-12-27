@@ -1,4 +1,5 @@
 use super::*;
+use crate::matter::ShipId;
 use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, ShipSetup};
 use crate::matter::trip::Point;
 use crate::people::setup::{Home, Population};
@@ -115,4 +116,47 @@ fn a_ship_leaves_to_others_the_load_they_already_go_for() {
 
     let courses = economy.firms.iter().filter(|firm| firm.course.is_some());
     assert_eq!(courses.count(), 1);
+}
+
+// The first ship at birth, with a course and `water` in its hold.
+fn loading(source: PlaceId, water: u64) -> (Economy, Matter) {
+    let world = world();
+    let mut economy = world.economy().unwrap().clone();
+    let mut matter = world.matter().clone();
+    let hold = matter.hold(ShipId::new(0));
+    matter.endow(hold, WATER, Quantity::new(water));
+    economy.firms[1].course = Some(Course {
+        source,
+        destination: FAR,
+        good: WATER,
+        limit: 400,
+    });
+    (economy, matter)
+}
+
+fn dispatch(economy: &mut Economy, matter: &mut Matter) {
+    let mut plan = Plan::new(GameTime::from_seconds(0));
+    economy.dispatch(matter, &mut plan);
+}
+
+#[test]
+fn asks_for_its_cargo_at_least_what_it_paid() {
+    // One unit of the hold is burnt on the way.
+    let (mut economy, mut matter) = loading(PLANET, 21);
+    economy.firms[1].spent = 100;
+
+    dispatch(&mut economy, &mut matter);
+
+    let ship = &economy.firms[1];
+    assert_eq!(ship.floors.get(&(FAR, WATER)), Some(&5));
+    assert!(ship.course.is_none());
+}
+
+#[test]
+fn drops_a_course_it_has_no_fuel_to_start() {
+    let (mut economy, mut matter) = loading(FAR, 0);
+
+    dispatch(&mut economy, &mut matter);
+
+    assert!(economy.firms[1].course.is_none());
 }

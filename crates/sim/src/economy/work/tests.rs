@@ -2,6 +2,7 @@ use super::super::FirmId;
 use super::super::setup::EconomySetup;
 use super::*;
 use crate::ledger::Quantity;
+use crate::matter::Matter;
 use crate::matter::setup::{Deposit, Extractor, PlaceSetup, Setup, good};
 use crate::matter::trip::Point;
 use crate::people::profile::{NeedId, NeedKind, Satisfaction, Source, SourceId};
@@ -213,4 +214,59 @@ fn a_company_founded_later_is_not_judged_as_losing_money() {
     world.run_until(GameTime::from_seconds(2 * SECONDS_PER_DAY));
     let (economy, _) = read(&world);
     assert!(economy.firms()[1].wage().units() >= 10);
+}
+
+// A world just born, its company brought down to no team and `cash` in its account.
+fn idle(per_inhabitant: u64, cash: u64) -> (World, Economy, Matter) {
+    let born = EconomySetup {
+        per_inhabitant: Amount::new(per_inhabitant),
+        ..economy()
+    };
+    let world = world(3, 2, born, 0);
+    let (mut economy, mut matter) = (read(&world).0.clone(), read(&world).1.clone());
+    economy.firms[0].shifts = 0;
+    let account = economy.firms[0].account;
+    matter.transfer(&[money(account, economy.treasury, 1_000 - cash)]);
+    (world, economy, matter)
+}
+
+#[test]
+fn an_owner_puts_savings_back_into_their_idle_company() {
+    let (world, economy, mut matter) = idle(500, 0);
+    let owner = economy.firms[0].owner.expect("someone owns it");
+    let before = economy.purse(&matter, owner).units();
+
+    economy.invest(&mut matter, world.people());
+
+    // Two days of wages for a team of one.
+    assert_eq!(economy.cash(&matter, FirmId::new(0)), Amount::new(20));
+    assert_eq!(economy.purse(&matter, owner).units(), before - 20);
+}
+
+#[test]
+fn an_idle_company_short_of_money_starts_again_at_the_wage_it_can_pay() {
+    let (world, mut economy, mut matter) = idle(0, 4);
+
+    let mut people = world.people().clone();
+    for shift in 0..SHIFTS {
+        people.dismiss(0, shift, &mut matter);
+    }
+
+    economy.review(&mut matter, &people);
+
+    assert_eq!(economy.firms[0].shifts(), 1);
+    assert_eq!(economy.firms[0].wage(), Amount::new(4));
+}
+
+#[test]
+fn gives_nothing_for_what_nobody_sells() {
+    let rich = EconomySetup {
+        treasury: Amount::new(1_000),
+        tax_percent: 0,
+        ..economy()
+    };
+    // The well is empty: after the first reserves, there is nothing to buy.
+    let world = world_on(0, 5, 1, rich, 10);
+    let (economy, matter) = read(&world);
+    assert_eq!(economy.treasury(matter), Amount::new(1_000));
 }

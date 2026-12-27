@@ -68,3 +68,21 @@ fn a_factory_without_its_inputs_is_starved_and_a_well_with_ore_left_is_not() {
     assert!(matter.is_starved(FACTORY));
     assert!(!matter.is_starved(WELL));
 }
+
+#[test]
+fn a_ship_uses_up_a_part_of_its_hold_after_its_trips() {
+    let mut matter = worn_world(0);
+    let ship = ShipId::new(0);
+    matter.own_ship(ship);
+    for _ in 0..2 {
+        matter.count_trip(ship);
+    }
+    assert_eq!(matter.maintain_ship(ship), WORN);
+
+    let hold = matter.hold(ship);
+    matter.endow(hold, METAL, Quantity::new(1));
+
+    assert_eq!(matter.maintain_ship(ship), 1);
+    assert_eq!(matter.held(hold, METAL), 0);
+    assert!(!matter.is_worn(ship));
+}

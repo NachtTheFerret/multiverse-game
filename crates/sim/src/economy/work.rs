@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::market::HIGHEST;
 use super::{CURRENCY, Economy, Property, RESERVE, draw_below};
-use crate::ledger::{AccountId, Amount, GoodId, Movement};
+use crate::ledger::{AccountId, Amount, GoodId, Movement, Quantity};
 use crate::matter::crew::Machine;
 use crate::matter::{Matter, PlaceId};
 use crate::people::setup::SHIFTS;
@@ -120,11 +120,21 @@ impl Economy {
             let Some(owner) = firm.owner else {
                 continue;
             };
-            let idle = firm.shifts == 0 && !matter.is_starved(work.machine);
-            if !idle || !matter.is_short(work.machine) {
+            if firm.shifts > 0 || !matter.is_short(work.machine) {
                 continue;
             }
-            let needed = firm.wage.units() * u64::from(work.crew) * CUSHION;
+            // A few days of wages, and for a factory a day of inputs.
+            let place = matter.place_of(work.machine);
+            let inputs: u64 = matter
+                .recipe_of(work.machine)
+                .map_or(0, |(recipe, batches)| {
+                    let cost = |&(good, q): &(GoodId, Quantity)| {
+                        q.units() * self.cost_of(matter, place, good)
+                    };
+                    recipe.inputs.iter().map(cost).sum::<u64>() * batches
+                });
+            let wages = firm.wage.units() * u64::from(work.crew) * CUSHION;
+            let needed = wages.saturating_add(inputs);
             let missing = needed.saturating_sub(matter.money(firm.account).units());
             let purse = self.purses[owner.index()];
             if matter.money(purse).units() >= missing {

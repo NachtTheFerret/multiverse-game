@@ -6,7 +6,7 @@ wage = 10
 untaxed = 40
 tax_percent = 10
 
-# Machines and ships use up this good as they work, and stop without it.
+# Machines and ships use up this good as they work, and go half as fast without it.
 [upkeep]
 part = "parts"
 machine_days = 8
