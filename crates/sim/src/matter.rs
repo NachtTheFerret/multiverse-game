@@ -1,0 +1,226 @@
+//! Matter: the places of the world, what they hold, and what turns or moves it.
+//!
+//! Goods are held by accounts: one for the stock of each place, one for the hold of each ship.
+//! Nothing is retried in a loop: an idle machine or ship is woken when goods reach its place.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::ledger::{AccountId, GoodId, Imbalance, Ledger, Movement, Quantity, Source};
+use crate::time::GameTime;
+use setup::{Deposit, Extractor, Factory, Recipe, Setup, SetupError};
+use ship::Ship;
+use trip::Point;
+
+pub mod machine;
+pub mod setup;
+pub mod ship;
+pub mod trip;
+
+/// A place, known by its rank in the setup.
+pub type PlaceId = usize;
+/// A ship, known by its rank in the setup.
+pub type ShipId = usize;
+
+/// What matter does at a date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MatterEvent {
+    /// An extractor ends a cycle.
+    Extracted(usize),
+    /// A factory ends a batch.
+    Produced(usize),
+    /// A ship reaches the end of its trip.
+    Arrived(ShipId),
+}
+
+// The events a rule wants, handed to the world which owns the queue.
+pub(crate) struct Plan {
+    now: GameTime,
+    pub(crate) events: Vec<(GameTime, MatterEvent)>,
+}
+
+impl Plan {
+    pub(crate) fn new(now: GameTime) -> Self {
+        Self {
+            now,
+            events: Vec::new(),
+        }
+    }
+
+    fn after(&mut self, seconds: u64, event: MatterEvent) {
+        self.events.push((self.now.after(seconds), event));
+    }
+}
+
+/// The matter no longer adds up: it can only be a bug.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum MatterError {
+    /// The accounts are wrong.
+    #[error(transparent)]
+    Accounts(#[from] Imbalance),
+    /// The deposits did not lose what was extracted.
+    #[error("the deposits of {0:?} do not add up")]
+    Deposits(GoodId),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Place {
+    name: String,
+    at: Point,
+    stock: AccountId,
+    factories: Vec<usize>,
+    // Ships waiting here, woken in the order of their numbers.
+    docked: BTreeSet<ShipId>,
+}
+
+/// Every place, deposit, machine and ship of the world, with the accounts of their goods.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Matter {
+    ledger: Ledger,
+    goods: Vec<String>,
+    places: Vec<Place>,
+    deposits: Vec<Deposit>,
+    extracted: Vec<Quantity>,
+    extractors: Vec<Extractor>,
+    factories: Vec<Factory>,
+    recipes: Vec<Recipe>,
+    busy: BTreeSet<usize>,
+    ships: Vec<Ship>,
+}
+
+impl Matter {
+    pub(crate) fn start(setup: Setup, plan: &mut Plan) -> Result<Self, SetupError> {
+        setup.check()?;
+        let mut ledger = Ledger::default();
+        let mut places: Vec<Place> = setup
+            .places
+            .into_iter()
+            .map(|place| Place {
+                name: place.name,
+                at: place.at,
+                stock: ledger.open_account(),
+                factories: Vec::new(),
+                docked: BTreeSet::new(),
+            })
+            .collect();
+        for (number, factory) in setup.factories.iter().enumerate() {
+            places[factory.place].factories.push(number);
+        }
+        let ships: Vec<Ship> = setup
+            .ships
+            .into_iter()
+            .map(|ship| Ship::new(ship, ledger.open_account()))
+            .collect();
+        for (number, ship) in ships.iter().enumerate() {
+            places[ship.load_at()].docked.insert(number);
+        }
+        let mut matter = Self {
+            ledger,
+            goods: setup.goods,
+            extracted: vec![Quantity::default(); setup.deposits.len()],
+            deposits: setup.deposits,
+            extractors: setup.extractors,
+            factories: setup.factories,
+            recipes: setup.recipes,
+            busy: BTreeSet::new(),
+            places,
+            ships,
+        };
+        for extractor in 0..matter.extractors.len() {
+            matter.plan_extraction(extractor, plan);
+        }
+        for place in 0..matter.places.len() {
+            matter.wake(place, plan);
+        }
+        Ok(matter)
+    }
+
+    pub(crate) fn apply(&mut self, event: MatterEvent, plan: &mut Plan) {
+        match event {
+            MatterEvent::Extracted(extractor) => self.extract(extractor, plan),
+            MatterEvent::Produced(factory) => self.produce(factory, plan),
+            MatterEvent::Arrived(ship) => self.arrive(ship, plan),
+        }
+    }
+
+    // Goods reached a place: whatever waited there for them may start.
+    fn wake(&mut self, place: PlaceId, plan: &mut Plan) {
+        for factory in self.places[place].factories.clone() {
+            self.start_batch(factory, plan);
+        }
+        for ship in self.places[place].docked.clone() {
+            self.try_to_leave(ship, plan);
+        }
+    }
+
+    // For movements that add goods: they can only be refused by a total too large to count.
+    fn add(&mut self, movements: &[Movement]) {
+        self.ledger
+            .apply(movements)
+            .expect("goods of a sound setup never overflow a count");
+    }
+
+    /// The names of the places, by number.
+    pub fn places(&self) -> impl Iterator<Item = &str> {
+        self.places.iter().map(|place| place.name.as_str())
+    }
+
+    /// The name of a good.
+    pub fn good_name(&self, good: GoodId) -> Option<&str> {
+        self.goods.get(good.index()).map(String::as_str)
+    }
+
+    /// What a place holds of a good.
+    pub fn stock(&self, place: PlaceId, good: GoodId) -> Quantity {
+        self.ledger.goods(self.places[place].stock, good)
+    }
+
+    /// Every ship, by number.
+    pub fn ships(&self) -> &[Ship] {
+        &self.ships
+    }
+
+    /// What a ship carries of a good.
+    pub fn cargo(&self, ship: ShipId, good: GoodId) -> Quantity {
+        self.ledger.goods(self.ships[ship].hold(), good)
+    }
+
+    /// Where a ship is at a date: at its quay, or between the two ends of its trip.
+    pub fn position(&self, ship: ShipId, at: GameTime) -> Point {
+        match self.ships[ship].state() {
+            ship::State::Docked(place) => self.places[place].at,
+            ship::State::Travelling(trip) => {
+                trip.position(self.places[trip.from].at, self.places[trip.to].at, at)
+            }
+        }
+    }
+
+    /// What factories have made of a good since the birth of the world.
+    pub fn produced(&self, good: GoodId) -> Quantity {
+        self.ledger.created(good, Source::Production)
+    }
+
+    /// Checks the accounts, and that the deposits lost exactly what was extracted.
+    pub fn check(&self) -> Result<(), MatterError> {
+        self.ledger.check_totals()?;
+        for number in 0..self.goods.len() {
+            let good = setup::good(number);
+            let taken: u64 = self
+                .deposits
+                .iter()
+                .zip(&self.extracted)
+                .filter(|(deposit, _)| deposit.good == good)
+                .map(|(_, extracted)| extracted.units())
+                .sum();
+            if taken != self.ledger.created(good, Source::Deposit).units() {
+                return Err(MatterError::Deposits(good));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -14,6 +14,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod ledger;
+pub mod matter;
 pub mod photo;
 pub mod queue;
 pub mod random;

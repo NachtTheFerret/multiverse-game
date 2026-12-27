@@ -6,14 +6,15 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// An account. Numbers are never reused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct AccountId(u64);
 
 /// A currency.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CurrencyId(u16);
 
 impl CurrencyId {
@@ -24,7 +25,7 @@ impl CurrencyId {
 }
 
 /// A kind of good.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct GoodId(u16);
 
 impl GoodId {
@@ -32,10 +33,15 @@ impl GoodId {
     pub const fn new(number: u16) -> Self {
         Self(number)
     }
+
+    /// Its number, to look it up in a list of goods.
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
 }
 
 /// A sum of money, in the smallest unit of its currency.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Amount(u64);
 
 impl Amount {
@@ -51,7 +57,7 @@ impl Amount {
 }
 
 /// A count of goods, in whole units.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Quantity(u64);
 
 impl Quantity {
@@ -67,17 +73,25 @@ impl Quantity {
 }
 
 /// Where new goods come from. Each rule that creates goods adds its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Source {
     /// The placeholder used until real rules exist.
     Test,
+    /// Taken out of a deposit.
+    Deposit,
+    /// Made by a factory.
+    Production,
 }
 
 /// Where goods go when they disappear. Each rule that destroys goods adds its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Sink {
     /// The placeholder used until real rules exist.
     Test,
+    /// Burnt by a ship on its way.
+    Travel,
+    /// Used up by a factory.
+    Production,
 }
 
 /// One movement of an operation.
@@ -157,7 +171,7 @@ pub enum Imbalance {
     Goods(GoodId),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 enum Asset {
     Money(CurrencyId),
     Good(GoodId),
@@ -172,7 +186,7 @@ struct Draft {
 }
 
 /// Every account of the world and the totals they must add up to.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ledger {
     opened: u64,
     // An empty balance is not stored, so that equal ledgers are equal in memory.
@@ -216,6 +230,11 @@ impl Ledger {
     /// The units of a good an account holds.
     pub fn goods(&self, account: AccountId, good: GoodId) -> Quantity {
         Quantity(self.balance(account, Asset::Good(good)))
+    }
+
+    /// What a source has created of a good since the birth of the ledger.
+    pub fn created(&self, good: GoodId, source: Source) -> Quantity {
+        Quantity(self.created.get(&(good, source)).copied().unwrap_or(0))
     }
 
     /// Applies all the movements of an operation, in order, or none of them.

@@ -1,0 +1,70 @@
+//! Machines: extractors take goods out of deposits, factories turn goods into others.
+
+use super::{Matter, MatterEvent, Plan};
+use crate::ledger::{Movement, Quantity, Sink, Source};
+
+impl Matter {
+    pub(super) fn plan_extraction(&self, extractor: usize, plan: &mut Plan) {
+        let machine = &self.extractors[extractor];
+        // An empty deposit stops its extractor for good.
+        if self.deposits[machine.deposit].left.units() > 0 {
+            plan.after(machine.cycle, MatterEvent::Extracted(extractor));
+        }
+    }
+
+    pub(super) fn extract(&mut self, extractor: usize, plan: &mut Plan) {
+        let machine = &self.extractors[extractor];
+        let number = machine.deposit;
+        let deposit = &mut self.deposits[number];
+        let taken = machine.per_cycle.units().min(deposit.left.units());
+        deposit.left = Quantity::new(deposit.left.units() - taken);
+        self.extracted[number] = Quantity::new(self.extracted[number].units() + taken);
+        let (place, good) = (deposit.place, deposit.good);
+        self.add(&[Movement::Create {
+            to: self.places[place].stock,
+            good,
+            quantity: Quantity::new(taken),
+            source: Source::Deposit,
+        }]);
+        self.plan_extraction(extractor, plan);
+        self.wake(place, plan);
+    }
+
+    // The inputs go into the machine at the start of a batch: all of them, or none.
+    pub(super) fn start_batch(&mut self, factory: usize, plan: &mut Plan) {
+        if self.busy.contains(&factory) {
+            return;
+        }
+        let machine = &self.factories[factory];
+        let recipe = &self.recipes[machine.recipe];
+        let from = self.places[machine.place].stock;
+        let inputs: Vec<Movement> = recipe
+            .inputs
+            .iter()
+            .map(|&(good, quantity)| Movement::Destroy {
+                from,
+                good,
+                quantity,
+                sink: Sink::Production,
+            })
+            .collect();
+        if self.ledger.apply(&inputs).is_ok() {
+            self.busy.insert(factory);
+            plan.after(recipe.duration, MatterEvent::Produced(factory));
+        }
+    }
+
+    pub(super) fn produce(&mut self, factory: usize, plan: &mut Plan) {
+        let machine = &self.factories[factory];
+        let place = machine.place;
+        let (good, quantity) = self.recipes[machine.recipe].output;
+        self.busy.remove(&factory);
+        self.add(&[Movement::Create {
+            to: self.places[place].stock,
+            good,
+            quantity,
+            source: Source::Production,
+        }]);
+        self.wake(place, plan);
+    }
+}
