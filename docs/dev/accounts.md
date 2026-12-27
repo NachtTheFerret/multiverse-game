@@ -19,3 +19,5 @@ totals are exact and that a refused operation changed nothing.
 ## Adding a rule that creates or destroys goods
 
 Add its `Source` or `Sink`, and move goods only through `apply`.
+
+The ledger of a world is in its matter, so photos and the replay cover it.
