@@ -37,4 +37,6 @@ that nobody has gone more than two days without water, food or sleep. It fails n
 - What is taken goes through the ledger, with the sink `Living`; whoever finds nothing waits
   in `waiting` and is served from `Matter`'s restocked places.
 - `World::set_source` and `World::set_place_source` start and stop a source.
+- The proof still allows two days without any need: a need wanted less often than that fails it
+  (issue 23).
 - Never add something that feeds or saves people out of nothing.

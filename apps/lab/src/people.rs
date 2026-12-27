@@ -1,9 +1,11 @@
 //! Proof that inhabitants live a year without anyone getting stuck, run by hand.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
 
 use content::ContentError;
+use sim::ledger::GoodId;
 use sim::people::profile::{NeedId, Satisfaction};
 use sim::people::setup::{PopulationError, SHIFTS};
 use sim::time::{GameTime, SECONDS_PER_DAY};
@@ -118,15 +120,19 @@ fn report(seed: u64, days: u64, world: &World, worst: &[u64]) -> String {
         .expect("writing to a text cannot fail");
     }
     let kinds = people.need_kinds();
-    let taken: Vec<String> = kinds
+    // Two needs may take the same good: it is counted once.
+    let goods: BTreeSet<GoodId> = kinds
         .iter()
         .filter_map(|kind| match kind.by {
-            Satisfaction::Take(good) => Some(format!(
-                "{}: {}",
-                matter.good_name(good).unwrap_or("?"),
-                matter.consumed(good).units()
-            )),
+            Satisfaction::Take(good) => Some(good),
             Satisfaction::Rest { .. } => None,
+        })
+        .collect();
+    let taken: Vec<String> = goods
+        .into_iter()
+        .map(|good| {
+            let name = matter.good_name(good).unwrap_or("?");
+            format!("{name}: {}", matter.consumed(good).units())
         })
         .collect();
     let waits: Vec<String> = kinds

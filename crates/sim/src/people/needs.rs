@@ -91,9 +91,12 @@ impl People {
                 continue;
             };
             while let Some(&id) = queue.first() {
-                // Someone may have lost the need while they were waiting.
-                let wanted = self.persons[id.index()].demand(need).is_some();
-                if wanted && !self.take(id, need, matter, now) {
+                // While they waited, the need may have gone, or become less frequent.
+                let person = &self.persons[id.index()];
+                let due = person
+                    .demand(need)
+                    .is_some_and(|demand| person.needs.since(need, now) >= demand.every);
+                if due && !self.take(id, need, matter, now) {
                     break;
                 }
                 queue.pop_first();

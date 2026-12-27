@@ -1,6 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use sim::people::profile::{NeedId, SourceId};
+
 use super::*;
 
 fn repository_content() -> PathBuf {
@@ -98,4 +100,33 @@ fn refuses_an_inhabitant_source_that_does_not_exist() {
         loaded,
         Err(ContentError::Unknown { kind: "source", .. })
     ));
+}
+
+#[test]
+fn loads_what_a_source_removes_and_the_rhythms_it_changes() {
+    let gives = r#"gives = ["water", "food", "sleep"]"#;
+    let more = format!(
+        "{gives}\n[[source]]\nname = \"other\"\nremoves = [\"sleep\"]\n\
+         rhythm = [{{ need = \"food\", every = 10, lasts = -20 }}]"
+    );
+
+    let (_, population) = load_changed("needs.toml", "rhythm", gives, &more).unwrap();
+
+    let other = &population.sources[1];
+    assert_eq!(other.removes, [NeedId::new(2)]);
+    let rhythm = other.rhythms[0];
+    assert_eq!(
+        (rhythm.need, rhythm.every, rhythm.lasts),
+        (NeedId::new(1), 10, -20)
+    );
+}
+
+#[test]
+fn loads_the_source_of_a_place() {
+    let everyone = r#"everyone = ["body"]"#;
+    let more = format!("{everyone}\n[[place_source]]\nplace = \"planet-two\"\nsource = \"body\"");
+
+    let (_, population) = load_changed("people.toml", "place-source", everyone, &more).unwrap();
+
+    assert_eq!(population.of_places, [(PlaceId::new(1), SourceId::new(0))]);
 }
