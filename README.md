@@ -3,7 +3,8 @@
 Multiplayer simulation game played in the browser. Working title.
 
 Rust for the simulation and the server, TypeScript for the browser app.
-Early stage: the repository only holds the structure, with no game logic yet.
+Early stage: the world has a clock, events, repeatable chance and photos, but no game content yet.
+Run `just proof` to check that it replays identically.
 
 ## Getting started
 
@@ -13,7 +14,7 @@ Requires [rustup](https://rustup.rs), Node 22.18+, [pnpm](https://pnpm.io) and
 ```sh
 pnpm install
 just check
-just lab
+just proof
 ```
 
 ## Documentation

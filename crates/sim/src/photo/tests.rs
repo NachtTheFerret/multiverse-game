@@ -1,0 +1,60 @@
+use super::*;
+use crate::time::GameTime;
+
+fn lived_world() -> World {
+    let mut world = World::new(5);
+    world.run_until(GameTime::from_seconds(1_000_000));
+    world
+}
+
+#[test]
+fn loads_the_world_it_was_taken_from() {
+    let world = lived_world();
+    let loaded = load(&take(&world)).unwrap();
+
+    assert_eq!(fingerprint(&loaded), fingerprint(&world));
+    assert_eq!(take(&loaded), take(&world));
+}
+
+#[test]
+fn refuses_bytes_that_are_not_a_photo() {
+    assert!(matches!(load(b"hello"), Err(PhotoError::NotAPhoto)));
+    assert!(matches!(load(b""), Err(PhotoError::NotAPhoto)));
+}
+
+#[test]
+fn refuses_a_photo_of_another_version() {
+    let mut photo = take(&lived_world());
+    photo[MARK.len()] += 1;
+
+    assert!(matches!(
+        load(&photo),
+        Err(PhotoError::OtherVersion { found: 2 })
+    ));
+}
+
+#[test]
+fn refuses_a_photo_with_one_byte_changed() {
+    let mut photo = take(&lived_world());
+    *photo.last_mut().unwrap() ^= 1;
+
+    assert!(matches!(load(&photo), Err(PhotoError::Damaged)));
+}
+
+#[test]
+fn refuses_a_photo_cut_anywhere() {
+    let photo = take(&lived_world());
+    for length in 0..photo.len() {
+        assert!(load(&photo[..length]).is_err(), "cut at {length}");
+    }
+}
+
+#[test]
+fn refuses_an_intact_body_that_is_not_a_world() {
+    let mut photo = Vec::from(&MARK[..]);
+    photo.extend_from_slice(&VERSION.to_le_bytes());
+    photo.extend_from_slice(&Sha256::digest(b"\x01"));
+    photo.push(1);
+
+    assert!(matches!(load(&photo), Err(PhotoError::Unreadable(_))));
+}

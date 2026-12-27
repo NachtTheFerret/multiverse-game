@@ -17,7 +17,7 @@ guide: `docs/dev/`.
 ## Commands
 
 - Full check, as in CI: `just check`. Run it before finishing; a task is not done while it fails.
-- `just lab` runs the lab. `pnpm format` and `cargo fmt --all` fix formatting.
+- `just proof` checks the replay, `just lab` runs the lab. `pnpm format` and `cargo fmt --all` fix formatting.
 
 ## Rules
 

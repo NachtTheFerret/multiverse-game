@@ -11,6 +11,10 @@ check-rust:
 check-web:
     pnpm check
 
-# Run the lab
-lab:
-    cargo run -p lab
+# Run the lab, for example `just lab proof 42`
+lab *args:
+    cargo run --release -p lab -- {{args}}
+
+# Prove that a world replays identically, even when stopped halfway
+proof:
+    cargo run --release -p lab -- proof

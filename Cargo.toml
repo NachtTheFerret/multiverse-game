@@ -10,13 +10,19 @@ publish = false
 [workspace.dependencies]
 content = { path = "crates/content" }
 protocol = { path = "crates/protocol" }
+rand_core = "0.10.1"
+rand_pcg = { version = "0.10.3", features = ["serde"] }
+rmp-serde = "1.3.1"
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
 sim = { path = "crates/sim" }
+thiserror = "2.0.24"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
 
-# The crates are still empty: their dependencies declare the architecture before any code uses it.
+# Some crates are still empty: their dependencies declare the architecture before any code uses it.
 [workspace.lints.cargo]
 unused_dependencies = "allow"
 
