@@ -42,7 +42,7 @@ flowchart TB
 
 ## Consequences
 
-- The world holds a placeholder event until the inhabitants exist. It is not game content.
+- The world holds a placeholder event until real rules exist. It is not game content.
 - Changing the shape of the world raises the photo version. Converting old photos is not needed
   while no world is kept.
 - Photos are not compressed yet.
