@@ -104,3 +104,19 @@ fn reports_a_missing_file() {
         })
     ));
 }
+
+#[test]
+fn the_test_system_holds_water_for_a_century() {
+    let setup = load(&repository_content()).unwrap();
+    let water = setup.goods.iter().position(|good| good == "water").unwrap();
+
+    for extractor in &setup.extractors {
+        let deposit = &setup.deposits[extractor.deposit];
+        if deposit.good.index() != water {
+            continue;
+        }
+        let cycles = deposit.left.units() / extractor.per_cycle.units();
+        let days = cycles * extractor.cycle / 86_400;
+        assert!(days >= 100 * 364, "empty after {days} days");
+    }
+}

@@ -28,7 +28,7 @@ fn fails_naming_who_goes_without_when_there_is_no_water() {
     ] {
         let text = fs::read_to_string(content_folder().join(file)).unwrap();
         // The two water deposits are the only ones this large.
-        let text = text.replace("units = 1000000", "units = 0");
+        let text = text.replace("units = 100000000", "units = 0");
         fs::write(folder.join(file), text).unwrap();
     }
 
