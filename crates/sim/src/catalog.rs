@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::id::Id;
@@ -70,7 +69,7 @@ pub struct Limits {
 }
 
 /// A catalogue that passed every check.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Catalog {
     properties: BTreeMap<Id<Property>, Property>,
     tags: BTreeMap<Id<Tag>, Tag>,
@@ -217,6 +216,9 @@ impl Catalog {
             if property.reference <= Value::ZERO {
                 return refuse("the reference must be above zero");
             }
+            if property.kind == PropertyKind::Number && property.default_min < Value::ZERO {
+                return refuse("a number starts at zero or above");
+            }
             if property.kind != PropertyKind::Number && !is_on_a_bar(property) {
                 return refuse("a bar stays between -100 and 100");
             }
@@ -283,8 +285,8 @@ impl Catalog {
 
     fn check_trees(&self) -> Result<(), CatalogError> {
         for profile in self.profiles.values() {
-            // A lineage longer than the number of profiles goes round in circles.
-            if self.lineage(profile.id).nth(self.profiles.len()).is_some() {
+            let mut ancestors = self.lineage(profile.id).skip(1).take(self.profiles.len());
+            if ancestors.any(|ancestor| ancestor.id == profile.id) {
                 return Err(CatalogError::ParentLoop(profile.name.clone()));
             }
         }
@@ -308,12 +310,17 @@ impl Catalog {
         for profile in self.profiles.values() {
             for property in self.properties.values() {
                 let limits = self.limits(profile.id, property);
-                let base = profile.values.get(&property.id).and_then(|rule| rule.base);
+                // Inherited too: a child that narrows the limits may leave a parent's value outside.
+                let base = self
+                    .lineage(profile.id)
+                    .find_map(|profile| profile.values.get(&property.id)?.base);
                 let is_bar = property.kind != PropertyKind::Number;
                 let reason = if limits.min > limits.max {
                     "the minimum is above the maximum"
                 } else if limits.speed < Value::ZERO {
                     "a speed cannot be negative"
+                } else if !is_bar && limits.min < Value::ZERO {
+                    "a number starts at zero or above"
                 } else if is_bar && !(on_a_bar(limits.min) && on_a_bar(limits.max)) {
                     "a bar stays between -100 and 100"
                 } else if base.is_some_and(|base| base < limits.min || base > limits.max) {

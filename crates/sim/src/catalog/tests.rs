@@ -201,3 +201,108 @@ fn refuses_a_bar_wider_than_a_bar() {
 
     assert_eq!(reason_of(rows), "a bar stays between -100 and 100");
 }
+
+#[test]
+fn refuses_an_inherited_value_outside_the_limits_of_a_child() {
+    let mut rows = rows();
+    rows.profiles[0]
+        .values
+        .insert(id(1), rule(Some(50), None, None));
+    rows.profiles[1]
+        .values
+        .insert(id(1), rule(None, None, Some(20)));
+
+    assert_eq!(reason_of(rows), "the starting value is outside its limits");
+}
+
+#[test]
+fn names_a_profile_of_the_loop_and_not_one_below_it() {
+    let mut rows = rows();
+    rows.profiles.push(profile(3, "below", Some(4)));
+    rows.profiles.push(profile(4, "a", Some(5)));
+    rows.profiles.push(profile(5, "b", Some(4)));
+
+    assert_eq!(
+        Catalog::new(rows),
+        Err(CatalogError::ParentLoop("a".to_owned()))
+    );
+}
+
+#[test]
+fn refuses_a_number_below_zero() {
+    let mut rows = rows();
+    rows.properties[0].kind = PropertyKind::Number;
+
+    assert_eq!(reason_of(rows), "a number starts at zero or above");
+}
+
+#[test]
+fn refuses_a_profile_minimum_below_zero_for_a_number() {
+    let mut rows = rows();
+    rows.properties[0].kind = PropertyKind::Number;
+    rows.properties[0].default_min = points(0);
+    rows.profiles[1]
+        .values
+        .insert(id(1), rule(None, Some(-1), None));
+
+    assert_eq!(reason_of(rows), "a number starts at zero or above");
+}
+
+#[test]
+fn refuses_a_negative_speed() {
+    let mut rows = rows();
+    rows.properties[0].default_speed = points(-1);
+
+    assert_eq!(reason_of(rows), "a speed cannot be negative");
+}
+
+#[test]
+fn refuses_a_reference_of_zero() {
+    let mut rows = rows();
+    rows.properties[0].reference = points(0);
+
+    assert_eq!(reason_of(rows), "the reference must be above zero");
+}
+
+#[test]
+fn refuses_a_family_of_another_type() {
+    let mut rows = rows();
+    rows.types.push(ProfileType {
+        id: id(2),
+        name: "place".to_owned(),
+    });
+    let mut town = profile(3, "town", None);
+    town.type_id = id(2);
+    rows.profiles.push(town);
+    rows.families.push(ProfileFamily {
+        id: id(1),
+        type_id: id(2),
+        name: "size".to_owned(),
+    });
+    rows.profiles[1].family_id = Some(id(1));
+
+    assert_eq!(
+        Catalog::new(rows),
+        Err(CatalogError::OtherType("elf".to_owned()))
+    );
+}
+
+#[test]
+fn refuses_a_tag_listed_twice_on_a_profile() {
+    let mut rows = rows();
+    rows.tags.push(Tag {
+        id: id(1),
+        name: "alive".to_owned(),
+    });
+    let alive = ProfileTag {
+        tag_id: id(1),
+        gesture: Gesture::Gives,
+        visibility: Visibility::Visible,
+    };
+    rows.profiles[1].tags = vec![alive, alive];
+
+    assert!(matches!(
+        Catalog::new(rows),
+        Err(CatalogError::Twice { .. })
+    ));
+}
