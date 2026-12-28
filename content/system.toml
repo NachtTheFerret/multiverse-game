@@ -91,3 +91,23 @@ capacity = 40
 speed = 25
 fuel = "fuel"
 range = 800
+
+[[ship]]
+name = "hauler-three"
+load_at = "belt"
+unload_at = "planet-one"
+good = "ore"
+capacity = 40
+speed = 34
+fuel = "fuel"
+range = 800
+
+[[ship]]
+name = "hauler-four"
+load_at = "belt"
+unload_at = "planet-one"
+good = "ore"
+capacity = 40
+speed = 25
+fuel = "fuel"
+range = 800

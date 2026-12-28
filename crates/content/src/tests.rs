@@ -43,7 +43,7 @@ fn loads_the_content_of_the_repository() {
 
     assert_eq!(setup.goods.len(), 10);
     assert_eq!(setup.places.len(), 4);
-    assert_eq!(setup.ships.len(), 2);
+    assert_eq!(setup.ships.len(), 4);
 }
 
 #[test]
