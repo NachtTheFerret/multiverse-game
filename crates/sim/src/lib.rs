@@ -13,8 +13,11 @@
 // Floats are reserved for positions in scenes. A scene module allows them locally.
 #![deny(clippy::float_arithmetic)]
 
+pub mod id;
 pub mod photo;
 pub mod queue;
 pub mod random;
+pub mod share;
 pub mod time;
+pub mod value;
 pub mod world;
