@@ -64,6 +64,9 @@ pub struct Region {
     profiles: BTreeMap<(Id<Entity>, Id<Profile>), AddedProfile>,
     tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
+    // Whether the last save holds the region as it is. Not part of the world.
+    #[serde(skip)]
+    saved: bool,
 }
 
 // Which of the two ways one entity is inside another.
@@ -93,12 +96,22 @@ impl Region {
             profiles: BTreeMap::new(),
             tags: BTreeMap::new(),
             values: BTreeMap::new(),
+            saved: false,
         }
     }
 
     /// The number of the region.
     pub fn id(&self) -> RegionId {
         self.id
+    }
+
+    /// Whether nothing changed since the last save.
+    pub fn is_saved(&self) -> bool {
+        self.saved
+    }
+
+    pub(crate) fn mark_saved(&mut self) {
+        self.saved = true;
     }
 
     /// How finely the region is computed.
@@ -135,6 +148,7 @@ impl Region {
         now: GameTime,
     ) -> Result<Id<Entity>, EntityError> {
         known_profile(catalog, birth_profile)?;
+        self.saved = false;
         self.created += 1;
         let id = Id::new(self.id, self.created);
         let entity = Entity {
@@ -158,6 +172,7 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.check_within(Within::Home, id, home)?;
         self.entity_mut(id)?.lives_in_id = home;
+        self.saved = false;
         Ok(())
     }
 
@@ -169,6 +184,7 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.check_within(Within::Location, id, place)?;
         self.entity_mut(id)?.located_in_id = place;
+        self.saved = false;
         Ok(())
     }
 
@@ -200,6 +216,7 @@ impl Region {
             degree: 100,
         };
         self.profiles.insert((id, profile), added);
+        self.saved = false;
         Ok(())
     }
 
@@ -215,6 +232,7 @@ impl Region {
         self.entity(id)?;
         catalog.tag(tag).ok_or(EntityError::UnknownTag(tag))?;
         self.tags.insert((id, tag), OwnTag { change, visibility });
+        self.saved = false;
         Ok(())
     }
 
@@ -243,6 +261,7 @@ impl Region {
             value: base,
         };
         self.values.insert((id, property), own);
+        self.saved = false;
         Ok(())
     }
 

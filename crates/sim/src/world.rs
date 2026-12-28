@@ -29,6 +29,12 @@ pub struct World {
     queue: EventQueue<Event>,
     randomness: Randomness,
     events_applied: u64,
+    last_order: u64,
+    // The pass it was last saved or loaded as; 0 if never. Not part of the world.
+    #[serde(skip)]
+    saved_pass: u64,
+    // Each region has a photo of its own.
+    #[serde(skip)]
     regions: BTreeMap<RegionId, Region>,
 }
 
@@ -40,6 +46,8 @@ impl World {
             queue: EventQueue::default(),
             randomness: Randomness::new(seed),
             events_applied: 0,
+            last_order: 0,
+            saved_pass: 0,
             regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {
@@ -56,6 +64,27 @@ impl World {
     /// How many events happened since the birth of the world.
     pub fn events_applied(&self) -> u64 {
         self.events_applied
+    }
+
+    /// The rank of the last order the world took into account. Zero until orders exist.
+    pub fn last_order(&self) -> u64 {
+        self.last_order
+    }
+
+    /// The save this world was last written to or read from, 0 if none.
+    pub fn saved_pass(&self) -> u64 {
+        self.saved_pass
+    }
+
+    /// Records that every region is saved as it is, in that pass.
+    pub fn mark_saved(&mut self, pass: u64) {
+        self.saved_pass = pass;
+        self.regions.values_mut().for_each(Region::mark_saved);
+    }
+
+    pub(crate) fn restore_region(&mut self, mut region: Region) {
+        region.mark_saved();
+        self.regions.insert(region.id(), region);
     }
 
     /// The regions, by number.

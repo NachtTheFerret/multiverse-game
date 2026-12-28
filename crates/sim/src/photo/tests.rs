@@ -4,6 +4,7 @@ use crate::catalog::records::{
 };
 use crate::catalog::{Catalog, Rows};
 use crate::id::{Id, RegionId};
+use crate::region::Region;
 use crate::region::entity::TagChange;
 use crate::time::GameTime;
 use crate::value::Value;
@@ -71,6 +72,15 @@ fn settle(world: &mut World) {
         .expect("within limits");
 }
 
+fn spoiled(change: impl Fn(&mut Vec<u8>)) -> [Result<World, PhotoError>; 2] {
+    let photos = take(&lived_world());
+    let mut core = photos.clone();
+    change(&mut core.core);
+    let mut region = photos;
+    change(region.regions.values_mut().next().unwrap());
+    [load(&core), load(&region)]
+}
+
 #[test]
 fn loads_the_world_it_was_taken_from() {
     let world = lived_world();
@@ -78,49 +88,71 @@ fn loads_the_world_it_was_taken_from() {
 
     assert_eq!(fingerprint(&loaded), fingerprint(&world));
     assert_eq!(take(&loaded), take(&world));
+    assert!(loaded.regions().all(Region::is_saved));
+}
+
+#[test]
+fn counts_a_region_as_unsaved_until_it_is_marked() {
+    let mut world = lived_world();
+    assert!(!world.regions().any(Region::is_saved));
+
+    world.mark_saved(1);
+
+    assert!(world.regions().all(Region::is_saved));
 }
 
 #[test]
 fn refuses_bytes_that_are_not_a_photo() {
-    assert!(matches!(load(b"hello"), Err(PhotoError::NotAPhoto)));
-    assert!(matches!(load(b""), Err(PhotoError::NotAPhoto)));
-}
-
-#[test]
-fn refuses_a_photo_of_another_version() {
-    let mut photo = take(&lived_world());
-    photo[MARK.len()] += 1;
-
-    assert!(matches!(
-        load(&photo),
-        Err(PhotoError::OtherVersion { found: 15 })
-    ));
-}
-
-#[test]
-fn refuses_a_photo_with_one_byte_changed() {
-    let mut photo = take(&lived_world());
-    *photo.last_mut().unwrap() ^= 1;
-
-    assert!(matches!(load(&photo), Err(PhotoError::Damaged)));
-}
-
-#[test]
-fn refuses_a_photo_cut_anywhere() {
-    let photo = take(&lived_world());
-    for length in 0..photo.len() {
-        assert!(load(&photo[..length]).is_err(), "cut at {length}");
+    for length in [0, 5] {
+        for refused in spoiled(|photo| *photo = b"hello"[..length].to_vec()) {
+            assert!(matches!(refused, Err(PhotoError::NotAPhoto)));
+        }
     }
 }
 
 #[test]
-fn refuses_an_intact_body_that_is_not_a_world() {
-    let mut photo = Vec::from(&MARK[..]);
-    photo.extend_from_slice(&VERSION.to_le_bytes());
-    photo.extend_from_slice(&Sha256::digest(b"\x01"));
-    photo.push(1);
+fn refuses_a_photo_of_another_version() {
+    for refused in spoiled(|photo| photo[CORE_MARK.len()] += 1) {
+        assert!(matches!(
+            refused,
+            Err(PhotoError::OtherVersion { found: 16 })
+        ));
+    }
+}
 
-    assert!(matches!(load(&photo), Err(PhotoError::Unreadable(_))));
+#[test]
+fn refuses_a_photo_with_one_byte_changed() {
+    for refused in spoiled(|photo| *photo.last_mut().unwrap() ^= 1) {
+        assert!(matches!(refused, Err(PhotoError::Damaged)));
+    }
+}
+
+#[test]
+fn refuses_a_photo_cut_anywhere() {
+    let photos = take(&lived_world());
+    let region = *photos.regions.keys().next().unwrap();
+    for length in 0..photos.regions[&region].len() {
+        let mut cut = photos.clone();
+        cut.regions.get_mut(&region).unwrap().truncate(length);
+        assert!(load(&cut).is_err(), "cut at {length}");
+    }
+}
+
+#[test]
+fn refuses_the_photo_of_one_region_given_as_another() {
+    let mut photos = take(&lived_world());
+    let region = photos.regions.pop_first().unwrap().1;
+    photos.regions.insert(RegionId::new(5).unwrap(), region);
+
+    assert!(matches!(load(&photos), Err(PhotoError::Damaged)));
+}
+
+#[test]
+fn refuses_an_intact_body_that_is_not_a_world() {
+    let mut photos = take(&lived_world());
+    photos.core = seal(CORE_MARK, b"\x01");
+
+    assert!(matches!(load(&photos), Err(PhotoError::Unreadable(_))));
 }
 
 // Fails when the shape or the rules of the world change: then raise VERSION and this value.
@@ -129,8 +161,8 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            14,
-            "ad139ffc534fd4117a96260021eb983845c265df41903e656a1545912dca151f"
+            15,
+            "d5112e04c0c9fdcac4c42b5d7456c4414ef16c81f0659630d47a070e9783aea1"
         )
     );
 }

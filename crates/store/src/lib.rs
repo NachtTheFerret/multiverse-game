@@ -1,4 +1,5 @@
-//! What lives in PostgreSQL: the catalogue. The living world stays in memory.
+//! What is kept: the catalogue in PostgreSQL, and the photos of the living world, which stays
+//! in memory.
 
 use std::time::Duration;
 
@@ -10,10 +11,12 @@ use thiserror::Error;
 
 mod catalog;
 mod import;
+mod photos;
 mod text;
 
 pub use catalog::load_catalog;
 pub use import::{Imported, import};
+pub use photos::{Saved, load, save};
 
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
@@ -35,6 +38,23 @@ pub enum StoreError {
     /// The catalogue of the files and the one stored do not hold together.
     #[error(transparent)]
     Catalog(#[from] CatalogError),
+    /// A photo file or its folder could not be read or written.
+    #[error("{path}: {source}")]
+    File {
+        /// The file or folder.
+        path: std::path::PathBuf,
+        /// Why.
+        source: std::io::Error,
+    },
+    /// A photo file that is not the one that was saved.
+    #[error("{0}: this photo is damaged")]
+    Damaged(std::path::PathBuf),
+    /// The database holds a save this world does not come from.
+    #[error("the world was saved by another program meanwhile: nothing written, run again")]
+    Overtaken,
+    /// A photo that cannot be loaded.
+    #[error(transparent)]
+    Photo(#[from] sim::photo::PhotoError),
     /// The files change rows that are already stored.
     #[error("an import never changes what is stored; these differ: {}", .0.join(", "))]
     Changed(Vec<String>),

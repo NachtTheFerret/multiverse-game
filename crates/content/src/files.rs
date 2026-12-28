@@ -19,6 +19,8 @@ pub struct File {
     pub profile_family: Vec<FamilyEntry>,
     /// The `[[profile]]` tables.
     pub profile: Vec<ProfileEntry>,
+    /// The `[[entity]]` tables: what a new world starts with.
+    pub entity: Vec<EntityEntry>,
 }
 
 impl File {
@@ -29,6 +31,7 @@ impl File {
         self.profile_type.append(&mut other.profile_type);
         self.profile_family.append(&mut other.profile_family);
         self.profile.append(&mut other.profile);
+        self.entity.append(&mut other.entity);
     }
 }
 
@@ -131,4 +134,21 @@ pub struct ProfileEntry {
     /// Its tags.
     #[serde(default)]
     pub tags: Vec<TagEntry>,
+}
+
+/// An entity of the starting world.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EntityEntry {
+    /// Its name, which names it within the content.
+    pub name: String,
+    /// The name of the profile it is born from.
+    pub profile: String,
+    /// The name of the entity it lives in.
+    pub home: Option<String>,
+    /// The name of the entity it is in.
+    pub location: Option<String>,
+    /// Its own resting values, in whole points, by property name.
+    #[serde(default)]
+    pub values: BTreeMap<String, i64>,
 }

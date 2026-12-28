@@ -1,4 +1,5 @@
 target/
+/photos/
 node_modules/
 dist/
 *.tsbuildinfo
