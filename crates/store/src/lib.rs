@@ -49,6 +49,9 @@ pub enum StoreError {
     /// A photo file that is not the one that was saved.
     #[error("{0}: this photo is damaged")]
     Damaged(std::path::PathBuf),
+    /// The database holds a save this world does not come from.
+    #[error("the world was saved by another program meanwhile: nothing written, run again")]
+    Overtaken,
     /// A photo that cannot be loaded.
     #[error(transparent)]
     Photo(#[from] sim::photo::PhotoError),

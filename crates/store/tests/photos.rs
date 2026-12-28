@@ -188,3 +188,22 @@ async fn refuses_a_damaged_or_missing_photo(pool: PgPool) {
         "{missing:?}"
     );
 }
+
+#[sqlx::test(migrations = false)]
+async fn refuses_to_save_over_the_save_of_another_program(pool: PgPool) {
+    migrate(&pool).await.expect("a new database");
+    let folder = Folder::new("overtaken");
+    let mut world = two_regions();
+    save(&pool, &folder.0, &mut world).await.expect("saved");
+    let mut other = load(&pool, &folder.0)
+        .await
+        .expect("readable")
+        .expect("saved");
+    change(&mut other);
+    save(&pool, &folder.0, &mut other).await.expect("saved");
+
+    let refused = save(&pool, &folder.0, &mut world).await;
+
+    assert!(matches!(refused, Err(StoreError::Overtaken)), "{refused:?}");
+    assert_eq!(loaded(&pool, &folder).await, photo::fingerprint(&other));
+}

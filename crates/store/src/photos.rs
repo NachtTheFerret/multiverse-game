@@ -45,6 +45,11 @@ pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Sav
         .execute(&mut *transaction)
         .await?;
     let (previous_pass, previous) = latest(&mut transaction).await?;
+    // A region that did not change keeps its file: that of the pass this world comes from, so
+    // another program having saved in between would mix two worlds.
+    if previous_pass.cast_unsigned() != world.saved_pass() {
+        return Err(StoreError::Overtaken);
+    }
     let pass = previous_pass + 1;
     fs::create_dir_all(folder).map_err(|source| file_error(folder, source))?;
 
@@ -83,7 +88,7 @@ pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Sav
         .await?;
     }
     transaction.commit().await?;
-    world.mark_saved();
+    world.mark_saved(pass.cast_unsigned());
     Ok(Saved {
         pass,
         regions_written,
@@ -94,7 +99,7 @@ pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Sav
 /// refuses the whole load.
 pub async fn load(pool: &PgPool, folder: &Path) -> Result<Option<World>, StoreError> {
     let mut connection = pool.acquire().await?;
-    let (_, parts) = latest(&mut connection).await?;
+    let (pass, parts) = latest(&mut connection).await?;
     let mut core = None;
     let mut regions = BTreeMap::new();
     for (region, part) in parts {
@@ -115,7 +120,11 @@ pub async fn load(pool: &PgPool, folder: &Path) -> Result<Option<World>, StoreEr
         }
     }
     match core {
-        Some(core) => Ok(Some(photo::load(&Photos { core, regions })?)),
+        Some(core) => {
+            let mut world = photo::load(&Photos { core, regions })?;
+            world.mark_saved(pass.cast_unsigned());
+            Ok(Some(world))
+        }
         None => Ok(None),
     }
 }

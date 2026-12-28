@@ -51,3 +51,29 @@ fn adds_nothing_when_one_entity_is_refused() {
     );
     assert_eq!(region.entities().count(), 0);
 }
+
+#[test]
+fn refuses_two_entities_with_one_name() {
+    let (mut file, catalog) = trial();
+    let extra = "[[entity]]\nname = \"Aria\"\nprofile = \"Elfe\"\n";
+    file.append(parse(extra).expect("well written"));
+
+    let refused = populate(&file, &catalog, &mut empty(), GameTime::START);
+
+    assert!(matches!(refused, Err(ContentError::TwiceEntity(name)) if name == "Aria"));
+}
+
+#[test]
+fn gives_an_entity_its_own_values() {
+    let (mut file, catalog) = trial();
+    let extra = "[[entity]]\nname = \"Zed\"\nprofile = \"Elfe\"\nvalues = { \"Piété\" = -15 }\n";
+    file.append(parse(extra).expect("well written"));
+    let mut region = empty();
+
+    populate(&file, &catalog, &mut region, GameTime::START).expect("sound entities");
+
+    let zed = region.entities().find(|e| e.name.as_deref() == Some("Zed"));
+    let piety = catalog.properties().find(|p| p.name == "Piété");
+    let found = region.resolve(&catalog, zed.expect("Zed").id, piety.expect("piety").id);
+    assert_eq!(found.map(|f| f.value.to_string()), Ok("-15".to_owned()));
+}

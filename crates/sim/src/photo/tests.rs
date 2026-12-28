@@ -96,7 +96,7 @@ fn counts_a_region_as_unsaved_until_it_is_marked() {
     let mut world = lived_world();
     assert!(!world.regions().any(Region::is_saved));
 
-    world.mark_saved();
+    world.mark_saved(1);
 
     assert!(world.regions().all(Region::is_saved));
 }
