@@ -9,11 +9,14 @@ the rules are being rebuilt on [a new base](docs/decisions/0009-new-base-of-the-
 
 ## Getting started
 
-Requires [rustup](https://rustup.rs), Node 22.18+, [pnpm](https://pnpm.io) and
-[just](https://just.systems).
+Requires [rustup](https://rustup.rs), Node 22.18+, [pnpm](https://pnpm.io),
+[just](https://just.systems) and [Docker](https://docs.docker.com/get-docker/), running, for the
+database. On Windows, Rust also needs the Microsoft C++ build tools
+([setup](https://rust-lang.github.io/rustup/installation/windows-msvc.html)).
 
 ```sh
 pnpm install
+just db
 just check
 just proof
 ```
