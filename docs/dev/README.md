@@ -10,7 +10,7 @@
 
 ## Set up
 
-Install rustup, Node 22.18+, pnpm and just, then:
+Install what the [README](../../README.md#getting-started) requires, then:
 
 ```sh
 pnpm install   # also installs the git hooks
