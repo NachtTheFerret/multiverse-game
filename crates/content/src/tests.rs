@@ -110,6 +110,7 @@ fn the_test_system_holds_water_for_a_century() {
     let setup = load(&repository_content()).unwrap();
     let water = setup.goods.iter().position(|good| good == "water").unwrap();
 
+    let mut checked = 0;
     for extractor in &setup.extractors {
         let deposit = &setup.deposits[extractor.deposit];
         if deposit.good.index() != water {
@@ -118,5 +119,7 @@ fn the_test_system_holds_water_for_a_century() {
         let cycles = deposit.left.units() / extractor.per_cycle.units();
         let days = cycles * extractor.cycle / 86_400;
         assert!(days >= 100 * 364, "empty after {days} days");
+        checked += 1;
     }
+    assert_eq!(checked, 2);
 }
