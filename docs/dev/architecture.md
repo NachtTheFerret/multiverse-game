@@ -10,6 +10,9 @@ flowchart LR
   server["apps/server"] --> sim
   server --> content
   server --> protocol["crates/protocol"]
+  server --> store["crates/store"]
+  store --> content
+  store --> sim
   content --> sim
   protocol --> sim
   web["apps/web"] -. generated types .-> protocol
@@ -19,6 +22,7 @@ flowchart LR
 | ----------------- | ------------------------------------------------- | ----- |
 | `crates/sim`      | Every rule of the world, deterministic, no I/O    | 1     |
 | `crates/content`  | Loads and checks the data files                   | 1     |
+| `crates/store`    | PostgreSQL: the catalogue, later players, orders  | 1     |
 | `apps/lab`        | Runs worlds at accelerated speed and reports      | 1     |
 | `crates/protocol` | Messages between server and browser               | 2     |
 | `apps/server`     | Runs the live world, serves players               | 2     |

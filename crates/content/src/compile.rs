@@ -147,6 +147,8 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 visibility: tag.visibility,
             });
         }
+        // The order in the file says nothing: two files that differ only by it are the same.
+        tags.sort_by_key(|tag| tag.tag_id);
         rows.profiles.push(Profile {
             id: book.profiles.give(name),
             name: entry.name.clone(),

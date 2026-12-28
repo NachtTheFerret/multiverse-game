@@ -14,6 +14,7 @@ Install rustup, Node 22.18+, pnpm and just, then:
 
 ```sh
 pnpm install   # also installs the git hooks
+just db        # PostgreSQL, needs Docker; the tests use it
 just check
 ```
 
@@ -24,6 +25,8 @@ just check
 | `just check`       | Everything CI runs: before each pull request |
 | `just check-rust`  | Format, clippy and Rust tests              |
 | `just check-web`   | Format, lint, types and TypeScript tests   |
+| `just db`          | Start the local database                   |
+| `just import [folder]` | Import content files into the database |
 | `just proof`       | Prove that a world replays identically     |
 | `just lab <args>`  | Run the lab, for example `just lab proof`  |
 | `pnpm format`      | Format TypeScript and JSON                 |

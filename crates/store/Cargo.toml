@@ -1,0 +1,20 @@
+[package]
+name = "store"
+description = "PostgreSQL: the catalogue and the list of photos"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+content.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sim.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true
