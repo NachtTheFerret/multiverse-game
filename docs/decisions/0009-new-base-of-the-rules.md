@@ -1,6 +1,6 @@
 # 0009. The rules are rebuilt on a new base
 
-Date: 2026-12-28. Status: accepted. Order of work and choices approved by the owner on 2026-12-28.
+Date: 2026-12-28. Status: proposed. The choices below were approved in writing by the owner on 2026-12-28; the diagram waits for approval.
 
 ## Context
 
@@ -15,22 +15,36 @@ rules fit it.
   their content files. The tag `stage1-prototype` keeps them.
 - Keep time, the event queue, chance, photos, the tests of replay and the tooling.
 - This record replaces 0003 to 0008. 0001 (monorepo) and 0002 (time and replay) still hold.
-- PostgreSQL from the first step for the catalogue, players, orders and the list of photos. The
-  living world stays in memory and is saved as photos.
+- PostgreSQL from the first step for the catalogue, players, orders and the list of photos, as
+  multiplayer will need it. The living world stays in memory and is saved as photos.
 - React and Vite for the screens.
-- Build in this order. Each step starts with its diagram and ends with a proof the owner runs.
+- Build in this order: measures and clean-up; entities and inspector; effects; places and trips;
+  play; goods, people and crowds; knowledge, organisations, economy and law; online; trades.
+  Each step starts with its diagram and ends with a proof the owner runs.
 
 ```mermaid
-flowchart LR
-  s0["0. Measures, clean-up"] --> s1["1. Entities, inspector"] --> s2["2. Effects"]
-  s2 --> s3["3. Places, trips"] --> s4["4. Play"] --> s5["5 to 7. Goods, people, crowds"]
-  s5 --> s8["8 to 11. Knowledge, organisations, economy, law"] --> s12["12. Online"] --> s13["13. Trades"]
+flowchart TB
+  subgraph before["The prototype today"]
+    kept["Kept: time, queue, chance, photos, replay"]
+    gone["Removed: accounts, goods and trips, inhabitants, companies and markets, content files"]
+  end
+  gone --> tag["Git tag stage1-prototype"]
+  subgraph after["The new base, built step by step"]
+    files["Trial content files"] -->|imported| db[("PostgreSQL: catalogue, players, orders, list of photos")]
+    db --> world["The living world, in memory"]
+    world -->|saved as| photos["Photos, one per system"]
+    world --> server["Server"] --> screens["Screens: React and Vite"]
+    screens -->|orders| server
+  end
+  kept --> world
 ```
 
 ## Rejected
 
 - Adapting the old rules one by one: each would keep its own types beside the common model.
 - Keeping the old code beside the new: two sources of truth, both to be compiled and tested.
+- SQLite: simpler at first, but to be migrated for multiplayer.
+- Svelte or Vue for the screens: React is preferred.
 
 ## Consequences
 

@@ -16,7 +16,8 @@ pub enum Stream {
 
 impl Stream {
     // Written by hand so that reordering the variants changes no draw. Renaming or reordering
-    // them still changes the photo: raise its version then.
+    // them still changes the photo: raise its version then. 1 and 2 belonged to the prototype:
+    // never give them to another rule.
     const fn number(self) -> u64 {
         match self {
             Self::TestPulse => 0,
