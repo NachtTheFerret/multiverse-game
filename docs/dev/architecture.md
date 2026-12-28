@@ -18,6 +18,13 @@ flowchart LR
   web["apps/web"] -. generated types .-> protocol
 ```
 
+## Messages
+
+One WebSocket (`ws://127.0.0.1:4000/ws`, this machine only), JSON messages written in
+`crates/protocol`; the browser types are generated from them. The server says `hello`, then
+answers each `watch` with a `snapshot` or a `refused`. It reads the world once, at start: restart
+it after an import.
+
 | Folder            | Role                                              | Stage |
 | ----------------- | ------------------------------------------------- | ----- |
 | `crates/sim`      | Every rule of the world, deterministic, no I/O    | 1     |

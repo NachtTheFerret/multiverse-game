@@ -25,6 +25,14 @@ db:
 import folder="content/trial":
     cargo run -p server -- import {{folder}}
 
+# Show the imported world on ws://127.0.0.1:4000/ws
+serve:
+    cargo run -p server -- serve
+
+# Rewrite the TypeScript types after changing a message
+types $UPDATE_TYPES="1":
+    cargo test -p protocol
+
 # Run the lab, for example `just lab proof 42`
 lab *args:
     cargo run --release -p lab -- {{args}}

@@ -1,3 +1,10 @@
 {
-  "ignorePatterns": ["target/**", "**/dist/**", ".claude/**", "**/*.md", "**/*.toml"]
+  "ignorePatterns": [
+    "target/**",
+    "**/dist/**",
+    ".claude/**",
+    "**/*.md",
+    "**/*.toml",
+    "**/generated/**"
+  ]
 }

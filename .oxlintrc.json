@@ -1,5 +1,5 @@
 {
   "categories": { "correctness": "error", "suspicious": "error" },
   "rules": { "typescript/no-explicit-any": "error" },
-  "ignorePatterns": ["target/**", "**/dist/**", ".claude/**"]
+  "ignorePatterns": ["target/**", "**/dist/**", ".claude/**", "**/generated/**"]
 }
