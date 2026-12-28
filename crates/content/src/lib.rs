@@ -9,6 +9,7 @@ use thiserror::Error;
 
 pub mod compile;
 pub mod files;
+pub mod world;
 
 use files::File;
 
@@ -44,6 +45,17 @@ pub enum ContentError {
     /// A number of points too large to hold.
     #[error("`{0}`: this number is too large")]
     TooLarge(String),
+    /// Two entities of the files share a name.
+    #[error("entity `{0}` is written twice")]
+    TwiceEntity(String),
+    /// The world refused an entity.
+    #[error("entity `{name}`: {source}")]
+    Entity {
+        /// The entity.
+        name: String,
+        /// Why.
+        source: sim::region::EntityError,
+    },
     /// The catalogue does not hold together.
     #[error(transparent)]
     Catalog(#[from] sim::catalog::CatalogError),

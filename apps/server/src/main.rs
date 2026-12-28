@@ -1,10 +1,14 @@
 //! Runs the live world and serves the players. For now it only imports content.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+use sim::id::RegionId;
+use sim::world::World;
 
 use thiserror::Error;
 
+const WORLD_SEED: u64 = 42;
 const USAGE: &str = "usage: server import <folder>";
 
 /// Why the command failed.
@@ -12,6 +16,8 @@ const USAGE: &str = "usage: server import <folder>";
 enum ServerError {
     #[error("set DATABASE_URL to the address of the database, or run through `just`")]
     NoDatabase,
+    #[error("set PHOTO_DIR to the folder of the world's photos, or run through `just`")]
+    NoPhotoFolder,
     #[error(transparent)]
     Content(#[from] content::ContentError),
     #[error(transparent)]
@@ -44,12 +50,29 @@ fn database_url() -> Result<String, ServerError> {
     std::env::var("DATABASE_URL").map_err(|_| ServerError::NoDatabase)
 }
 
+fn photo_folder() -> Result<PathBuf, ServerError> {
+    let folder = std::env::var_os("PHOTO_DIR").ok_or(ServerError::NoPhotoFolder)?;
+    Ok(PathBuf::from(folder))
+}
+
+// The catalogue first, then the entities of the files that the world does not hold yet.
 async fn import(folder: &Path) -> Result<String, ServerError> {
+    let photos = photo_folder()?;
     let file = content::read_folder(folder)?;
     let pool = store::open(&database_url()?).await?;
     let added = store::import(&pool, &file).await?;
+    let catalog = store::load_catalog(&pool).await?;
+    let saved = store::load(&pool, &photos).await?;
+    let is_new = saved.is_none();
+    let mut world = saved.unwrap_or_else(|| World::new(WORLD_SEED));
+    let now = world.now();
+    let region = world.region_mut(RegionId::default());
+    let entities = content::world::populate(&file, &catalog, region, now)?;
+    if is_new || entities > 0 {
+        store::save(&pool, &photos, &mut world).await?;
+    }
     Ok(format!(
-        "imported: {} new profiles, {} other new rows",
+        "imported: {} new profiles, {} other new rows, {entities} new entities",
         added.profiles, added.others
     ))
 }

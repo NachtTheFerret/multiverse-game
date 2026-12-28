@@ -8,7 +8,7 @@ Decision: [ADR 0002](../decisions/0002-world-time-and-replay.md).
 | `queue.rs`              | Events to come, earliest first                      |
 | `random.rs`             | All chance, one stream per rule                     |
 | `world.rs`              | The clock, the queue and chance, run up to a date   |
-| `photo.rs`              | Save a world as bytes, load it, take its fingerprint |
+| `photo.rs`              | World as bytes: one photo for the clock and events, one per region |
 
 ## Proof
 
@@ -17,8 +17,16 @@ just proof          # seed 42, 100 years
 just lab proof 7    # another seed
 ```
 
-The lab runs the world in one go, then again with a stop halfway, where it writes the photo to
-`target/lab/halfway.photo` and reloads it. Both fingerprints must be equal.
+The lab runs the trial world in one go, then again with a stop halfway, where it writes the
+photos to `target/lab/halfway/` and reloads them. Both fingerprints must be equal.
+
+## Saving
+
+`crates/store` saves a world as a pass: the clock and events, then every region that changed, one
+file each in `PHOTO_DIR`, named after its content. The pass is recorded in the `backup` table in
+one transaction, so a crash leaves the previous pass whole. A damaged or missing file refuses
+the load. Nothing travels between regions yet; when it does, it waits with the events, in the
+part every pass writes. Old passes are not deleted yet.
 
 ## Adding a rule
 

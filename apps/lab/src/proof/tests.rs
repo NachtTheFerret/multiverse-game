@@ -9,12 +9,13 @@ fn folder(name: &str) -> PathBuf {
 #[test]
 fn passes_and_leaves_the_halfway_photo() {
     let folder = folder("passes");
-    let path = folder.join("halfway.photo");
+    let mut start = World::new(42);
+    start.region_mut(RegionId::default());
 
-    let report = run(42, 1, &path).unwrap();
+    let report = run(&start, 1, &folder).unwrap();
 
     assert!(report.ends_with("PASSED: both worlds are identical"));
-    let halfway = photo::load(&fs::read(&path).unwrap()).unwrap();
+    let halfway = photo::load(&read(&folder, &[RegionId::default()]).unwrap()).unwrap();
     assert_eq!(halfway.now().seconds(), SECONDS_PER_YEAR / 2);
     fs::remove_dir_all(folder).unwrap();
 }
@@ -22,10 +23,12 @@ fn passes_and_leaves_the_halfway_photo() {
 #[test]
 fn reports_a_photo_file_it_cannot_write() {
     let folder = folder("unwritable");
-    // A folder where the file should be.
-    fs::create_dir_all(&folder).unwrap();
+    // A folder where a file should be.
+    fs::create_dir_all(folder.join("core.photo")).unwrap();
 
-    assert!(matches!(run(42, 1, &folder), Err(ProofError::File(_))));
+    let refused = run(&World::new(42), 1, &folder);
+
+    assert!(matches!(refused, Err(ProofError::File(_))));
     fs::remove_dir_all(folder).unwrap();
 }
 

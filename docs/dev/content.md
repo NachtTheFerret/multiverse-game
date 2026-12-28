@@ -11,6 +11,7 @@ Numbers are whole points.
 | `[[profile_type]]` | `name` |
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags` |
+| `[[entity]]` | `name`, `profile`, `home`, `location`, `values` (own resting value by property) |
 
 - Each profile type has exactly one profile without a parent. It holds the defaults of the type.
 - `values` maps a property name to any of `base`, `min`, `max`, `speed`. What a profile leaves
@@ -25,3 +26,6 @@ Numbers are whole points.
 as its files are checked on their own first. A stored row never changes: files that
 change one are refused whole, and nothing is added. To start again from the files, delete the
 local database (`docker compose down --volumes`, then `just db`).
+
+An entity of the files is added to the world if no entity has its name yet; an existing one is
+left as it is.

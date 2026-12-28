@@ -1,0 +1,23 @@
+# What the trial world starts with.
+
+[[entity]]
+name = "Ville d'essai"
+profile = "Ville"
+
+[[entity]]
+name = "Quartier d'essai"
+profile = "Quartier"
+home = "Ville d'essai"
+location = "Ville d'essai"
+
+[[entity]]
+name = "Aria"
+profile = "Elfe"
+home = "Quartier d'essai"
+location = "Quartier d'essai"
+
+[[entity]]
+name = "Bo"
+profile = "Humain"
+home = "Quartier d'essai"
+location = "Quartier d'essai"

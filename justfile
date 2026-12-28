@@ -4,6 +4,7 @@ set dotenv-load
 
 # The local database of compose.yaml, unless the environment names another
 export DATABASE_URL := env_var_or_default("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/multiverse")
+export PHOTO_DIR := env_var_or_default("PHOTO_DIR", "photos")
 
 # Full check, run locally and by CI
 check: check-rust check-web
