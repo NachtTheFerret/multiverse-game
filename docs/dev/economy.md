@@ -83,18 +83,20 @@ dearer or 10% fewer are made. These thresholds were set before the first run.
 `just market` fails today with its default seed. The `PASSED` of `just decade` only says that
 every total was exact.
 
-First results, on 2026-12-27:
+Results on 2026-12-28, with a minimum wage of 7 and four ships. One seed proves little: judge
+the proof on many.
 
 | Seed | Metal price, whole / cut | Parts made, whole / cut | Proof  |
 | ---- | ------------------------ | ----------------------- | ------ |
-| 42   | 75 / 75                  | 10 / 10                 | fails  |
-| 1    | 494 / 640                | 29 / 20                 | passes |
-| 7    | 168 / 188                | 28 / 20                 | fails  |
+| 42   | 1001 / 998               | 24 / 22                 | fails  |
+| 1    | 354 / 684                | 35 / 26                 | passes |
+| 7    | 188 / 369                | 36 / 17                 | passes |
 
-- With seed 42 the mine digs about a tenth of what it could: ships rarely fetch its ore, so
-  halving it changes nothing (issue #35).
-- Over ten years with seed 42, nobody works any more after about seven years. The treasury holds
-  most of the money, and no inhabitant has enough left to take a company over (issue #36).
+- Over seeds 1 to 30 the proof passes in 23 worlds (15 with two ships and no minimum wage). Ore
+  still arrives in small quantities (issue #35).
+- Over ten years, seeds 1 to 30, no world is left without work at the end. About 80 of 500
+  inhabitants go without something on average (issue #40). In 7 worlds one monthly sample shows
+  nobody in post; work is back by the next one.
 
 ## Adding a rule
 
