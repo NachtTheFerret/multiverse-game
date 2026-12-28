@@ -3,6 +3,9 @@ per_inhabitant = 50
 per_firm = 5000
 treasury = 10000
 wage = 10
+# The least a company may pay a day. A world may leave it out: wages can then fall to 1.
+# Seven is the first price of a food and a water.
+minimum_wage = 7
 untaxed = 40
 tax_percent = 10
 

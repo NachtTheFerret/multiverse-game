@@ -55,6 +55,7 @@ fn population(inhabitants: u32) -> Population {
 fn money() -> EconomySetup {
     EconomySetup {
         wage: Amount::new(1),
+        minimum_wage: Amount::new(0),
         untaxed: Amount::new(0),
         tax_percent: 0,
         upkeep: None,

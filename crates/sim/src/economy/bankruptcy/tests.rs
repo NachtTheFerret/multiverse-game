@@ -63,6 +63,7 @@ fn idle_in(setup: Setup, machine: Machine, savings: u64, price: u64) -> (Economy
         per_firm: Amount::new(100),
         treasury: Amount::new(0),
         wage: Amount::new(10),
+        minimum_wage: Amount::new(0),
         untaxed: Amount::new(0),
         tax_percent: 0,
         upkeep: None,
@@ -143,6 +144,18 @@ fn takes_over_nothing_without_savings_profit_or_anything_to_dig() {
 
         assert_eq!(economy.firms.len(), 1, "{left} {savings} {price}");
     }
+}
+
+#[test]
+fn takes_over_no_machine_without_the_savings_to_pay_the_minimum_wage() {
+    // Savings for two days of a wage of nine, under a minimum of ten.
+    let (mut economy, mut matter, people) = idle(1_000, 18, 100);
+    economy.lowest_wage = 10;
+    economy.close(Property::Machine(WELL), &mut matter);
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(economy.firms.len(), 1);
 }
 
 #[test]

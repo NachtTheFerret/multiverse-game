@@ -51,6 +51,9 @@ Each morning, before the market:
 - A company with posts looks at its stock and money. It drops a team while its output stays
   unsold, when it cannot pay or when it has nothing to work on, takes one back when stock is short, lowers its wage while it
   loses money and raises it while posts stay empty.
+- `minimum_wage` in `content/economy.toml` is the lowest wage a company offers, at birth, when
+  it loses money, starts again or is taken over. A world may leave it out: wages can then fall
+  to 1. A company short of money still shares what it has.
 - It pays each worker, or shares what it has. Its owner takes a tenth of what it holds above its
   starting money.
 - Savings above what the content leaves untaxed are taxed. The treasury gives those without a
