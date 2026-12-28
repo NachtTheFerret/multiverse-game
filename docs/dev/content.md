@@ -18,3 +18,9 @@ Numbers are whole points.
 - `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
   `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
 - A bar stays between -100 and 100.
+
+## Importing
+
+`just import` adds what the database does not hold yet. A stored row never changes: files that
+change one are refused whole, and nothing is added. To start again from the files, delete the
+local database (`docker compose down --volumes`, then `just db`).

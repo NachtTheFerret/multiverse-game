@@ -1,0 +1,57 @@
+//! What lives in PostgreSQL: the catalogue. The living world stays in memory.
+
+use std::time::Duration;
+
+use sim::catalog::CatalogError;
+use sqlx::PgPool;
+use sqlx::migrate::{MigrateError, Migrator};
+use sqlx::postgres::PgPoolOptions;
+use thiserror::Error;
+
+mod catalog;
+mod import;
+mod text;
+
+pub use catalog::load_catalog;
+pub use import::{Imported, import};
+
+static MIGRATIONS: Migrator = sqlx::migrate!();
+
+/// Why the database refused or could not be used.
+#[derive(Debug, Error)]
+pub enum StoreError {
+    /// The database cannot be reached, or refused a request.
+    #[error("database: {0}")]
+    Database(#[from] sqlx::Error),
+    /// The tables could not be created or brought up to date.
+    #[error("database migration: {0}")]
+    Migration(#[from] MigrateError),
+    /// A stored row that this program does not understand.
+    #[error("the database holds `{0}`, which this program does not know")]
+    Unreadable(String),
+    /// The content files were refused.
+    #[error(transparent)]
+    Content(#[from] content::ContentError),
+    /// The catalogue of the files and the one stored do not hold together.
+    #[error(transparent)]
+    Catalog(#[from] CatalogError),
+    /// The files change rows that are already stored.
+    #[error("an import never changes what is stored; these differ: {}", .0.join(", "))]
+    Changed(Vec<String>),
+}
+
+/// Connects and brings the tables up to date.
+pub async fn open(url: &str) -> Result<PgPool, StoreError> {
+    let pool = PgPoolOptions::new()
+        .acquire_timeout(Duration::from_secs(5))
+        .connect(url)
+        .await?;
+    migrate(&pool).await?;
+    Ok(pool)
+}
+
+/// Brings the tables up to date.
+pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
+    MIGRATIONS.run(pool).await?;
+    Ok(())
+}

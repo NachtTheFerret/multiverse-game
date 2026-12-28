@@ -1,5 +1,8 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 
+# The local database of compose.yaml, unless the environment names another
+export DATABASE_URL := env_var_or_default("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/multiverse")
+
 # Full check, run locally and by CI
 check: check-rust check-web
 
@@ -10,6 +13,14 @@ check-rust:
 
 check-web:
     pnpm check
+
+# Start the local database
+db:
+    docker compose up -d --wait
+
+# Import a folder of content files into the database
+import folder="content/trial":
+    cargo run -p server -- import {{folder}}
 
 # Run the lab, for example `just lab proof 42`
 lab *args:

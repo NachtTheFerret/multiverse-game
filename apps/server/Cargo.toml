@@ -9,6 +9,9 @@ publish.workspace = true
 sim.workspace = true
 content.workspace = true
 protocol.workspace = true
+store.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

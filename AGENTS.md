@@ -11,6 +11,7 @@ guide: `docs/dev/`.
 - `apps/web` (TypeScript) the browser app. Displays and sends orders. Stage 2.
 - `crates/sim` every rule of the world. Deterministic, no I/O, no dependency on this repository.
 - `crates/content` loads and checks the files of `content/`.
+- `crates/store` PostgreSQL. Its tests need a database: `just db`.
 - `crates/protocol` server <-> browser messages; the TypeScript types are generated from it.
 - `packages/*` shared TypeScript. `tooling/*` shared configuration. `scripts/` repository scripts.
 

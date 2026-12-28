@@ -1,0 +1,186 @@
+//! Adds the rows of the content files to the database. What is stored never changes: a new
+//! profile is added, a changed one refuses the whole import.
+
+use content::compile::{IdBook, Names, compile};
+use content::files::File;
+use sim::catalog::{Catalog, Rows};
+use sim::id::Id;
+use sqlx::types::Json;
+use sqlx::{PgConnection, PgPool};
+
+use crate::StoreError;
+use crate::catalog::{load_rows, stored};
+use crate::text::word;
+
+// Any number: it only has to be the same for every import.
+const IMPORT_LOCK: i64 = 0x494d_504f_5254;
+
+/// How many rows an import added.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Imported {
+    /// New profiles.
+    pub profiles: usize,
+    /// New rows of every other table.
+    pub others: usize,
+}
+
+/// Imports the files in one transaction: all of it, or nothing.
+pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> {
+    let mut transaction = pool.begin().await?;
+    // Two imports at once would give the same identifier to two names.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(IMPORT_LOCK)
+        .execute(&mut *transaction)
+        .await?;
+    let mut rows = load_rows(&mut transaction).await?;
+    let wanted = compile(file, &mut book(&rows))?;
+
+    let mut changed = Vec::new();
+    let added = Rows {
+        types: new_rows(
+            wanted.types(),
+            &rows.types,
+            |r| (r.id, &r.name),
+            &mut changed,
+        ),
+        families: new_rows(
+            wanted.families(),
+            &rows.families,
+            |r| (r.id, &r.name),
+            &mut changed,
+        ),
+        properties: new_rows(
+            wanted.properties(),
+            &rows.properties,
+            |r| (r.id, &r.name),
+            &mut changed,
+        ),
+        tags: new_rows(wanted.tags(), &rows.tags, |r| (r.id, &r.name), &mut changed),
+        profiles: new_rows(
+            wanted.profiles(),
+            &rows.profiles,
+            |r| (r.id, &r.name),
+            &mut changed,
+        ),
+    };
+    if !changed.is_empty() {
+        return Err(StoreError::Changed(changed));
+    }
+    let imported = Imported {
+        profiles: added.profiles.len(),
+        others: added.types.len()
+            + added.families.len()
+            + added.properties.len()
+            + added.tags.len(),
+    };
+    // The stored rows and the new ones must hold together, not only the files.
+    rows.types.extend(added.types.iter().cloned());
+    rows.families.extend(added.families.iter().cloned());
+    rows.properties.extend(added.properties.iter().cloned());
+    rows.tags.extend(added.tags.iter().cloned());
+    rows.profiles.extend(added.profiles.iter().cloned());
+    Catalog::new(rows)?;
+
+    insert(&mut transaction, &added).await?;
+    transaction.commit().await?;
+    Ok(imported)
+}
+
+// The names already stored keep their identifiers.
+fn book(rows: &Rows) -> IdBook {
+    fn keep<T, R>(names: &mut Names<T>, rows: &[R], key: impl Fn(&R) -> (Id<T>, &String)) {
+        for row in rows {
+            let (id, name) = key(row);
+            names.keep(name.clone(), id);
+        }
+    }
+    let mut book = IdBook::default();
+    keep(&mut book.types, &rows.types, |r| (r.id, &r.name));
+    keep(&mut book.families, &rows.families, |r| (r.id, &r.name));
+    keep(&mut book.properties, &rows.properties, |r| (r.id, &r.name));
+    keep(&mut book.tags, &rows.tags, |r| (r.id, &r.name));
+    keep(&mut book.profiles, &rows.profiles, |r| (r.id, &r.name));
+    book
+}
+
+// The rows not stored yet. Those stored with other content are noted as changed.
+fn new_rows<'a, T: Clone + PartialEq + 'a>(
+    wanted: impl Iterator<Item = &'a T>,
+    stored: &[T],
+    key: impl Fn(&T) -> (Id<T>, &String),
+    changed: &mut Vec<String>,
+) -> Vec<T> {
+    let mut new = Vec::new();
+    for row in wanted {
+        let (id, name) = key(row);
+        match stored.iter().find(|old| key(old).0 == id) {
+            None => new.push(row.clone()),
+            Some(old) if old != row => changed.push(name.clone()),
+            Some(_) => {}
+        }
+    }
+    new
+}
+
+// In the order of the references between the tables.
+async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreError> {
+    for row in &rows.types {
+        sqlx::query("INSERT INTO profile_type (id, name) VALUES ($1, $2)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .execute(&mut *connection)
+            .await?;
+    }
+    for row in &rows.families {
+        sqlx::query("INSERT INTO profile_family (id, type_id, name) VALUES ($1, $2, $3)")
+            .bind(stored(row.id))
+            .bind(stored(row.type_id))
+            .bind(&row.name)
+            .execute(&mut *connection)
+            .await?;
+    }
+    for row in &rows.properties {
+        sqlx::query("INSERT INTO property VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .bind(word(&row.kind))
+            .bind(word(&row.carried_by))
+            .bind(row.default_min.thousandths())
+            .bind(row.default_max.thousandths())
+            .bind(row.default_speed.thousandths())
+            .bind(row.reference.thousandths())
+            .execute(&mut *connection)
+            .await?;
+    }
+    for row in &rows.tags {
+        sqlx::query("INSERT INTO tag (id, name) VALUES ($1, $2)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .execute(&mut *connection)
+            .await?;
+    }
+    for row in &rows.profiles {
+        sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .bind(stored(row.type_id))
+            .bind(row.family_id.map(stored))
+            .bind(row.parent_id.map(stored))
+            .bind(Json(&row.values))
+            .execute(&mut *connection)
+            .await?;
+    }
+    // After every profile, so that each one exists.
+    for row in &rows.profiles {
+        for tag in &row.tags {
+            sqlx::query("INSERT INTO profile_tag VALUES ($1, $2, $3, $4)")
+                .bind(stored(row.id))
+                .bind(stored(tag.tag_id))
+                .bind(word(&tag.gesture))
+                .bind(word(&tag.visibility))
+                .execute(&mut *connection)
+                .await?;
+        }
+    }
+    Ok(())
+}

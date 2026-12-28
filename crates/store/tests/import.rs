@@ -1,0 +1,124 @@
+//! The import against a real PostgreSQL: each test gets a database of its own.
+
+use std::path::Path;
+
+use content::files::File;
+use content::{parse, read_folder};
+use sqlx::PgPool;
+use store::{Imported, StoreError, import, load_catalog, migrate, open};
+
+const EXTRA: &str = r#"
+[[profile]]
+name = "Nain"
+type = "personnage"
+parent = "Personnage"
+values = { "Robustesse" = { base = 13 } }
+"#;
+
+fn trial() -> File {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/trial");
+    read_folder(&folder).expect("readable files")
+}
+
+fn trial_with(extra: &str) -> File {
+    let mut file = trial();
+    file.append(parse(extra).expect("well written"));
+    file
+}
+
+async fn ready(pool: &PgPool) -> Imported {
+    migrate(pool).await.expect("a new database");
+    import(pool, &trial()).await.expect("the trial content")
+}
+
+#[sqlx::test(migrations = false)]
+async fn gives_back_the_catalogue_it_was_given(pool: PgPool) {
+    ready(&pool).await;
+
+    let stored = load_catalog(&pool).await.expect("a sound catalogue");
+
+    let written = content::compile::compile(&trial(), &mut Default::default());
+    assert_eq!(stored, written.expect("a sound catalogue"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn duplicates_nothing_when_importing_twice(pool: PgPool) {
+    let first = ready(&pool).await;
+
+    let second = import(&pool, &trial()).await.expect("the same content");
+
+    assert_eq!(first.profiles, 7);
+    assert_eq!(second, Imported::default());
+}
+
+#[sqlx::test(migrations = false)]
+async fn adds_a_new_profile_and_keeps_the_others(pool: PgPool) {
+    ready(&pool).await;
+    let before = load_catalog(&pool).await.expect("stored");
+
+    let added = import(&pool, &trial_with(EXTRA)).await.expect("one more");
+
+    assert_eq!(
+        added,
+        Imported {
+            profiles: 1,
+            others: 0
+        }
+    );
+    let after = load_catalog(&pool).await.expect("stored");
+    assert!(before.profiles().all(|p| after.profile(p.id) == Some(p)));
+}
+
+#[sqlx::test(migrations = false)]
+async fn never_changes_a_stored_profile_and_adds_nothing_then(pool: PgPool) {
+    ready(&pool).await;
+    let before = load_catalog(&pool).await.expect("stored");
+    let mut changed = trial_with(EXTRA);
+    let elf = changed.profile.iter_mut().find(|p| p.name == "Elfe");
+    elf.expect("the elf").values.remove("Agilité");
+
+    let refused = import(&pool, &changed).await;
+
+    assert!(
+        matches!(&refused, Err(StoreError::Changed(names)) if names == &["Elfe".to_owned()]),
+        "{refused:?}"
+    );
+    assert_eq!(load_catalog(&pool).await.expect("stored"), before);
+}
+
+#[sqlx::test(migrations = false)]
+async fn refuses_files_that_do_not_hold_with_what_is_stored(pool: PgPool) {
+    ready(&pool).await;
+    // These files are sound alone, and give a second root to a stored type.
+    let second_root = parse(
+        "[[profile_type]]\nname = \"lieu\"\n[[profile]]\nname = \"Désert\"\ntype = \"lieu\"\n",
+    );
+
+    let refused = import(&pool, &second_root.expect("well written")).await;
+
+    assert!(
+        matches!(refused, Err(StoreError::Catalog(_))),
+        "{refused:?}"
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn lets_two_imports_at_once_add_each_row_once(pool: PgPool) {
+    migrate(&pool).await.expect("a new database");
+
+    let file = trial();
+    let (first, second) = tokio::join!(import(&pool, &file), import(&pool, &file));
+
+    let added = first.expect("imported").profiles + second.expect("imported").profiles;
+    assert_eq!(added, 7);
+}
+
+#[tokio::test]
+async fn says_so_when_the_database_cannot_be_reached() {
+    let refused = open("postgres://postgres:postgres@127.0.0.1:1/nowhere").await;
+
+    assert!(
+        matches!(refused, Err(StoreError::Database(_))),
+        "{refused:?}"
+    );
+}
