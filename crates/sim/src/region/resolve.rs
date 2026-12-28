@@ -44,6 +44,8 @@ pub struct Resolution {
     pub value: Value,
     /// The value it comes back to when nothing pushes it.
     pub rest: Value,
+    /// Whether the limits changed what the answering source said.
+    pub limited: bool,
     /// The limits and pace for this entity.
     pub limits: Limits,
     /// The sources asked, ending with the one that answered.
@@ -74,6 +76,7 @@ impl Region {
         Ok(Resolution {
             value: current.clamp(limits.min, limits.max),
             rest,
+            limited: found != rest,
             limits,
             steps,
         })

@@ -6,6 +6,10 @@
 | World-wide            | `tests/` of the crate: replay, totals, bounds | `just check-rust` |
 | TypeScript            | `*.test.ts` beside the file (Vitest)         | `just check-web`  |
 | Long campaigns        | run apart, not in CI                         | to be defined     |
-| End to end            | with the first screens (Playwright)          | to be defined     |
+| End to end            | `apps/e2e` (Playwright)                      | `just e2e`, CI    |
 
 Thresholds of a campaign are set before it runs, never after seeing its results.
+
+Browser journeys live in `apps/e2e` (`just e2e`, needs the database). Install the browser once
+with `pnpm --filter @multiverse/e2e exec playwright install chromium`, or set `CHROMIUM_PATH` to
+one already installed.

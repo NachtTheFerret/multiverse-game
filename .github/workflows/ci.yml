@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -31,3 +31,5 @@ jobs:
       - run: rustup toolchain install
       - run: pnpm install --frozen-lockfile
       - run: just check
+      - run: pnpm --filter @multiverse/e2e exec playwright install --with-deps chromium
+      - run: just e2e

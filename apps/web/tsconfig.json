@@ -1,5 +1,10 @@
 {
   "extends": "@multiverse/tsconfig/base.json",
-  "compilerOptions": { "lib": ["es2024", "dom"] },
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "paths": { "#src/*": ["./src/*"] }
+  },
   "include": ["src"]
 }

@@ -128,6 +128,10 @@ min: string,
  */
 max: string, 
 /**
+ * Whether the limits changed what the answering source said.
+ */
+limited: boolean, 
+/**
  * The sources asked in order; the last one answered.
  */
 steps: Array<StepView>, };

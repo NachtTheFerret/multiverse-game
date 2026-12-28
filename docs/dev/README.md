@@ -28,6 +28,8 @@ just check
 | `just db`          | Start the local database                   |
 | `just import [folder]` | Import content files into the database |
 | `just serve`       | Serve the imported world to the browser    |
+| `just web`         | Open the inspector                         |
+| `just e2e`         | Browser journeys                           |
 | `just types`       | Rewrite the generated TypeScript types     |
 | `just proof`       | Prove that a world replays identically     |
 | `just lab <args>`  | Run the lab, for example `just lab proof`  |

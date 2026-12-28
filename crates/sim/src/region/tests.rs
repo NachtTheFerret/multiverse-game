@@ -24,6 +24,7 @@ const TOWN: u64 = 4;
 const NIGHT_LORD: u64 = 5;
 const CURED: u64 = 6;
 const HOUSE: u64 = 7;
+const SOBER: u64 = 8;
 
 fn profile(
     counter: u64,
@@ -101,6 +102,16 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
                 type_id: id(2),
                 ..profile(HOUSE, None, None, &[])
             },
+            Profile {
+                values: BTreeMap::from([(
+                    id(PIETY),
+                    PropertyRule {
+                        max: Some(points(30)),
+                        ..PropertyRule::default()
+                    },
+                )]),
+                ..profile(SOBER, Some(ROOT), None, &[])
+            },
         ],
         ..Rows::default()
     })
@@ -136,6 +147,19 @@ fn takes_the_value_of_the_home_of_its_home() {
 
     assert_eq!(found.value, points(40));
     assert_eq!(found.steps.len(), 4, "own, birth, district, town");
+}
+
+#[test]
+fn says_when_its_limits_lowered_what_the_source_said() {
+    let (catalog, mut region) = (catalog(None), region());
+    let town = born(&mut region, &catalog, TOWN);
+    let aria = born(&mut region, &catalog, SOBER);
+    region.set_home(aria, Some(town)).expect("no loop");
+
+    let found = piety(&region, &catalog, aria);
+
+    assert_eq!((found.value, found.limited), (points(30), true));
+    assert!(!piety(&region, &catalog, town).limited);
 }
 
 #[test]
