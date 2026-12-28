@@ -1,1 +1,83 @@
-//! Loads and checks the content files. There are none until the new entity model reads them.
+//! Loads and checks the content files: TOML written by hand, where rows name each other.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use thiserror::Error;
+
+pub mod compile;
+pub mod files;
+
+use files::File;
+
+/// Why the content was refused.
+#[derive(Debug, Error)]
+pub enum ContentError {
+    /// A file or the folder could not be read.
+    #[error("cannot read {path}: {source}")]
+    Read {
+        /// What was being read.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// A file is not written as expected.
+    #[error("{path}: {source}")]
+    Format {
+        /// The file.
+        path: PathBuf,
+        /// Where and why.
+        source: Box<toml::de::Error>,
+    },
+    /// A row names something that no file defines.
+    #[error("`{by}` names an unknown {table}: `{name}`")]
+    Unknown {
+        /// The row that names it.
+        by: String,
+        /// The table it was looked up in.
+        table: &'static str,
+        /// The name that was not found.
+        name: String,
+    },
+    /// A number of points too large to hold.
+    #[error("`{0}`: this number is too large")]
+    TooLarge(String),
+    /// The catalogue does not hold together.
+    #[error(transparent)]
+    Catalog(#[from] sim::catalog::CatalogError),
+}
+
+/// Reads every `.toml` file of a folder, in the order of their names, as one content.
+pub fn read_folder(folder: &Path) -> Result<File, ContentError> {
+    let failed = |path: &Path| {
+        let path = path.to_owned();
+        move |source| ContentError::Read { path, source }
+    };
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(folder).map_err(failed(folder))? {
+        let path = entry.map_err(failed(folder))?.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "toml")
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut content = File::default();
+    for path in paths {
+        let text = fs::read_to_string(&path).map_err(failed(&path))?;
+        content.append(parse(&text).map_err(|source| ContentError::Format {
+            path,
+            source: Box::new(source),
+        })?);
+    }
+    Ok(content)
+}
+
+/// Reads the text of one content file.
+pub fn parse(text: &str) -> Result<File, toml::de::Error> {
+    File::deserialize(toml::Deserializer::parse(text)?)
+}

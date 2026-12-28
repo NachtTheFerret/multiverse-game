@@ -1,0 +1,124 @@
+# Trial content of step 1. It is only here to check the engine: it is not decided game content.
+
+[[tag]]
+name = "vivant"
+[[tag]]
+name = "elfe"
+[[tag]]
+name = "humain"
+[[tag]]
+name = "vampire"
+
+[[property]]
+name = "Robustesse"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Agilité"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Vigueur"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Volonté"
+kind = "number"
+carried_by = "mind"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Intellect"
+kind = "number"
+carried_by = "mind"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Présence"
+kind = "number"
+carried_by = "mind"
+min = 0
+max = 1000
+speed = 1
+[[property]]
+name = "Piété"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "Colère"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+
+[[profile_type]]
+name = "personnage"
+[[profile_type]]
+name = "lieu"
+
+[[profile]]
+name = "Personnage"
+type = "personnage"
+tags = [{ tag = "vivant" }]
+
+[[profile]]
+name = "Humain"
+type = "personnage"
+parent = "Personnage"
+tags = [{ tag = "humain" }]
+[profile.values]
+"Robustesse" = { base = 10 }
+"Agilité" = { base = 10 }
+"Vigueur" = { base = 10 }
+"Volonté" = { base = 10 }
+"Intellect" = { base = 10 }
+"Présence" = { base = 10 }
+
+[[profile]]
+name = "Elfe"
+type = "personnage"
+parent = "Personnage"
+tags = [{ tag = "elfe" }]
+[profile.values]
+"Robustesse" = { base = 9 }
+"Agilité" = { base = 12 }
+"Vigueur" = { base = 10 }
+"Volonté" = { base = 11 }
+"Intellect" = { base = 13 }
+"Présence" = { base = 10 }
+
+[[profile]]
+name = "Vampire"
+type = "personnage"
+parent = "Personnage"
+tags = [{ tag = "vampire" }]
+
+[[profile]]
+name = "Lieu"
+type = "lieu"
+
+[[profile]]
+name = "Quartier"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Ville"
+type = "lieu"
+parent = "Lieu"
+values = { "Piété" = { base = 40 } }

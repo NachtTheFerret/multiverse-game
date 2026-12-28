@@ -1,7 +1,7 @@
 # content
 
-Game data files, editable without touching Rust. `crates/content` will load and check them: an
-inconsistent file is refused.
+Game data files, editable without touching Rust. `crates/content` loads and checks them: an
+inconsistent file is refused. Their format is in
+[the developer guide](../docs/dev/content.md).
 
-Empty for now. The files of the first prototype are at the git tag `stage1-prototype`; the next
-ones come with the model of [decision 0009](../docs/decisions/0009-new-base-of-the-rules.md).
+- `trial/`: a tiny world to check the engine. It is not decided game content.
