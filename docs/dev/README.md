@@ -3,6 +3,7 @@
 - [Architecture](architecture.md): the parts and how they depend on each other.
 - [World time and replay](world-time.md): clock, events, chance and photos.
 - [Content files](content.md): the format of the game data.
+- [Entities and values](values.md): where the value of a property comes from.
 - [Tests](tests.md): which ones exist and how to run them.
 - [Decisions](../decisions/README.md): why things are as they are.
 - [AGENTS.md](../../AGENTS.md): the rules. Read it before a first change.

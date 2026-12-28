@@ -1,0 +1,92 @@
+//! The rows of a region, named as in the schema.
+
+use serde::{Deserialize, Serialize};
+
+use crate::catalog::records::{Profile, Visibility};
+use crate::id::Id;
+use crate::time::GameTime;
+use crate::value::Value;
+
+/// Anything that exists: a character, a place, a ship.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Entity {
+    /// Its identifier, kept wherever it goes.
+    pub id: Id<Entity>,
+    /// Its name, if it has one.
+    pub name: Option<String>,
+    /// The profile it was born from.
+    pub birth_profile_id: Id<Profile>,
+    /// When it came to be.
+    pub born_at: GameTime,
+    /// When it died or was destroyed.
+    pub ended_at: Option<GameTime>,
+    /// The group or place it takes its missing values from.
+    pub lives_in_id: Option<Id<Entity>>,
+    /// Where it is.
+    pub located_in_id: Option<Id<Entity>>,
+}
+
+/// A profile gained after birth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddedProfile {
+    /// Since when.
+    pub since: GameTime,
+    /// Until when, if it ended.
+    pub until: Option<GameTime>,
+    /// How strongly it applies, from 0 to 100.
+    pub degree: u8,
+}
+
+/// What one entity does with a tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TagChange {
+    /// It has the tag.
+    Adds,
+    /// It does not have it.
+    Removes,
+}
+
+/// A tag written on one entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnTag {
+    /// What it does.
+    pub change: TagChange,
+    /// How easy it is to notice.
+    pub visibility: Visibility,
+}
+
+/// A value that differs from what the profiles give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnValue {
+    /// Its own resting value, if it has one.
+    pub base: Option<Value>,
+    /// The current value, before effects.
+    pub value: Value,
+}
+
+/// Whether a region is computed one entity at a time or as averages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DetailState {
+    /// Averages only.
+    Summary,
+    /// Every entity.
+    Detailed,
+}
+
+/// How finely a region is computed, and since when.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Detail {
+    /// The current state.
+    pub state: DetailState,
+    /// Since when.
+    pub since: GameTime,
+}
+
+impl Detail {
+    pub(super) fn detailed(since: GameTime) -> Self {
+        Self {
+            state: DetailState::Detailed,
+            since,
+        }
+    }
+}

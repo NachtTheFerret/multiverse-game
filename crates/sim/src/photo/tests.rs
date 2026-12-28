@@ -1,10 +1,74 @@
 use super::*;
+use crate::catalog::records::{
+    Carrier, Profile, ProfileType, Property, PropertyKind, Tag, Visibility,
+};
+use crate::catalog::{Catalog, Rows};
+use crate::id::{Id, RegionId};
+use crate::region::entity::TagChange;
 use crate::time::GameTime;
+use crate::value::Value;
 
 fn lived_world() -> World {
     let mut world = World::new(5);
     world.run_until(GameTime::from_seconds(1_000_000));
+    settle(&mut world);
     world
+}
+
+// A region with one row of each table, so that a change of shape shows in the fingerprint.
+fn settle(world: &mut World) {
+    let number = |counter| Id::new(RegionId::default(), counter);
+    let catalog = Catalog::new(Rows {
+        properties: vec![Property {
+            id: Id::new(RegionId::default(), 1),
+            name: "height".to_owned(),
+            kind: PropertyKind::Number,
+            carried_by: Carrier::Body,
+            default_min: Value::ZERO,
+            default_max: Value::from_thousandths(9_000),
+            default_speed: Value::ZERO,
+            reference: Value::from_thousandths(1_000),
+        }],
+        tags: vec![Tag {
+            id: Id::new(RegionId::default(), 1),
+            name: "tall".to_owned(),
+        }],
+        types: vec![ProfileType {
+            id: Id::new(RegionId::default(), 1),
+            name: "any".to_owned(),
+        }],
+        profiles: vec![Profile {
+            id: number(1),
+            name: "any".to_owned(),
+            type_id: Id::new(RegionId::default(), 1),
+            family_id: None,
+            parent_id: None,
+            values: Default::default(),
+            tags: Vec::new(),
+        }],
+        ..Rows::default()
+    })
+    .expect("a sound catalogue");
+    let now = world.now();
+    let region = world.region_mut(RegionId::default());
+    let mut born = || {
+        region
+            .create(&catalog, Some("one".to_owned()), number(1), now)
+            .expect("a known profile")
+    };
+    let (home, one) = (born(), born());
+    region.set_home(one, Some(home)).expect("no loop");
+    region
+        .add_profile(&catalog, one, number(1), now)
+        .expect("its own type");
+    let tag = Id::new(RegionId::default(), 1);
+    region
+        .set_tag(&catalog, one, tag, TagChange::Adds, Visibility::Visible)
+        .expect("a known tag");
+    let property = Id::new(RegionId::default(), 1);
+    region
+        .set_own_base(&catalog, one, property, Value::from_thousandths(1_500))
+        .expect("within limits");
 }
 
 #[test]
@@ -29,7 +93,7 @@ fn refuses_a_photo_of_another_version() {
 
     assert!(matches!(
         load(&photo),
-        Err(PhotoError::OtherVersion { found: 14 })
+        Err(PhotoError::OtherVersion { found: 15 })
     ));
 }
 
@@ -65,8 +129,8 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            13,
-            "abbf381d2940ad9189dad7652ba9f7c1ee7a92d506b521d202b71128de60a516"
+            14,
+            "ad139ffc534fd4117a96260021eb983845c265df41903e656a1545912dca151f"
         )
     );
 }

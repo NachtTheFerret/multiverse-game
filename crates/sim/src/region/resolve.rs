@@ -1,0 +1,156 @@
+//! The value of a property for an entity, and where it comes from. The reasons are built each
+//! time they are asked for, and never kept.
+
+use super::entity::Entity;
+use super::{EntityError, Region};
+use crate::catalog::records::{Profile, Property};
+use crate::catalog::{Catalog, Limits};
+use crate::id::Id;
+use crate::value::Value;
+
+/// What one profile says about the property.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Answer {
+    /// The profile asked.
+    pub profile: Id<Profile>,
+    /// Its starting value, if it gives one.
+    pub base: Option<Value>,
+}
+
+/// One source asked for the resting value, in the order they are asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    /// The entity's own resting value.
+    Own(Option<Value>),
+    /// The birth profile and its parents, without the root of the type.
+    Birth(Vec<Answer>),
+    /// A group or place it lives in: its own value, then its profiles.
+    Home {
+        /// The group or place.
+        entity: Id<Entity>,
+        /// Its own resting value.
+        own: Option<Value>,
+        /// Its profiles, without the root of its type.
+        profiles: Vec<Answer>,
+    },
+    /// The root profile of the type, or zero.
+    Default(Answer),
+}
+
+/// A value with its reasons.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolution {
+    /// What is read and shown: the current value within its limits.
+    pub value: Value,
+    /// The value it comes back to when nothing pushes it.
+    pub rest: Value,
+    /// The limits and pace for this entity.
+    pub limits: Limits,
+    /// The sources asked, ending with the one that answered.
+    pub steps: Vec<Step>,
+}
+
+impl Region {
+    /// The value of a property for an entity, with its reasons.
+    pub fn resolve(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Id<Property>,
+    ) -> Result<Resolution, EntityError> {
+        let entity = self.entity(id)?;
+        let row = catalog
+            .property(property)
+            .ok_or(EntityError::UnknownProperty(property))?;
+        let limits = catalog.limits(entity.birth_profile_id, row);
+        let mut steps = Vec::new();
+        let found = self.rest(catalog, entity, property, &mut steps)?;
+        let rest = found.clamp(limits.min, limits.max);
+        // A value is only kept when it differs from the resting one.
+        let current = self
+            .values
+            .get(&(id, property))
+            .map_or(rest, |own| own.value);
+        Ok(Resolution {
+            value: current.clamp(limits.min, limits.max),
+            rest,
+            limits,
+            steps,
+        })
+    }
+
+    // Asks each source in turn, noting it, and stops at the first that answers.
+    fn rest(
+        &self,
+        catalog: &Catalog,
+        entity: &Entity,
+        property: Id<Property>,
+        steps: &mut Vec<Step>,
+    ) -> Result<Value, EntityError> {
+        let own = self.own_base(entity.id, property);
+        steps.push(Step::Own(own));
+        if let Some(value) = own {
+            return Ok(value);
+        }
+
+        let (answers, value) = ask(catalog, entity.birth_profile_id, property);
+        steps.push(Step::Birth(answers));
+        if let Some(value) = value {
+            return Ok(value);
+        }
+
+        let mut next = entity.lives_in_id;
+        while let Some(id) = next {
+            let home = self.entity(id)?;
+            let own = self.own_base(id, property);
+            let (profiles, said) = match own {
+                Some(_) => (Vec::new(), None),
+                None => ask(catalog, home.birth_profile_id, property),
+            };
+            steps.push(Step::Home {
+                entity: id,
+                own,
+                profiles,
+            });
+            if let Some(value) = own.or(said) {
+                return Ok(value);
+            }
+            next = home.lives_in_id;
+        }
+
+        let root = catalog
+            .lineage(entity.birth_profile_id)
+            .last()
+            .ok_or(EntityError::UnknownProfile(entity.birth_profile_id))?;
+        let answer = Answer {
+            profile: root.id,
+            base: root.values.get(&property).and_then(|rule| rule.base),
+        };
+        steps.push(Step::Default(answer));
+        Ok(answer.base.unwrap_or(Value::ZERO))
+    }
+
+    fn own_base(&self, id: Id<Entity>, property: Id<Property>) -> Option<Value> {
+        self.values.get(&(id, property)).and_then(|own| own.base)
+    }
+}
+
+// The profile and its parents without the root, up to the first that gives a starting value.
+fn ask(
+    catalog: &Catalog,
+    profile: Id<Profile>,
+    property: Id<Property>,
+) -> (Vec<Answer>, Option<Value>) {
+    let mut answers = Vec::new();
+    for profile in catalog.lineage(profile).filter(|p| p.parent_id.is_some()) {
+        let base = profile.values.get(&property).and_then(|rule| rule.base);
+        answers.push(Answer {
+            profile: profile.id,
+            base,
+        });
+        if base.is_some() {
+            return (answers, base);
+        }
+    }
+    (answers, None)
+}

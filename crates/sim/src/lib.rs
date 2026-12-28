@@ -18,6 +18,7 @@ pub mod id;
 pub mod photo;
 pub mod queue;
 pub mod random;
+pub mod region;
 pub mod share;
 pub mod time;
 pub mod value;

@@ -1,0 +1,282 @@
+//! A region: one star system, with its entities and what differs from their profiles.
+//! A region never reads or changes another one.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::catalog::Catalog;
+use crate::catalog::records::{Profile, Property, Tag, Visibility};
+use crate::id::{Id, RegionId};
+use crate::time::GameTime;
+use crate::value::Value;
+
+pub mod entity;
+mod resolve;
+mod tags;
+
+use entity::{AddedProfile, Detail, Entity, OwnTag, OwnValue, TagChange};
+
+pub use resolve::{Answer, Resolution, Step};
+pub use tags::{EffectiveTag, TagSource};
+
+/// Why a change or a question about an entity was refused. Nothing changes then.
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum EntityError {
+    /// The region holds no such entity.
+    #[error("there is no entity {0:?} in this region")]
+    UnknownEntity(Id<Entity>),
+    /// The catalogue holds no such profile.
+    #[error("there is no profile {0:?}")]
+    UnknownProfile(Id<Profile>),
+    /// The catalogue holds no such property.
+    #[error("there is no property {0:?}")]
+    UnknownProperty(Id<Property>),
+    /// The catalogue holds no such tag.
+    #[error("there is no tag {0:?}")]
+    UnknownTag(Id<Tag>),
+    /// A profile made for another kind of thing.
+    #[error("profile {0:?} is made for another type")]
+    OtherType(Id<Profile>),
+    /// An entity would live, or be, inside itself.
+    #[error("this would put {0:?} inside itself")]
+    InsideItself(Id<Entity>),
+    /// A value outside the limits of the property for this entity.
+    #[error("{value} is outside the limits {min} to {max}")]
+    OutOfLimits {
+        /// The value refused.
+        value: Value,
+        /// The lowest allowed.
+        min: Value,
+        /// The highest allowed.
+        max: Value,
+    },
+}
+
+/// Everything that exists in one star system, in ordered tables.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Region {
+    id: RegionId,
+    detail: Detail,
+    created: u64,
+    entities: BTreeMap<Id<Entity>, Entity>,
+    profiles: BTreeMap<(Id<Entity>, Id<Profile>), AddedProfile>,
+    tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
+    values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
+}
+
+// Which of the two ways one entity is inside another.
+#[derive(Clone, Copy)]
+enum Within {
+    Home,
+    Location,
+}
+
+impl Within {
+    fn of(self, entity: &Entity) -> Option<Id<Entity>> {
+        match self {
+            Self::Home => entity.lives_in_id,
+            Self::Location => entity.located_in_id,
+        }
+    }
+}
+
+impl Region {
+    /// An empty region, computed in detail from `now`.
+    pub fn new(id: RegionId, now: GameTime) -> Self {
+        Self {
+            id,
+            detail: Detail::detailed(now),
+            created: 0,
+            entities: BTreeMap::new(),
+            profiles: BTreeMap::new(),
+            tags: BTreeMap::new(),
+            values: BTreeMap::new(),
+        }
+    }
+
+    /// The number of the region.
+    pub fn id(&self) -> RegionId {
+        self.id
+    }
+
+    /// How finely the region is computed.
+    pub fn detail(&self) -> Detail {
+        self.detail
+    }
+
+    /// The entities, by identifier.
+    pub fn entities(&self) -> impl Iterator<Item = &Entity> {
+        self.entities.values()
+    }
+
+    /// The entity with that identifier.
+    pub fn entity(&self, id: Id<Entity>) -> Result<&Entity, EntityError> {
+        self.entities.get(&id).ok_or(EntityError::UnknownEntity(id))
+    }
+
+    /// The profiles added to an entity after its birth, by identifier.
+    pub fn added_profiles(
+        &self,
+        id: Id<Entity>,
+    ) -> impl Iterator<Item = (Id<Profile>, AddedProfile)> {
+        self.profiles
+            .range((id, Id::from_bits(0))..=(id, Id::from_bits(u64::MAX)))
+            .map(|(&(_, profile), &added)| (profile, added))
+    }
+
+    /// Makes a new entity born from a profile.
+    pub fn create(
+        &mut self,
+        catalog: &Catalog,
+        name: Option<String>,
+        birth_profile: Id<Profile>,
+        now: GameTime,
+    ) -> Result<Id<Entity>, EntityError> {
+        known_profile(catalog, birth_profile)?;
+        self.created += 1;
+        let id = Id::new(self.id, self.created);
+        let entity = Entity {
+            id,
+            name,
+            birth_profile_id: birth_profile,
+            born_at: now,
+            ended_at: None,
+            lives_in_id: None,
+            located_in_id: None,
+        };
+        self.entities.insert(id, entity);
+        Ok(id)
+    }
+
+    /// Sets where an entity lives: a group or a place whose values it takes.
+    pub fn set_home(
+        &mut self,
+        id: Id<Entity>,
+        home: Option<Id<Entity>>,
+    ) -> Result<(), EntityError> {
+        self.check_within(Within::Home, id, home)?;
+        self.entity_mut(id)?.lives_in_id = home;
+        Ok(())
+    }
+
+    /// Sets where an entity is.
+    pub fn set_location(
+        &mut self,
+        id: Id<Entity>,
+        place: Option<Id<Entity>>,
+    ) -> Result<(), EntityError> {
+        self.check_within(Within::Location, id, place)?;
+        self.entity_mut(id)?.located_in_id = place;
+        Ok(())
+    }
+
+    /// Adds a profile of the entity's own type, in full (degree 100). Adding one it already
+    /// has changes nothing.
+    pub fn add_profile(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        profile: Id<Profile>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        let birth = self.entity(id)?.birth_profile_id;
+        let kind = |id| catalog.profile(id).map(|profile| profile.type_id);
+        known_profile(catalog, profile)?;
+        if kind(profile) != kind(birth) {
+            return Err(EntityError::OtherType(profile));
+        }
+        if self
+            .profiles
+            .get(&(id, profile))
+            .is_some_and(|had| had.until.is_none())
+        {
+            return Ok(());
+        }
+        let added = AddedProfile {
+            since: now,
+            until: None,
+            degree: 100,
+        };
+        self.profiles.insert((id, profile), added);
+        Ok(())
+    }
+
+    /// Adds or removes a tag on one entity, over what its profiles say.
+    pub fn set_tag(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        tag: Id<Tag>,
+        change: TagChange,
+        visibility: Visibility,
+    ) -> Result<(), EntityError> {
+        self.entity(id)?;
+        catalog.tag(tag).ok_or(EntityError::UnknownTag(tag))?;
+        self.tags.insert((id, tag), OwnTag { change, visibility });
+        Ok(())
+    }
+
+    /// Gives an entity its own resting value. Its current value starts there.
+    pub fn set_own_base(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Id<Property>,
+        base: Value,
+    ) -> Result<(), EntityError> {
+        let birth = self.entity(id)?.birth_profile_id;
+        let row = catalog
+            .property(property)
+            .ok_or(EntityError::UnknownProperty(property))?;
+        let limits = catalog.limits(birth, row);
+        if base < limits.min || base > limits.max {
+            return Err(EntityError::OutOfLimits {
+                value: base,
+                min: limits.min,
+                max: limits.max,
+            });
+        }
+        let own = OwnValue {
+            base: Some(base),
+            value: base,
+        };
+        self.values.insert((id, property), own);
+        Ok(())
+    }
+
+    fn entity_mut(&mut self, id: Id<Entity>) -> Result<&mut Entity, EntityError> {
+        self.entities
+            .get_mut(&id)
+            .ok_or(EntityError::UnknownEntity(id))
+    }
+
+    // Refuses a container that is unknown, or that is already inside the entity.
+    fn check_within(
+        &self,
+        within: Within,
+        id: Id<Entity>,
+        container: Option<Id<Entity>>,
+    ) -> Result<(), EntityError> {
+        self.entity(id)?;
+        let mut next = container;
+        while let Some(current) = next {
+            if current == id {
+                return Err(EntityError::InsideItself(id));
+            }
+            next = within.of(self.entity(current)?);
+        }
+        Ok(())
+    }
+}
+
+fn known_profile(catalog: &Catalog, id: Id<Profile>) -> Result<(), EntityError> {
+    match catalog.profile(id) {
+        Some(_) => Ok(()),
+        None => Err(EntityError::UnknownProfile(id)),
+    }
+}
+
+#[cfg(test)]
+mod tests;
