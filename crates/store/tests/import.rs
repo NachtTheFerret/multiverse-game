@@ -91,7 +91,8 @@ async fn refuses_files_that_do_not_hold_with_what_is_stored(pool: PgPool) {
     ready(&pool).await;
     // These files are sound alone, and give a second root to a stored type.
     let second_root = parse(
-        "[[profile_type]]\nname = \"lieu\"\n[[profile]]\nname = \"Désert\"\ntype = \"lieu\"\n",
+        "[[property]]\nname = \"Piété\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 4\n\
+         [[profile_type]]\nname = \"lieu\"\nproperties = [\"Piété\"]\n[[profile]]\nname = \"Désert\"\ntype = \"lieu\"\n",
     );
 
     let refused = import(&pool, &second_root.expect("well written")).await;
@@ -120,5 +121,22 @@ async fn says_so_when_the_database_cannot_be_reached() {
     assert!(
         matches!(refused, Err(StoreError::Database(_))),
         "{refused:?}"
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn lets_a_stored_type_gain_a_property_and_never_lose_one(pool: PgPool) {
+    ready(&pool).await;
+    let mut wider = trial();
+    let place = wider.profile_type.iter_mut().find(|t| t.name == "lieu");
+    place.expect("places").properties.push("Colère".to_owned());
+
+    let added = import(&pool, &wider).await.expect("one more property");
+    let narrower = import(&pool, &trial()).await;
+
+    assert_eq!(added.others, 1);
+    assert!(
+        matches!(&narrower, Err(StoreError::Changed(names)) if names == &["profile type lieu".to_owned()]),
+        "{narrower:?}"
     );
 }

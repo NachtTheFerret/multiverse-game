@@ -1,6 +1,6 @@
 //! The rows of the catalogue, named as in the database.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +66,8 @@ pub struct ProfileType {
     pub id: Id<ProfileType>,
     /// The name shown.
     pub name: String,
+    /// The properties that concern it. Any other does not exist for its entities.
+    pub properties: BTreeSet<Id<Property>>,
 }
 
 /// A group of profiles of one type, such as species.

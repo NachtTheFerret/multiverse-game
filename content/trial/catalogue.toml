@@ -68,8 +68,20 @@ speed = 4
 
 [[profile_type]]
 name = "personnage"
+properties = [
+    "Robustesse",
+    "Agilité",
+    "Vigueur",
+    "Volonté",
+    "Intellect",
+    "Présence",
+    "Piété",
+    "Colère",
+]
 [[profile_type]]
 name = "lieu"
+# The usual value of those who live there.
+properties = ["Piété"]
 
 [[profile]]
 name = "Personnage"

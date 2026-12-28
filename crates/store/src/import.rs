@@ -37,6 +37,18 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
 
     let mut changed = Vec::new();
     let changed = &mut changed;
+    // A stored type may gain properties: what concerned it before still does.
+    let mut gained = Vec::new();
+    for new in wanted.types() {
+        let Some(old) = rows.types.iter_mut().find(|old| old.id == new.id) else {
+            continue;
+        };
+        if old.name == new.name && old.properties.is_subset(&new.properties) {
+            let missing = new.properties.difference(&old.properties);
+            gained.extend(missing.map(|&property| (new.id, property)));
+            old.properties.clone_from(&new.properties);
+        }
+    }
     let added = Rows {
         types: new_rows(
             "profile type",
@@ -82,7 +94,8 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
         others: added.types.len()
             + added.families.len()
             + added.properties.len()
-            + added.tags.len(),
+            + added.tags.len()
+            + gained.len(),
     };
     // The stored rows and the new ones must hold together, not only the files.
     rows.types.extend(added.types.iter().cloned());
@@ -93,6 +106,17 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
     Catalog::new(rows)?;
 
     insert(&mut transaction, &added).await?;
+    // Last, as the properties must be there.
+    let of_new_types = added.types.iter();
+    let of_new_types =
+        of_new_types.flat_map(|kind| kind.properties.iter().map(|&property| (kind.id, property)));
+    for (kind, property) in of_new_types.chain(gained) {
+        sqlx::query("INSERT INTO profile_type_property VALUES ($1, $2)")
+            .bind(stored(kind))
+            .bind(stored(property))
+            .execute(&mut *transaction)
+            .await?;
+    }
     transaction.commit().await?;
     Ok(imported)
 }

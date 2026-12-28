@@ -22,6 +22,15 @@ Every later table depends on how things are named, counted and saved.
   is travelling between them, and the rank of the last order taken into account. A damaged save
   is refused and the server does not start.
 - The inspector reads the world through the server, and changes nothing.
+- A profile type declares the properties that concern it (`profile_type_property`). Added on
+  2026-12-28, approved by the owner, after a place showed the attributes of a character.
+
+```mermaid
+flowchart TB
+  catalogue["Catalogue: each type lists its properties"] --> listed{"Is the property listed for the type?"}
+  listed -->|no| none["It does not exist for the entity: not shown, not computed, refused in files"]
+  listed -->|yes| sources["Own value, birth profile, where it lives, default of the type"]
+```
 
 ```mermaid
 flowchart TB

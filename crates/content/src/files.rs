@@ -14,7 +14,7 @@ pub struct File {
     /// The `[[tag]]` tables.
     pub tag: Vec<NamedEntry>,
     /// The `[[profile_type]]` tables.
-    pub profile_type: Vec<NamedEntry>,
+    pub profile_type: Vec<TypeEntry>,
     /// The `[[profile_family]]` tables.
     pub profile_family: Vec<FamilyEntry>,
     /// The `[[profile]]` tables.
@@ -66,6 +66,16 @@ fn human_average() -> i64 {
 pub struct NamedEntry {
     /// The name shown.
     pub name: String,
+}
+
+/// What a profile can describe.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypeEntry {
+    /// The name shown.
+    pub name: String,
+    /// The names of the properties that concern it.
+    pub properties: Vec<String>,
 }
 
 /// A family of profiles.

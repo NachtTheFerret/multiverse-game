@@ -17,6 +17,7 @@ name = "alive"
 
 [[profile_type]]
 name = "character"
+properties = ["piety"]
 
 [[profile]]
 name = "elf"

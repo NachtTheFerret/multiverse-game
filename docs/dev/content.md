@@ -8,11 +8,14 @@ Numbers are whole points.
 | --- | --- |
 | `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent) |
 | `[[tag]]` | `name` |
-| `[[profile_type]]` | `name` |
+| `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `values` (own resting value by property) |
 
+- `properties` of a type names those that concern it. Any other does not exist for its entities:
+  not shown, not computed, and a profile or an entity that gives it a value is refused. A place
+  declares what it hands down to those who live there.
 - Each profile type has exactly one profile without a parent. It holds the defaults of the type.
 - `values` maps a property name to any of `base`, `min`, `max`, `speed`. What a profile leaves
   out comes from its parent, then from the property.
@@ -24,7 +27,8 @@ Numbers are whole points.
 
 `just import` adds what the database does not hold yet. The folder must hold the whole content,
 as its files are checked on their own first. A stored row never changes: files that
-change one are refused whole, and nothing is added. To start again from the files, delete the
+change one are refused whole, and nothing is added. A stored type may gain properties, never
+lose one. To start again from the files, delete the
 local database (`docker compose down --volumes`, then `just db`).
 
 An entity of the files is added to the world if no entity has its name yet; an existing one is

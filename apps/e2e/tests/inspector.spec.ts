@@ -23,6 +23,19 @@ test("follows the link to where she lives", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ville d'essai");
 });
 
+test("shows a place only the properties of its type", async ({ page }) => {
+  await page.goto("/");
+
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: /^Quartier d'essai/ })
+    .click();
+
+  await expect(page.getByRole("button", { name: /^Piété 40/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Agilité|Colère)/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Corps" })).toHaveCount(0);
+});
+
 test("says when no entity has the name searched", async ({ page }) => {
   await page.goto("/");
 

@@ -1,6 +1,6 @@
 //! Reads the stored catalogue.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
     Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
@@ -36,13 +36,25 @@ fn identifier<T>(stored: i64) -> Id<T> {
 
 pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, StoreError> {
     let mut rows = Rows::default();
+    let mut properties: BTreeMap<i64, BTreeSet<Id<Property>>> = BTreeMap::new();
+    for row in sqlx::query("SELECT type_id, property_id FROM profile_type_property")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        properties
+            .entry(row.try_get("type_id")?)
+            .or_default()
+            .insert(identifier(row.try_get("property_id")?));
+    }
     for row in sqlx::query("SELECT id, name FROM profile_type ORDER BY id")
         .fetch_all(&mut *connection)
         .await?
     {
+        let id: i64 = row.try_get("id")?;
         rows.types.push(ProfileType {
-            id: identifier(row.try_get("id")?),
+            id: identifier(id),
             name: row.try_get("name")?,
+            properties: properties.remove(&id).unwrap_or_default(),
         });
     }
     for row in sqlx::query("SELECT id, type_id, name FROM profile_family ORDER BY id")
