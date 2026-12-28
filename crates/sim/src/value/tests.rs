@@ -34,3 +34,12 @@ fn stops_on_an_overflowing_sum() {
 fn stops_on_an_overflowing_difference() {
     Value::from_thousandths(i64::MIN).minus(Value::from_thousandths(1));
 }
+
+#[test]
+fn adds_and_takes_away_thousandths() {
+    let value = Value::from_thousandths(13_596);
+    let other = Value::from_thousandths(-20_000);
+
+    assert_eq!(value.plus(other), Value::from_thousandths(-6_404));
+    assert_eq!(value.minus(other), Value::from_thousandths(33_596));
+}
