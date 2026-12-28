@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StepView, ValueView } from "#src/generated/protocol";
-import { isLimited, reasonBoxes } from "./reasons";
+import { reasonBoxes } from "./reasons";
 
 const piety = (value: string, steps: StepView[]): ValueView => ({
   property: "1",
@@ -11,6 +11,7 @@ const piety = (value: string, steps: StepView[]): ValueView => ({
   value,
   min: "-100",
   max: "30",
+  limited: false,
   steps,
 });
 
@@ -31,28 +32,25 @@ describe("reasonBoxes", () => {
     const boxes = reasonBoxes(piety("30", fromTheTown), "Aria", "Elfe");
 
     expect(boxes.map((box) => box.state)).toEqual(["asked", "asked", "answered", "skipped"]);
-    expect(boxes[2]?.lines).toEqual(["Quartier : rien", "Ville (profil Ville) : 30"]);
+    expect(boxes[2]?.lines).toEqual([
+      { text: "Quartier : rien" },
+      { text: "Ville (profil Ville) : ", value: "30" },
+    ]);
   });
 
   it("says an entity with no home lives nowhere once the default is reached", () => {
     const steps: StepView[] = [
       { source: "own", value: null },
       { source: "birth", answers: [] },
-      { source: "default", answer: { profile: "Personnage", value: null } },
+      { source: "default", answer: { profile: "Personnage", value: "0" } },
     ];
 
     const boxes = reasonBoxes(piety("0", steps), "Bo", "Personnage");
 
-    expect(boxes[2]?.lines).toEqual(["ne vit nulle part"]);
-    expect(boxes[3]).toMatchObject({ state: "answered", lines: ["Personnage : 0"] });
-  });
-});
-
-describe("isLimited", () => {
-  it("tells when the limits lowered what the source said", () => {
-    const steps: StepView[] = [{ source: "own", value: "40" }];
-
-    expect(isLimited(piety("30", steps))).toBe(true);
-    expect(isLimited(piety("40", steps))).toBe(false);
+    expect(boxes[2]?.lines).toEqual([{ text: "ne vit nulle part" }]);
+    expect(boxes[3]).toMatchObject({
+      state: "answered",
+      lines: [{ text: "Personnage : ", value: "0" }],
+    });
   });
 });

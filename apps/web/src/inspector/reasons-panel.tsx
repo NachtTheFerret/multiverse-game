@@ -1,7 +1,7 @@
 import type { EntityView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 
-import { isLimited, reasonBoxes } from "./reasons";
+import { reasonBoxes } from "./reasons";
 
 /** Where a value comes from: the sources in order, the one that answered marked. */
 export function Reasons({ view, value }: { view: EntityView; value: ValueView }) {
@@ -16,13 +16,16 @@ export function Reasons({ view, value }: { view: EntityView; value: ValueView })
             <b>
               {index + 1}. {box.title} {box.state === "answered" && "✓"}
             </b>
-            {box.lines.map((line) => (
-              <div key={line}>{line}</div>
+            {box.lines.map((line, at) => (
+              <div key={`${at} ${line.text}`}>
+                {line.text}
+                {line.value !== undefined && <b>{line.value}</b>}
+              </div>
             ))}
           </li>
         ))}
       </ol>
-      {isLimited(value) && <p>{labels.limited(value.min, value.max)}</p>}
+      {value.limited && <p>{labels.limited(value.min, value.max)}</p>}
     </>
   );
 }

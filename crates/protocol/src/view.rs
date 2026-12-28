@@ -70,6 +70,8 @@ pub struct ValueView {
     pub min: String,
     /// The highest value for this entity: a source above it is lowered to it.
     pub max: String,
+    /// Whether the limits changed what the answering source said.
+    pub limited: bool,
     /// The sources asked in order; the last one answered.
     pub steps: Vec<StepView>,
 }
@@ -177,6 +179,7 @@ pub fn entity_view(world: &World, catalog: &Catalog, id: &str) -> Option<EntityV
             value: found.value.to_string(),
             min: found.limits.min.to_string(),
             max: found.limits.max.to_string(),
+            limited: found.limited,
             steps: found
                 .steps
                 .iter()
@@ -227,8 +230,12 @@ fn step_view(region: &Region, catalog: &Catalog, step: &Step) -> Option<StepView
                 profiles: profiles.iter().map(answer).collect(),
             },
         },
+        // Zero when the root profile says nothing: the browser shows what sim answers.
         Step::Default(said) => StepView::Default {
-            answer: answer(said),
+            answer: AnswerView {
+                value: shown(Some(said.base.unwrap_or(Value::ZERO))),
+                ..answer(said)
+            },
         },
     })
 }

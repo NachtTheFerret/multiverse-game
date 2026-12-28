@@ -48,3 +48,14 @@ test("keeps what it showed when the server goes away, and comes back", async ({ 
   await expect(page.getByText("connecté · lecture seule")).toBeVisible();
   expect(sockets.length).toBeGreaterThan(1);
 });
+
+test("reads nothing from a server of another version, even once it closes", async ({ page }) => {
+  await page.routeWebSocket("**/ws", async (socket) => {
+    socket.send(JSON.stringify({ type: "hello", protocol: 0, day: 1 }));
+    await socket.close();
+  });
+
+  await page.goto("/");
+
+  await expect(page.getByRole("alert")).toContainText("pas de la même version");
+});

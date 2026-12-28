@@ -10,5 +10,6 @@
 
 Thresholds of a campaign are set before it runs, never after seeing its results.
 
-Browser journeys live in `apps/e2e` (`just e2e`, needs the database). To use a browser already
-installed, set `CHROMIUM_PATH`.
+Browser journeys live in `apps/e2e` (`just e2e`, needs the database). Install the browser once
+with `pnpm --filter @multiverse/e2e exec playwright install chromium`, or set `CHROMIUM_PATH` to
+one already installed.

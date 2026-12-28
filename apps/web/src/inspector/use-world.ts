@@ -43,13 +43,16 @@ export function useWorld() {
     const opened = new WebSocket(`${scheme}://${window.location.host}/ws`);
     socket.current = opened;
     let left = false;
+    // Messages of another version have another shape: nothing of theirs is read or shown.
+    let outdated = false;
     opened.addEventListener("message", (event) => {
       const message: unknown = JSON.parse(String(event.data));
-      if (!isServerMessage(message)) return;
+      if (!isServerMessage(message) || outdated) return;
       if (message.type === "hello") {
-        const status = message.protocol === PROTOCOL_VERSION ? "connected" : "outdated";
+        outdated = message.protocol !== PROTOCOL_VERSION;
+        const status = outdated ? "outdated" : "connected";
         setState((old) => ({ ...old, status, day: message.day }));
-        watch(watched.current);
+        if (!outdated) watch(watched.current);
       } else if (message.type === "snapshot") {
         const { day, entities, view } = message;
         setState((old) => ({ ...old, day, entities, view: view ?? old.view }));
@@ -62,7 +65,7 @@ export function useWorld() {
       }
     });
     opened.addEventListener("close", () => {
-      if (!left) setState((old) => ({ ...old, status: "unreachable" }));
+      if (!left && !outdated) setState((old) => ({ ...old, status: "unreachable" }));
     });
     return () => {
       left = true;
