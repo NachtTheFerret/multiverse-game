@@ -68,8 +68,8 @@ approved the two fixes below on 2026-12-28. The criteria of the proof are unchan
 
 - A bug: a carrier rounded the earnings per second of a small, long trip down to nothing, so ore
   was almost never fetched. Courses are now compared without rounding.
-- A setting: the water of the test system ran out. Its two deposits become a hundred times
-  larger. No rule changes.
+- A setting: the water of the test system ran out. Its two deposits will be made a hundred
+  times larger, in a following change (issue 36). No rule changes.
 
 ```mermaid
 flowchart TB
