@@ -22,7 +22,7 @@ pub struct EconomySetup {
     pub prices: Vec<Amount>,
     /// What a company first pays each worker a day.
     pub wage: Amount,
-    /// The least a company may pay a worker a day. Zero for no minimum.
+    /// The lowest wage a company may offer a day; short of money it pays less. Zero for none.
     pub minimum_wage: Amount,
     /// Savings an inhabitant keeps without paying tax on them.
     pub untaxed: Amount,

@@ -119,6 +119,24 @@ fn keeps_a_company_that_can_still_pay_a_team() {
 }
 
 #[test]
+fn money_short_of_the_minimum_wage_does_not_keep_a_company_open() {
+    let (mut economy, mut matter, people) = idle(1_000, 0, 5);
+    economy.lowest_wage = 10;
+    let account = economy.firms[0].account;
+    matter.transfer(&[Movement::Pay {
+        from: economy.treasury,
+        to: account,
+        currency: CURRENCY,
+        amount: Amount::new(9),
+    }]);
+    for _ in 0..GRACE {
+        economy.fail(&mut matter, &people);
+    }
+
+    assert!(economy.firms[0].is_closed());
+}
+
+#[test]
 fn an_inhabitant_with_savings_takes_over_a_machine_that_would_pay() {
     let (mut economy, mut matter, people) = idle(1_000, 50, 100);
     economy.close(Property::Machine(WELL), &mut matter);

@@ -208,3 +208,14 @@ fn a_world_without_economy_has_no_money() {
     let world = World::with_inhabitants(7, setup(1), population(1)).unwrap();
     assert!(world.economy().is_none());
 }
+
+#[test]
+fn refuses_a_minimum_wage_too_large_to_count() {
+    let money = EconomySetup {
+        minimum_wage: Amount::new(u64::MAX),
+        ..money()
+    };
+    let refused = World::with_economy(7, setup(1), population(1), money);
+    let expected = EconomyError::OutOfBounds("the minimum wage");
+    assert_eq!(refused.err(), Some(expected));
+}
