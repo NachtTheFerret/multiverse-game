@@ -29,6 +29,14 @@ import folder="content/trial":
 serve:
     cargo run -p server -- serve
 
+# Open the inspector on http://localhost:5173 (the server must run)
+web:
+    pnpm --filter @multiverse/web dev
+
+# Browser journeys: they import the trial content and start the server and the page
+e2e:
+    pnpm --filter @multiverse/e2e e2e
+
 # Rewrite the TypeScript types after changing a message
 types $UPDATE_TYPES="1":
     cargo test -p protocol

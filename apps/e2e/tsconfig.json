@@ -1,0 +1,5 @@
+{
+  "extends": "@multiverse/tsconfig/base.json",
+  "compilerOptions": { "types": ["node"], "lib": ["es2024", "dom"] },
+  "include": ["playwright.config.ts", "tests"]
+}

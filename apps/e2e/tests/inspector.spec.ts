@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import type { WebSocketRoute } from "@playwright/test";
+
+test("opens Aria and reads her piety with its reason", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /^Aria/ }).click();
+  await page.getByRole("button", { name: /^Piété 40/ }).click();
+
+  const why = page.getByRole("complementary");
+  await expect(why.getByText("Ville d'essai (profil Ville) : 40")).toBeVisible();
+  await expect(why.getByRole("listitem").nth(2)).toContainText("✓");
+  await expect(why.getByRole("listitem").nth(3)).toContainText("pas consultée");
+  await expect(page.getByRole("button", { name: /^Agilité 12/ })).toBeVisible();
+});
+
+test("follows the link to where she lives", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Aria/ }).click();
+
+  await page.getByRole("button", { name: "Ville d'essai", exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ville d'essai");
+});
+
+test("says when no entity has the name searched", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("searchbox").fill("zorg");
+
+  await expect(page.getByText("Aucune entité ne s'appelle « zorg ».")).toBeVisible();
+});
+
+test("keeps what it showed when the server goes away, and comes back", async ({ page }) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/ws", (socket) => {
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aria");
+
+  await sockets.at(-1)?.close();
+
+  await expect(page.getByRole("alert")).toContainText("datent du jour 1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aria");
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("connecté · lecture seule")).toBeVisible();
+  expect(sockets.length).toBeGreaterThan(1);
+});

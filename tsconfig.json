@@ -1,5 +1,5 @@
 {
   "extends": "./tooling/tsconfig/base.json",
   "compilerOptions": { "types": ["node"], "module": "nodenext", "moduleResolution": "nodenext" },
-  "include": ["scripts"]
+  "include": ["scripts", "vitest.config.ts"]
 }
