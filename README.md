@@ -3,9 +3,9 @@
 Multiplayer simulation game played in the browser. Working title.
 
 Rust for the simulation and the server, TypeScript for the browser app.
-Early stage: the world has a clock, events, repeatable chance, photos and accounts, but no game
-content yet. Run `just proof` to check that it replays identically, and `just accounts` to check
-that money and goods always add up.
+Early stage: the world has a clock, events, repeatable chance and photos, and no game rule yet:
+the rules are being rebuilt on [a new base](docs/decisions/0009-new-base-of-the-rules.md). Run
+`just proof` to check that a world replays identically.
 
 ## Getting started
 
@@ -16,7 +16,6 @@ Requires [rustup](https://rustup.rs), Node 22.18+, [pnpm](https://pnpm.io) and
 pnpm install
 just check
 just proof
-just accounts
 ```
 
 ## Documentation

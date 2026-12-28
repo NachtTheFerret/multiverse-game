@@ -1,6 +1,6 @@
 # 0006. Needs and rhythms come from sources
 
-Date: 2026-12-27. Status: accepted. Diagram approved by the owner on 2026-12-27.
+Date: 2026-12-27. Status: replaced by [0009](0009-new-base-of-the-rules.md). Diagram approved by the owner on 2026-12-27.
 
 ## Context
 

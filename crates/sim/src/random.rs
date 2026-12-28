@@ -12,10 +12,6 @@ use sha2::{Digest, Sha256};
 pub enum Stream {
     /// The placeholder event that moves the world until real rules exist.
     TestPulse,
-    /// Who sleeps and works where, and how inhabitants spend their free time.
-    People,
-    /// Who owns what, and how trades go.
-    Economy,
 }
 
 impl Stream {
@@ -24,8 +20,6 @@ impl Stream {
     const fn number(self) -> u64 {
         match self {
             Self::TestPulse => 0,
-            Self::People => 1,
-            Self::Economy => 2,
         }
     }
 }
