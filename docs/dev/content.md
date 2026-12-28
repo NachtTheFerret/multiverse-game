@@ -21,6 +21,7 @@ Numbers are whole points.
 
 ## Importing
 
-`just import` adds what the database does not hold yet. A stored row never changes: files that
+`just import` adds what the database does not hold yet. The folder must hold the whole content,
+as its files are checked on their own first. A stored row never changes: files that
 change one are refused whole, and nothing is added. To start again from the files, delete the
 local database (`docker compose down --volumes`, then `just db`).

@@ -80,7 +80,7 @@ async fn never_changes_a_stored_profile_and_adds_nothing_then(pool: PgPool) {
     let refused = import(&pool, &changed).await;
 
     assert!(
-        matches!(&refused, Err(StoreError::Changed(names)) if names == &["Elfe".to_owned()]),
+        matches!(&refused, Err(StoreError::Changed(names)) if names == &["profile Elfe".to_owned()]),
         "{refused:?}"
     );
     assert_eq!(load_catalog(&pool).await.expect("stored"), before);

@@ -36,35 +36,46 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
     let wanted = compile(file, &mut book(&rows))?;
 
     let mut changed = Vec::new();
+    let changed = &mut changed;
     let added = Rows {
         types: new_rows(
+            "profile type",
             wanted.types(),
             &rows.types,
             |r| (r.id, &r.name),
-            &mut changed,
+            changed,
         ),
         families: new_rows(
+            "profile family",
             wanted.families(),
             &rows.families,
             |r| (r.id, &r.name),
-            &mut changed,
+            changed,
         ),
         properties: new_rows(
+            "property",
             wanted.properties(),
             &rows.properties,
             |r| (r.id, &r.name),
-            &mut changed,
+            changed,
         ),
-        tags: new_rows(wanted.tags(), &rows.tags, |r| (r.id, &r.name), &mut changed),
+        tags: new_rows(
+            "tag",
+            wanted.tags(),
+            &rows.tags,
+            |r| (r.id, &r.name),
+            changed,
+        ),
         profiles: new_rows(
+            "profile",
             wanted.profiles(),
             &rows.profiles,
             |r| (r.id, &r.name),
-            &mut changed,
+            changed,
         ),
     };
     if !changed.is_empty() {
-        return Err(StoreError::Changed(changed));
+        return Err(StoreError::Changed(std::mem::take(changed)));
     }
     let imported = Imported {
         profiles: added.profiles.len(),
@@ -105,6 +116,7 @@ fn book(rows: &Rows) -> IdBook {
 
 // The rows not stored yet. Those stored with other content are noted as changed.
 fn new_rows<'a, T: Clone + PartialEq + 'a>(
+    table: &str,
     wanted: impl Iterator<Item = &'a T>,
     stored: &[T],
     key: impl Fn(&T) -> (Id<T>, &String),
@@ -115,7 +127,7 @@ fn new_rows<'a, T: Clone + PartialEq + 'a>(
         let (id, name) = key(row);
         match stored.iter().find(|old| key(old).0 == id) {
             None => new.push(row.clone()),
-            Some(old) if old != row => changed.push(name.clone()),
+            Some(old) if old != row => changed.push(format!("{table} {name}")),
             Some(_) => {}
         }
     }

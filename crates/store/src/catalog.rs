@@ -16,8 +16,13 @@ use crate::text::read;
 
 /// The stored catalogue, checked again as it is read.
 pub async fn load_catalog(pool: &PgPool) -> Result<Catalog, StoreError> {
-    let mut connection = pool.acquire().await?;
-    Ok(Catalog::new(load_rows(&mut connection).await?)?)
+    // One snapshot for every table: an import finishing meanwhile must not be half seen.
+    let mut transaction = pool
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .await?;
+    let rows = load_rows(&mut transaction).await?;
+    transaction.commit().await?;
+    Ok(Catalog::new(rows)?)
 }
 
 // The 64 bits of an identifier are stored as they are.

@@ -10,7 +10,7 @@ const USAGE: &str = "usage: server import <folder>";
 /// Why the command failed.
 #[derive(Debug, Error)]
 enum ServerError {
-    #[error("set DATABASE_URL to the address of the database (see .env.example)")]
+    #[error("set DATABASE_URL to the address of the database, or run through `just`")]
     NoDatabase,
     #[error(transparent)]
     Content(#[from] content::ContentError),
