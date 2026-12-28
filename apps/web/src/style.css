@@ -205,7 +205,7 @@ li {
   margin-top: 8px;
   background: #fff;
 }
-li b {
+li > b {
   display: block;
 }
 li.answered {
