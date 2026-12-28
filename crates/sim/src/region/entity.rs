@@ -44,8 +44,6 @@ pub enum TagChange {
     Adds,
     /// It does not have it.
     Removes,
-    /// It seems not to have it.
-    Masks,
 }
 
 /// A tag written on one entity.

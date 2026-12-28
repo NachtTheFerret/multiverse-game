@@ -41,10 +41,21 @@ impl Region {
         // Root first, so that a child profile can take away what its parent gives.
         let mut lineage: Vec<_> = catalog.lineage(entity.birth_profile_id).collect();
         lineage.reverse();
-        let added = self
+        // An added profile brings its parents too, but not the root of the type, which the
+        // birth profile already applied. The latest gained has the last word.
+        let mut gained: Vec<_> = self
             .added_profiles(id)
             .filter(|(_, added)| added.until.is_none())
-            .filter_map(|(profile, _)| catalog.profile(profile));
+            .collect();
+        gained.sort_by_key(|&(profile, added)| (added.since, profile));
+        let added = gained.into_iter().flat_map(|(profile, _)| {
+            let mut own: Vec<_> = catalog
+                .lineage(profile)
+                .filter(|profile| profile.parent_id.is_some())
+                .collect();
+            own.reverse();
+            own
+        });
         for profile in lineage.into_iter().chain(added) {
             for tag in &profile.tags {
                 match tag.gesture {
@@ -77,7 +88,6 @@ impl Region {
                 TagChange::Removes => {
                     tags.remove(&tag);
                 }
-                TagChange::Masks => {}
             }
         }
         Ok(tags.into_values().collect())

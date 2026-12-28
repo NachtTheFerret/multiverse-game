@@ -21,6 +21,9 @@ const ROOT: u64 = 1;
 const ELF: u64 = 2;
 const VAMPIRE: u64 = 3;
 const TOWN: u64 = 4;
+const NIGHT_LORD: u64 = 5;
+const CURED: u64 = 6;
+const HOUSE: u64 = 7;
 
 fn profile(
     counter: u64,
@@ -67,10 +70,16 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
             reference: points(10),
         }],
         tags: vec![tag(ALIVE, "alive"), tag(UNDEAD, "undead")],
-        types: vec![ProfileType {
-            id: id(1),
-            name: "any".to_owned(),
-        }],
+        types: vec![
+            ProfileType {
+                id: id(1),
+                name: "any".to_owned(),
+            },
+            ProfileType {
+                id: id(2),
+                name: "building".to_owned(),
+            },
+        ],
         profiles: vec![
             profile(ROOT, None, root_piety, &[(ALIVE, Gesture::Gives)]),
             profile(ELF, Some(ROOT), None, &[]),
@@ -81,6 +90,17 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
                 &[(UNDEAD, Gesture::Gives), (ALIVE, Gesture::Removes)],
             ),
             profile(TOWN, Some(ROOT), Some(40), &[]),
+            profile(NIGHT_LORD, Some(VAMPIRE), None, &[]),
+            profile(
+                CURED,
+                Some(ROOT),
+                None,
+                &[(ALIVE, Gesture::Gives), (UNDEAD, Gesture::Removes)],
+            ),
+            Profile {
+                type_id: id(2),
+                ..profile(HOUSE, None, None, &[])
+            },
         ],
         ..Rows::default()
     })
@@ -230,4 +250,47 @@ fn refuses_an_own_value_outside_the_limits() {
     let refused = region.set_own_base(&catalog, aria, id(PIETY), points(101));
 
     assert!(matches!(refused, Err(EntityError::OutOfLimits { .. })));
+}
+
+fn tag_names(region: &Region, catalog: &Catalog, entity: Id<Entity>) -> Vec<Id<Tag>> {
+    let tags = region.tags(catalog, entity).expect("a known entity");
+    tags.iter().map(|t| t.tag).collect()
+}
+
+fn gain(region: &mut Region, catalog: &Catalog, entity: Id<Entity>, profile: u64, at: u64) {
+    region
+        .add_profile(catalog, entity, id(profile), GameTime::from_seconds(at))
+        .expect("a known profile");
+}
+
+#[test]
+fn takes_the_tags_of_the_parents_of_an_added_profile() {
+    let (catalog, mut region) = (catalog(None), region());
+    let aria = born(&mut region, &catalog, ELF);
+
+    gain(&mut region, &catalog, aria, NIGHT_LORD, 0);
+
+    assert_eq!(tag_names(&region, &catalog, aria), [id(UNDEAD)]);
+}
+
+#[test]
+fn gives_the_last_word_to_the_profile_gained_last() {
+    let (catalog, mut region) = (catalog(None), region());
+    let aria = born(&mut region, &catalog, ELF);
+
+    gain(&mut region, &catalog, aria, VAMPIRE, 1);
+    // Cured has a lower number than the night lord, but comes after it here.
+    gain(&mut region, &catalog, aria, CURED, 2);
+
+    assert_eq!(tag_names(&region, &catalog, aria), [id(ALIVE)]);
+}
+
+#[test]
+fn refuses_an_added_profile_of_another_type() {
+    let (catalog, mut region) = (catalog(None), region());
+    let aria = born(&mut region, &catalog, ELF);
+
+    let refused = region.add_profile(&catalog, aria, id(HOUSE), GameTime::START);
+
+    assert_eq!(refused, Err(EntityError::OtherType(id(HOUSE))));
 }

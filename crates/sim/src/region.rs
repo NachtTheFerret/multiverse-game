@@ -36,6 +36,9 @@ pub enum EntityError {
     /// The catalogue holds no such tag.
     #[error("there is no tag {0:?}")]
     UnknownTag(Id<Tag>),
+    /// A profile made for another kind of thing.
+    #[error("profile {0:?} is made for another type")]
+    OtherType(Id<Profile>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -169,7 +172,8 @@ impl Region {
         Ok(())
     }
 
-    /// Adds a profile to an entity, at a degree from 0 to 100.
+    /// Adds a profile of the entity's own type, in full (degree 100). Adding one it already
+    /// has changes nothing.
     pub fn add_profile(
         &mut self,
         catalog: &Catalog,
@@ -177,8 +181,19 @@ impl Region {
         profile: Id<Profile>,
         now: GameTime,
     ) -> Result<(), EntityError> {
-        self.entity(id)?;
+        let birth = self.entity(id)?.birth_profile_id;
+        let kind = |id| catalog.profile(id).map(|profile| profile.type_id);
         known_profile(catalog, profile)?;
+        if kind(profile) != kind(birth) {
+            return Err(EntityError::OtherType(profile));
+        }
+        if self
+            .profiles
+            .get(&(id, profile))
+            .is_some_and(|had| had.until.is_none())
+        {
+            return Ok(());
+        }
         let added = AddedProfile {
             since: now,
             until: None,
@@ -188,7 +203,7 @@ impl Region {
         Ok(())
     }
 
-    /// Adds, removes or masks a tag on one entity, over what its profiles say.
+    /// Adds or removes a tag on one entity, over what its profiles say.
     pub fn set_tag(
         &mut self,
         catalog: &Catalog,
