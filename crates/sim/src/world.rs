@@ -1,9 +1,14 @@
 //! The world: its clock, the events to come and the state of chance.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::id::RegionId;
 
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
+use crate::region::Region;
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
 const PULSES: u32 = 16;
@@ -24,6 +29,7 @@ pub struct World {
     queue: EventQueue<Event>,
     randomness: Randomness,
     events_applied: u64,
+    regions: BTreeMap<RegionId, Region>,
 }
 
 impl World {
@@ -34,6 +40,7 @@ impl World {
             queue: EventQueue::default(),
             randomness: Randomness::new(seed),
             events_applied: 0,
+            regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {
             world.schedule_pulse(pulse);
@@ -49,6 +56,24 @@ impl World {
     /// How many events happened since the birth of the world.
     pub fn events_applied(&self) -> u64 {
         self.events_applied
+    }
+
+    /// The regions, by number.
+    pub fn regions(&self) -> impl Iterator<Item = &Region> {
+        self.regions.values()
+    }
+
+    /// The region with that number.
+    pub fn region(&self, id: RegionId) -> Option<&Region> {
+        self.regions.get(&id)
+    }
+
+    /// The region with that number, created empty if the world did not have it.
+    pub fn region_mut(&mut self, id: RegionId) -> &mut Region {
+        let now = self.now;
+        self.regions
+            .entry(id)
+            .or_insert_with(|| Region::new(id, now))
     }
 
     /// Applies every event up to `until` included, then sets the clock there.
