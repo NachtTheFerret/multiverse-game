@@ -1,0 +1,350 @@
+//! The catalogue: properties, tags and profiles. It is data written outside the rules, and it
+//! is checked whole before anything reads it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use thiserror::Error;
+
+use crate::id::Id;
+use crate::value::Value;
+
+pub mod records;
+
+use records::{Profile, ProfileFamily, ProfileType, Property, PropertyKind, Tag};
+
+const BAR_LIMIT: i64 = 100_000;
+
+/// Why a catalogue was refused. The names are those written by the author.
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum CatalogError {
+    /// Two rows of one table share an identifier or a name.
+    #[error("{table} `{name}` is there twice")]
+    Twice {
+        /// The table.
+        table: &'static str,
+        /// The name of the second row.
+        name: String,
+    },
+    /// A row names something that does not exist.
+    #[error("`{name}` refers to a {table} that does not exist")]
+    Unknown {
+        /// The row that refers.
+        name: String,
+        /// The table it refers to.
+        table: &'static str,
+    },
+    /// The parents of a profile lead back to it.
+    #[error("profile `{0}` is its own ancestor")]
+    ParentLoop(String),
+    /// A parent or a family belongs to another type.
+    #[error("profile `{0}` mixes two profile types")]
+    OtherType(String),
+    /// A profile type needs exactly one profile without a parent: its default values.
+    #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
+    Roots {
+        /// The profile type.
+        name: String,
+        /// How many profiles without a parent it has.
+        roots: usize,
+    },
+    /// Limits, speed or starting value that cannot hold together.
+    #[error("`{name}`: {reason}")]
+    Bounds {
+        /// The property, or the profile and its property.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
+}
+
+/// The limits and pace of a property, for one profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The lowest value.
+    pub min: Value,
+    /// The highest value.
+    pub max: Value,
+    /// The most a value moves in a day.
+    pub speed: Value,
+}
+
+/// A catalogue that passed every check.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Catalog {
+    properties: BTreeMap<Id<Property>, Property>,
+    tags: BTreeMap<Id<Tag>, Tag>,
+    types: BTreeMap<Id<ProfileType>, ProfileType>,
+    families: BTreeMap<Id<ProfileFamily>, ProfileFamily>,
+    profiles: BTreeMap<Id<Profile>, Profile>,
+}
+
+/// The rows of a catalogue, not checked yet.
+#[derive(Debug, Clone, Default)]
+pub struct Rows {
+    /// The properties.
+    pub properties: Vec<Property>,
+    /// The tags.
+    pub tags: Vec<Tag>,
+    /// The profile types.
+    pub types: Vec<ProfileType>,
+    /// The profile families.
+    pub families: Vec<ProfileFamily>,
+    /// The profiles.
+    pub profiles: Vec<Profile>,
+}
+
+fn table<T>(
+    rows: Vec<T>,
+    table: &'static str,
+    key: impl Fn(&T) -> (Id<T>, &str),
+) -> Result<BTreeMap<Id<T>, T>, CatalogError> {
+    let mut names = BTreeSet::new();
+    let mut map = BTreeMap::new();
+    for row in rows {
+        let (id, name) = key(&row);
+        let name = name.to_owned();
+        if !names.insert(name.clone()) || map.insert(id, row).is_some() {
+            return Err(CatalogError::Twice { table, name });
+        }
+    }
+    Ok(map)
+}
+
+impl Catalog {
+    /// Checks the rows and makes a catalogue of them.
+    pub fn new(rows: Rows) -> Result<Self, CatalogError> {
+        let catalog = Self {
+            properties: table(rows.properties, "property", |row| (row.id, &row.name))?,
+            tags: table(rows.tags, "tag", |row| (row.id, &row.name))?,
+            types: table(rows.types, "profile type", |row| (row.id, &row.name))?,
+            families: table(rows.families, "profile family", |row| (row.id, &row.name))?,
+            profiles: table(rows.profiles, "profile", |row| (row.id, &row.name))?,
+        };
+        catalog.check_properties()?;
+        catalog.check_references()?;
+        catalog.check_trees()?;
+        catalog.check_values()?;
+        Ok(catalog)
+    }
+
+    /// The properties, by identifier.
+    pub fn properties(&self) -> impl Iterator<Item = &Property> {
+        self.properties.values()
+    }
+
+    /// The tags, by identifier.
+    pub fn tags(&self) -> impl Iterator<Item = &Tag> {
+        self.tags.values()
+    }
+
+    /// The profile types, by identifier.
+    pub fn types(&self) -> impl Iterator<Item = &ProfileType> {
+        self.types.values()
+    }
+
+    /// The profile families, by identifier.
+    pub fn families(&self) -> impl Iterator<Item = &ProfileFamily> {
+        self.families.values()
+    }
+
+    /// The profiles, by identifier.
+    pub fn profiles(&self) -> impl Iterator<Item = &Profile> {
+        self.profiles.values()
+    }
+
+    /// The property with that identifier.
+    pub fn property(&self, id: Id<Property>) -> Option<&Property> {
+        self.properties.get(&id)
+    }
+
+    /// The tag with that identifier.
+    pub fn tag(&self, id: Id<Tag>) -> Option<&Tag> {
+        self.tags.get(&id)
+    }
+
+    /// The profile type with that identifier.
+    pub fn profile_type(&self, id: Id<ProfileType>) -> Option<&ProfileType> {
+        self.types.get(&id)
+    }
+
+    /// The profile with that identifier.
+    pub fn profile(&self, id: Id<Profile>) -> Option<&Profile> {
+        self.profiles.get(&id)
+    }
+
+    /// A profile, then its parent, up to the root of its type.
+    pub fn lineage(&self, id: Id<Profile>) -> impl Iterator<Item = &Profile> {
+        std::iter::successors(self.profile(id), |profile| {
+            profile.parent_id.and_then(|parent| self.profile(parent))
+        })
+    }
+
+    /// The limits of a property for an entity born from that profile: each one from the
+    /// nearest profile of the lineage that sets it, else from the property.
+    pub fn limits(&self, profile: Id<Profile>, property: &Property) -> Limits {
+        let rules = || {
+            self.lineage(profile)
+                .filter_map(|profile| profile.values.get(&property.id))
+        };
+        Limits {
+            min: rules()
+                .find_map(|rule| rule.min)
+                .unwrap_or(property.default_min),
+            max: rules()
+                .find_map(|rule| rule.max)
+                .unwrap_or(property.default_max),
+            speed: rules()
+                .find_map(|rule| rule.speed)
+                .unwrap_or(property.default_speed),
+        }
+    }
+
+    fn check_properties(&self) -> Result<(), CatalogError> {
+        for property in self.properties.values() {
+            let refuse = |reason| {
+                Err(CatalogError::Bounds {
+                    name: property.name.clone(),
+                    reason,
+                })
+            };
+            if property.default_min > property.default_max {
+                return refuse("the minimum is above the maximum");
+            }
+            if property.default_speed < Value::ZERO {
+                return refuse("a speed cannot be negative");
+            }
+            if property.reference <= Value::ZERO {
+                return refuse("the reference must be above zero");
+            }
+            if property.kind == PropertyKind::Number && property.default_min < Value::ZERO {
+                return refuse("a number starts at zero or above");
+            }
+            if property.kind != PropertyKind::Number && !is_on_a_bar(property) {
+                return refuse("a bar stays between -100 and 100");
+            }
+        }
+        Ok(())
+    }
+
+    fn check_references(&self) -> Result<(), CatalogError> {
+        let unknown = |name: &str, table| {
+            Err(CatalogError::Unknown {
+                name: name.to_owned(),
+                table,
+            })
+        };
+        for family in self.families.values() {
+            if !self.types.contains_key(&family.type_id) {
+                return unknown(&family.name, "profile type");
+            }
+        }
+        for profile in self.profiles.values() {
+            if !self.types.contains_key(&profile.type_id) {
+                return unknown(&profile.name, "profile type");
+            }
+            if let Some(family) = profile.family_id {
+                match self.families.get(&family) {
+                    None => return unknown(&profile.name, "profile family"),
+                    Some(family) if family.type_id != profile.type_id => {
+                        return Err(CatalogError::OtherType(profile.name.clone()));
+                    }
+                    Some(_) => {}
+                }
+            }
+            if let Some(parent) = profile.parent_id {
+                match self.profiles.get(&parent) {
+                    None => return unknown(&profile.name, "profile"),
+                    Some(parent) if parent.type_id != profile.type_id => {
+                        return Err(CatalogError::OtherType(profile.name.clone()));
+                    }
+                    Some(_) => {}
+                }
+            }
+            if !profile
+                .values
+                .keys()
+                .all(|id| self.properties.contains_key(id))
+            {
+                return unknown(&profile.name, "property");
+            }
+            let mut tags = BTreeSet::new();
+            for tag in &profile.tags {
+                if !self.tags.contains_key(&tag.tag_id) {
+                    return unknown(&profile.name, "tag");
+                }
+                if !tags.insert(tag.tag_id) {
+                    return Err(CatalogError::Twice {
+                        table: "tag of the profile",
+                        name: profile.name.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_trees(&self) -> Result<(), CatalogError> {
+        for profile in self.profiles.values() {
+            let mut ancestors = self.lineage(profile.id).skip(1).take(self.profiles.len());
+            if ancestors.any(|ancestor| ancestor.id == profile.id) {
+                return Err(CatalogError::ParentLoop(profile.name.clone()));
+            }
+        }
+        for kind in self.types.values() {
+            let roots = self
+                .profiles
+                .values()
+                .filter(|profile| profile.type_id == kind.id && profile.parent_id.is_none())
+                .count();
+            if roots != 1 {
+                return Err(CatalogError::Roots {
+                    name: kind.name.clone(),
+                    roots,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn check_values(&self) -> Result<(), CatalogError> {
+        for profile in self.profiles.values() {
+            for property in self.properties.values() {
+                let limits = self.limits(profile.id, property);
+                // Inherited too: a child that narrows the limits may leave a parent's value outside.
+                let base = self
+                    .lineage(profile.id)
+                    .find_map(|profile| profile.values.get(&property.id)?.base);
+                let is_bar = property.kind != PropertyKind::Number;
+                let reason = if limits.min > limits.max {
+                    "the minimum is above the maximum"
+                } else if limits.speed < Value::ZERO {
+                    "a speed cannot be negative"
+                } else if !is_bar && limits.min < Value::ZERO {
+                    "a number starts at zero or above"
+                } else if is_bar && !(on_a_bar(limits.min) && on_a_bar(limits.max)) {
+                    "a bar stays between -100 and 100"
+                } else if base.is_some_and(|base| base < limits.min || base > limits.max) {
+                    "the starting value is outside its limits"
+                } else {
+                    continue;
+                };
+                return Err(CatalogError::Bounds {
+                    name: format!("{}, {}", profile.name, property.name),
+                    reason,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+fn on_a_bar(value: Value) -> bool {
+    value.thousandths().unsigned_abs() <= BAR_LIMIT.unsigned_abs()
+}
+
+fn is_on_a_bar(property: &Property) -> bool {
+    on_a_bar(property.default_min) && on_a_bar(property.default_max)
+}
+
+#[cfg(test)]
+mod tests;

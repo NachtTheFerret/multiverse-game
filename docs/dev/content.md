@@ -1,0 +1,20 @@
+# Content files
+
+Every `.toml` file of a folder is read as one content. Rows name each other, in any order.
+An unknown field, an unknown name, a name used twice or limits that cannot hold refuse it all.
+Numbers are whole points.
+
+| Table | Fields |
+| --- | --- |
+| `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent) |
+| `[[tag]]` | `name` |
+| `[[profile_type]]` | `name` |
+| `[[profile_family]]` | `name`, `type` |
+| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags` |
+
+- Each profile type has exactly one profile without a parent. It holds the defaults of the type.
+- `values` maps a property name to any of `base`, `min`, `max`, `speed`. What a profile leaves
+  out comes from its parent, then from the property.
+- `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
+  `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
+- A bar stays between -100 and 100.

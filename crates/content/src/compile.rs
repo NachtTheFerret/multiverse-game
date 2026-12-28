@@ -1,0 +1,172 @@
+//! Turns names into identifiers and checks the catalogue.
+
+use std::collections::BTreeMap;
+
+use sim::catalog::records::{
+    Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
+};
+use sim::catalog::{Catalog, Rows};
+use sim::id::{Id, RegionId};
+use sim::value::Value;
+
+use crate::ContentError;
+use crate::files::{File, PropertyEntry, RuleEntry};
+
+/// The identifiers of one table: a name keeps the identifier it was first given.
+#[derive(Debug)]
+pub struct Names<T> {
+    ids: BTreeMap<String, Id<T>>,
+    next: u64,
+}
+
+impl<T> Default for Names<T> {
+    fn default() -> Self {
+        Self {
+            ids: BTreeMap::new(),
+            next: 1,
+        }
+    }
+}
+
+impl<T> Names<T> {
+    /// Records an identifier already given to a name.
+    pub fn keep(&mut self, name: String, id: Id<T>) {
+        self.next = self.next.max(id.counter() + 1);
+        self.ids.insert(name, id);
+    }
+
+    // The catalogue belongs to no star system: its identifiers come from region 0.
+    fn give(&mut self, name: &str) -> Id<T> {
+        if let Some(&id) = self.ids.get(name) {
+            return id;
+        }
+        let id = Id::new(RegionId::default(), self.next);
+        self.keep(name.to_owned(), id);
+        id
+    }
+
+    fn find(&self, by: &str, table: &'static str, name: &str) -> Result<Id<T>, ContentError> {
+        self.ids.get(name).copied().ok_or(ContentError::Unknown {
+            by: by.to_owned(),
+            table,
+            name: name.to_owned(),
+        })
+    }
+}
+
+/// The identifiers already given, table by table. Empty for a new world.
+#[derive(Debug, Default)]
+pub struct IdBook {
+    /// Properties.
+    pub properties: Names<Property>,
+    /// Tags.
+    pub tags: Names<Tag>,
+    /// Profile types.
+    pub types: Names<ProfileType>,
+    /// Profile families.
+    pub families: Names<ProfileFamily>,
+    /// Profiles.
+    pub profiles: Names<Profile>,
+}
+
+fn points(row: &str, points: i64) -> Result<Value, ContentError> {
+    Value::from_points(points).ok_or_else(|| ContentError::TooLarge(row.to_owned()))
+}
+
+fn property(id: Id<Property>, entry: &PropertyEntry) -> Result<Property, ContentError> {
+    let value = |number| points(&entry.name, number);
+    Ok(Property {
+        id,
+        name: entry.name.clone(),
+        kind: entry.kind,
+        carried_by: entry.carried_by,
+        default_min: value(entry.min)?,
+        default_max: value(entry.max)?,
+        default_speed: value(entry.speed)?,
+        reference: value(entry.reference)?,
+    })
+}
+
+fn rule(row: &str, entry: &RuleEntry) -> Result<PropertyRule, ContentError> {
+    let value = |number: Option<i64>| number.map(|number| points(row, number)).transpose();
+    Ok(PropertyRule {
+        base: value(entry.base)?,
+        min: value(entry.min)?,
+        max: value(entry.max)?,
+        speed: value(entry.speed)?,
+    })
+}
+
+/// Makes a checked catalogue of the files, keeping the identifiers of the book. Names written
+/// twice are refused by the catalogue, as the two rows then share one identifier.
+pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> {
+    let mut rows = Rows::default();
+    for entry in &file.property {
+        let id = book.properties.give(&entry.name);
+        rows.properties.push(property(id, entry)?);
+    }
+    for entry in &file.tag {
+        let id = book.tags.give(&entry.name);
+        rows.tags.push(Tag {
+            id,
+            name: entry.name.clone(),
+        });
+    }
+    for entry in &file.profile_type {
+        let id = book.types.give(&entry.name);
+        rows.types.push(ProfileType {
+            id,
+            name: entry.name.clone(),
+        });
+    }
+    for entry in &file.profile_family {
+        rows.families.push(ProfileFamily {
+            id: book.families.give(&entry.name),
+            type_id: book
+                .types
+                .find(&entry.name, "profile type", &entry.type_name)?,
+            name: entry.name.clone(),
+        });
+    }
+    // Every profile gets its identifier first: a parent may be written after its child.
+    for entry in &file.profile {
+        book.profiles.give(&entry.name);
+    }
+    for entry in &file.profile {
+        let name = entry.name.as_str();
+        let mut values = BTreeMap::new();
+        for (property, said) in &entry.values {
+            let id = book.properties.find(name, "property", property)?;
+            values.insert(id, rule(name, said)?);
+        }
+        let mut tags = Vec::new();
+        for tag in &entry.tags {
+            tags.push(ProfileTag {
+                tag_id: book.tags.find(name, "tag", &tag.tag)?,
+                gesture: tag.gesture,
+                visibility: tag.visibility,
+            });
+        }
+        rows.profiles.push(Profile {
+            id: book.profiles.give(name),
+            name: entry.name.clone(),
+            type_id: book.types.find(name, "profile type", &entry.type_name)?,
+            family_id: entry
+                .family
+                .as_ref()
+                .map(|family| book.families.find(name, "profile family", family))
+                .transpose()?,
+            parent_id: entry
+                .parent
+                .as_ref()
+                .map(|parent| book.profiles.find(name, "profile", parent))
+                .transpose()?,
+            values,
+            tags,
+        });
+    }
+    Ok(Catalog::new(rows)?)
+}
+
+#[cfg(test)]
+mod tests;
