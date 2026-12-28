@@ -28,7 +28,10 @@ Numbers are whole points.
 `just import` adds what the database does not hold yet. The folder must hold the whole content,
 as its files are checked on their own first. A stored row never changes: files that
 change one are refused whole, and nothing is added. A stored type may gain properties, never
-lose one. To start again from the files, delete the
+lose one.
+
+After an update that changes the catalogue, run `just import` before `just serve`: the server
+refuses a stored catalogue that no longer holds. To start again from the files, delete the
 local database (`docker compose down --volumes`, then `just db`).
 
 An entity of the files is added to the world if no entity has its name yet; an existing one is
