@@ -56,6 +56,7 @@ async fn connect(
     }
     upgrade
         .max_message_size(LARGEST_REQUEST)
+        .max_frame_size(LARGEST_REQUEST)
         .on_upgrade(move |socket| watch(socket, shown))
 }
 
@@ -88,7 +89,7 @@ async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axu
     socket.send(Message::text(text)).await
 }
 
-// Ends when the browser leaves or sends what cannot be read.
+// Ends when the browser leaves or the connection fails, as on a request too long.
 async fn watch(mut socket: WebSocket, shown: Arc<Shown>) {
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,

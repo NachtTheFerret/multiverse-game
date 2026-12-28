@@ -64,8 +64,12 @@ pub struct ValueView {
     pub is_bar: bool,
     /// Whether it belongs to the body rather than the mind.
     pub of_body: bool,
-    /// The value, in points.
+    /// The value, in points, within the limits below.
     pub value: String,
+    /// The lowest value for this entity: a source below it is raised to it.
+    pub min: String,
+    /// The highest value for this entity: a source above it is lowered to it.
+    pub max: String,
     /// The sources asked in order; the last one answered.
     pub steps: Vec<StepView>,
 }
@@ -171,6 +175,8 @@ pub fn entity_view(world: &World, catalog: &Catalog, id: &str) -> Option<EntityV
             is_bar: property.kind != PropertyKind::Number,
             of_body: property.carried_by == Carrier::Body,
             value: found.value.to_string(),
+            min: found.limits.min.to_string(),
+            max: found.limits.max.to_string(),
             steps: found
                 .steps
                 .iter()

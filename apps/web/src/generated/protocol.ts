@@ -116,9 +116,17 @@ is_bar: boolean,
  */
 of_body: boolean, 
 /**
- * The value, in points.
+ * The value, in points, within the limits below.
  */
 value: string, 
+/**
+ * The lowest value for this entity: a source below it is raised to it.
+ */
+min: string, 
+/**
+ * The highest value for this entity: a source above it is lowered to it.
+ */
+max: string, 
 /**
  * The sources asked in order; the last one answered.
  */
