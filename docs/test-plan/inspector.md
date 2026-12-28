@@ -3,7 +3,7 @@
 | Condition | Case | Status | Test |
 | --- | --- | --- | --- |
 | N | Open an entity, read a value and its sources, follow a link | covered | `apps/e2e/tests/inspector.spec.ts` |
-| B | A value brought back within its limits | covered | `reasons.test.ts` |
+| B | A value brought back within its limits | covered | `crates/sim/src/region/tests.rs` |
 | B | An entity with no home | covered | `reasons.test.ts` |
 | I | A search with no result | covered | e2e |
 | I | An unreadable request, an unknown entity, a request too long | covered | `apps/server/src/socket/tests.rs` |
@@ -11,6 +11,6 @@
 | P | Database down or save damaged: the server does not start | covered | `crates/store/tests` |
 | X | Retry after the server went away | covered | e2e |
 | C | Several tabs | by construction: the server only reads | |
-| E | Page and server of different versions | manual | |
+| E | Page and server of different versions | covered | e2e |
 | E | Narrow window: the columns stack | manual | |
 | S | A page of another site cannot read the world | covered | `socket/tests.rs` |
