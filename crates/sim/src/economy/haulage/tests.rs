@@ -64,6 +64,7 @@ fn world() -> World {
         per_firm: Amount::new(1_000),
         treasury: Amount::new(0),
         wage: Amount::new(1),
+        minimum_wage: Amount::new(0),
         untaxed: Amount::new(0),
         tax_percent: 0,
         upkeep: None,

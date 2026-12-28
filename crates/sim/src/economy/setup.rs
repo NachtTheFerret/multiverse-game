@@ -22,6 +22,8 @@ pub struct EconomySetup {
     pub prices: Vec<Amount>,
     /// What a company first pays each worker a day.
     pub wage: Amount,
+    /// The lowest wage a company may offer a day; short of money it pays less. Zero for none.
+    pub minimum_wage: Amount,
     /// Savings an inhabitant keeps without paying tax on them.
     pub untaxed: Amount,
     /// The part of the savings above that which goes to the treasury each day, in percent.
@@ -52,6 +54,9 @@ impl EconomySetup {
         }
         if !(1..=LARGEST).contains(&self.wage.units()) {
             return Err(EconomyError::OutOfBounds("a wage"));
+        }
+        if self.minimum_wage.units() > LARGEST {
+            return Err(EconomyError::OutOfBounds("the minimum wage"));
         }
         if self.tax_percent > 100 {
             return Err(EconomyError::OutOfBounds("the tax"));

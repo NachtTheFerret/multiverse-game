@@ -22,7 +22,8 @@ impl Economy {
                 continue;
             };
             // One day of one team at the lowest wage, and one batch.
-            let needed = u64::from(work.crew) + self.inputs(matter, work.machine, 1);
+            let wages = u64::from(work.crew).saturating_mul(self.lowest_wage);
+            let needed = wages.saturating_add(self.inputs(matter, work.machine, 1));
             let firm = &mut self.firms[at];
             let idle = firm.shifts == 0 && !holders.contains_key(&rank);
             if !idle || matter.money(firm.account).units() >= needed {
@@ -168,7 +169,7 @@ impl Economy {
         let team = u64::from(work.crew) * CUSHION;
         let inputs = self.inputs(matter, work.machine, self.batches(matter, work.machine));
         let wage = (savings.checked_sub(inputs)? / team).min(self.first_wage.units());
-        if wage == 0 {
+        if wage < self.lowest_wage {
             return None;
         }
         let daily = matter.daily_output(work.machine);

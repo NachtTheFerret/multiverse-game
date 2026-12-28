@@ -18,6 +18,9 @@ struct Economy {
     per_firm: u64,
     treasury: u64,
     wage: u64,
+    // Left out, a world has no minimum wage.
+    #[serde(default)]
+    minimum_wage: u64,
     untaxed: u64,
     tax_percent: u32,
     upkeep: UpkeepFile,
@@ -53,6 +56,7 @@ pub fn load_economy(folder: &Path) -> Result<EconomySetup, ContentError> {
         per_firm: Amount::new(economy.per_firm),
         treasury: Amount::new(economy.treasury),
         wage: Amount::new(economy.wage),
+        minimum_wage: Amount::new(economy.minimum_wage),
         untaxed: Amount::new(economy.untaxed),
         tax_percent: economy.tax_percent,
         upkeep: Some(Upkeep {

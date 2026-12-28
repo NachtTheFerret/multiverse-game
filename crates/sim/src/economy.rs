@@ -134,6 +134,8 @@ pub struct Economy {
     // What a company keeps to work with: its owner only takes from what is above.
     working: u64,
     first_wage: Amount,
+    // The lowest wage a company may pay: at least one.
+    lowest_wage: u64,
     untaxed: u64,
     tax_percent: u64,
 }
@@ -198,7 +200,8 @@ impl Economy {
             quotes,
             news: News::from([today]),
             working: setup.per_firm.units(),
-            first_wage: setup.wage,
+            first_wage: setup.wage.max(setup.minimum_wage),
+            lowest_wage: setup.minimum_wage.units().max(1),
             untaxed: setup.untaxed.units(),
             tax_percent: u64::from(setup.tax_percent),
         };

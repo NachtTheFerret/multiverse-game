@@ -83,3 +83,29 @@ flowchart TB
   end
   ore ~~~ water
 ```
+
+## Second amendment, 2026-12-28
+
+Wages only rose while posts stayed empty. With more inhabitants than posts they fell to 1, and
+people with a post could not eat. The proof of the markets passed in 15 worlds of 30, as little
+ore reached the factory. The owner approved two changes to the test world on 2026-12-28, and
+noted that wages too low may well be normal in another world.
+
+- A minimum wage, set by each world and absent by default. The test world sets it to 7.
+- Two more ships in the test system, in a following change (issue 35). The criteria of the proof
+  are unchanged.
+- Photos move to version 12.
+
+```mermaid
+flowchart TB
+  subgraph wages["Workers cannot eat"]
+    direction LR
+    low["Before: wages only fall<br/>while every post is filled"] --> floor["After: a world may set a minimum wage,<br/>the test world sets 7"]
+  end
+  subgraph proof["The proof of the markets fails"]
+    direction LR
+    two["Before: two ships,<br/>little ore arrives"] --> four["After: four ships<br/>in the test system"]
+  end
+  wages ~~~ proof
+```
+

@@ -63,6 +63,7 @@ fn idle_in(setup: Setup, machine: Machine, savings: u64, price: u64) -> (Economy
         per_firm: Amount::new(100),
         treasury: Amount::new(0),
         wage: Amount::new(10),
+        minimum_wage: Amount::new(0),
         untaxed: Amount::new(0),
         tax_percent: 0,
         upkeep: None,
@@ -118,6 +119,24 @@ fn keeps_a_company_that_can_still_pay_a_team() {
 }
 
 #[test]
+fn money_short_of_the_minimum_wage_does_not_keep_a_company_open() {
+    let (mut economy, mut matter, people) = idle(1_000, 0, 5);
+    economy.lowest_wage = 10;
+    let account = economy.firms[0].account;
+    matter.transfer(&[Movement::Pay {
+        from: economy.treasury,
+        to: account,
+        currency: CURRENCY,
+        amount: Amount::new(9),
+    }]);
+    for _ in 0..GRACE {
+        economy.fail(&mut matter, &people);
+    }
+
+    assert!(economy.firms[0].is_closed());
+}
+
+#[test]
 fn an_inhabitant_with_savings_takes_over_a_machine_that_would_pay() {
     let (mut economy, mut matter, people) = idle(1_000, 50, 100);
     economy.close(Property::Machine(WELL), &mut matter);
@@ -143,6 +162,18 @@ fn takes_over_nothing_without_savings_profit_or_anything_to_dig() {
 
         assert_eq!(economy.firms.len(), 1, "{left} {savings} {price}");
     }
+}
+
+#[test]
+fn takes_over_no_machine_without_the_savings_to_pay_the_minimum_wage() {
+    // Savings for two days of a wage of nine, under a minimum of ten.
+    let (mut economy, mut matter, people) = idle(1_000, 18, 100);
+    economy.lowest_wage = 10;
+    economy.close(Property::Machine(WELL), &mut matter);
+
+    economy.take_over(&mut matter, &people);
+
+    assert_eq!(economy.firms.len(), 1);
 }
 
 #[test]

@@ -166,7 +166,7 @@ impl Economy {
             let broke = cash < wage.saturating_mul(held)
                 || (losing && cash < wage.saturating_mul(held * CUSHION));
             if losing {
-                firm.wage = Amount::new(wage.saturating_sub(step).max(1));
+                firm.wage = Amount::new(wage.saturating_sub(step).max(self.lowest_wage));
             } else if held < team * u64::from(firm.shifts) {
                 firm.wage = Amount::new((wage + step).min(HIGHEST));
             }
@@ -181,7 +181,12 @@ impl Economy {
                 && cash >= wage.saturating_mul(held + team)
             {
                 firm.shifts += 1;
-            } else if short && !starved && firm.shifts == 0 && held == 0 && cash >= team {
+            } else if short
+                && !starved
+                && firm.shifts == 0
+                && held == 0
+                && cash >= team.saturating_mul(self.lowest_wage)
+            {
                 // Idle and short of money, it starts again with what it can pay.
                 firm.wage = Amount::new((cash / team).min(wage));
                 firm.shifts = 1;

@@ -76,6 +76,7 @@ fn economy() -> EconomySetup {
         per_firm: Amount::new(1_000),
         treasury: Amount::new(0),
         wage: Amount::new(10),
+        minimum_wage: Amount::new(0),
         untaxed: Amount::new(5),
         tax_percent: 50,
         upkeep: None,
@@ -325,4 +326,47 @@ fn an_owner_also_pays_a_day_of_inputs_to_a_starved_factory() {
 
     // Two days of wages, and four batches of two units of water at one.
     assert_eq!(economy.cash(&matter, FirmId::new(0)), Amount::new(20 + 8));
+}
+
+#[test]
+fn starts_every_company_at_the_minimum_wage_at_least() {
+    let born = EconomySetup {
+        wage: Amount::new(3),
+        minimum_wage: Amount::new(7),
+        ..economy()
+    };
+    let world = world(3, 2, born, 0);
+
+    assert_eq!(read(&world).0.firms()[0].wage(), Amount::new(7));
+}
+
+#[test]
+fn a_company_losing_money_never_goes_below_the_minimum_wage() {
+    let born = EconomySetup {
+        minimum_wage: Amount::new(10),
+        ..economy()
+    };
+    let world = world(3, 2, born, 0);
+    let (mut economy, mut matter) = (read(&world).0.clone(), read(&world).1.clone());
+    // Under what it works with, and less than yesterday.
+    let account = economy.firms[0].account;
+    matter.transfer(&[money(account, economy.treasury, 500)]);
+
+    economy.review(&mut matter, world.people());
+
+    assert_eq!(economy.firms[0].wage(), Amount::new(10));
+}
+
+#[test]
+fn an_idle_company_unable_to_pay_the_minimum_wage_does_not_start_again() {
+    let (world, mut economy, mut matter) = idle(0, 4);
+    economy.lowest_wage = 7;
+    let mut people = world.people().clone();
+    for shift in 0..SHIFTS {
+        people.dismiss(0, shift, &mut matter);
+    }
+
+    economy.review(&mut matter, &people);
+
+    assert_eq!(economy.firms[0].shifts(), 0);
 }
