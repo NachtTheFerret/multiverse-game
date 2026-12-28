@@ -78,7 +78,8 @@ impl Economy {
             .find(|firm| firm.property == Property::Ship(ship))?;
         let capacity = matter.capacity(ship);
         let fuel_price = self.known(matter, here, here, matter.fuel(ship)).price;
-        let mut best: Option<(u64, Course)> = None;
+        // What it earns, the time it takes, and the course.
+        let mut best: Option<(u64, u64, Course)> = None;
         for &source in firm.stores.keys() {
             // A way it has no fuel to start is no course.
             let tank = matter.held(matter.hold(ship), matter.fuel(ship));
@@ -93,6 +94,7 @@ impl Economy {
                     .burns(ship, here, source)
                     .saturating_add(matter.burns(ship, source, destination));
                 let time = way(matter, here, source) + way(matter, source, destination);
+                let time = time.max(1);
                 for good in matter.goods() {
                     let buy = self.known(matter, here, source, good);
                     let sell = self.known(matter, here, destination, good).price;
@@ -103,20 +105,24 @@ impl Economy {
                         .saturating_sub(buy.price)
                         .saturating_mul(units)
                         .saturating_sub(burns.saturating_mul(fuel_price));
-                    let rate = earns.saturating_mul(1_000) / time.max(1);
-                    if rate > best.map_or(0, |(rate, _)| rate) {
+                    let better = |(other, other_time, _)| {
+                        // Cross products compare earnings per time without rounding to nothing.
+                        u128::from(earns) * u128::from(other_time)
+                            > u128::from(other) * u128::from(time)
+                    };
+                    if earns > 0 && best.is_none_or(better) {
                         let course = Course {
                             source,
                             destination,
                             good,
                             limit: sell.saturating_sub(1),
                         };
-                        best = Some((rate, course));
+                        best = Some((earns, time, course));
                     }
                 }
             }
         }
-        best.map(|(_, course)| course)
+        best.map(|(_, _, course)| course)
     }
 
     // What ships with a course mean to buy of a good in a place.

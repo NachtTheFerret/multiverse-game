@@ -202,3 +202,22 @@ fn chooses_no_source_it_has_no_fuel_to_reach() {
 
     assert!(economy.firms.iter().all(|firm| firm.course.is_none()));
 }
+
+#[test]
+fn takes_a_small_trip_however_long_the_way() {
+    let mut world = world();
+    world.run_until(GameTime::from_seconds(SECONDS_PER_DAY));
+    let mut economy = world.economy().unwrap().clone();
+    // A few coins to earn over days of way: little for the time, but still a gain.
+    let cheap = Report {
+        price: 1,
+        stock: 20,
+    };
+    let fair = Report { price: 3, stock: 0 };
+    let today = BTreeMap::from([((PLANET, WATER), cheap), ((FAR, WATER), fair)]);
+    economy.news = News::from([today]);
+
+    economy.steer(world.matter());
+
+    assert!(economy.firms.iter().any(|firm| firm.course.is_some()));
+}
