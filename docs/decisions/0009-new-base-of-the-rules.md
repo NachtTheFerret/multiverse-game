@@ -1,6 +1,6 @@
 # 0009. The rules are rebuilt on a new base
 
-Date: 2026-12-28. Status: proposed. The choices below were approved in writing by the owner on 2026-12-28; the diagram waits for approval.
+Date: 2026-12-28. Status: accepted. Diagram approved by the owner on 2026-12-28.
 
 ## Context
 
