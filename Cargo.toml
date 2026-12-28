@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+axum = { version = "0.8.9", features = ["ws"] }
 content = { path = "crates/content" }
 protocol = { path = "crates/protocol" }
 rand_core = "0.10.1"
@@ -20,8 +21,9 @@ sim = { path = "crates/sim" }
 sqlx = { version = "0.9.1", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio"] }
 store = { path = "crates/store" }
 thiserror = "2.0.24"
-tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread"] }
 toml = "1.2.3"
+ts-rs = "12.0.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

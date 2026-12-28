@@ -6,12 +6,18 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+axum.workspace = true
+serde_json.workspace = true
 sim.workspace = true
 content.workspace = true
 protocol.workspace = true
 store.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+futures-util = "0.3"
+tokio-tungstenite = "0.29"
 
 [lints]
 workspace = true

@@ -1,4 +1,6 @@
-//! Runs the live world and serves the players. For now it only imports content.
+//! Runs the live world and serves the players. For now it imports content and shows the world.
+
+mod socket;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -9,7 +11,9 @@ use sim::world::World;
 use thiserror::Error;
 
 const WORLD_SEED: u64 = 42;
-const USAGE: &str = "usage: server import <folder>";
+const USAGE: &str = "usage: server import <folder> | server serve";
+// This machine only: there is no account or password yet.
+const ADDRESS: &str = "127.0.0.1:4000";
 
 /// Why the command failed.
 #[derive(Debug, Error)]
@@ -18,6 +22,10 @@ enum ServerError {
     NoDatabase,
     #[error("set PHOTO_DIR to the folder of the world's photos, or run through `just`")]
     NoPhotoFolder,
+    #[error("the world is empty: run `just import` first")]
+    NoWorld,
+    #[error("cannot listen on {ADDRESS}: {0}")]
+    Listen(#[from] std::io::Error),
     #[error(transparent)]
     Content(#[from] content::ContentError),
     #[error(transparent)]
@@ -29,6 +37,7 @@ async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["import", folder] => import(Path::new(folder)).await,
+        ["serve"] => serve().await,
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::FAILURE;
@@ -75,4 +84,18 @@ async fn import(folder: &Path) -> Result<String, ServerError> {
         "imported: {} new profiles, {} other new rows, {entities} new entities",
         added.profiles, added.others
     ))
+}
+
+// Refuses to start on a damaged save: showing a part of the world would mislead.
+async fn serve() -> Result<String, ServerError> {
+    let photos = photo_folder()?;
+    let pool = store::open(&database_url()?).await?;
+    let world = store::load(&pool, &photos)
+        .await?
+        .ok_or(ServerError::NoWorld)?;
+    let catalog = store::load_catalog(&pool).await?;
+    let listener = tokio::net::TcpListener::bind(ADDRESS).await?;
+    println!("server: listening on ws://{ADDRESS}/ws");
+    axum::serve(listener, socket::router(socket::Shown { world, catalog })).await?;
+    Ok("server: stopped".to_owned())
 }
