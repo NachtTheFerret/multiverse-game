@@ -52,10 +52,10 @@ export function ValueChart({ value, marks, today }: Props) {
     (fact) => fact.day >= first && fact.because.some(({ property }) => property === value.name),
   );
   const markName = (fact: FactView) => labels.mark(value.name.toLocaleLowerCase(), fact.day);
-  const written = roomy(
-    set.map((fact) => x(fact.day)),
-    set.map((fact) => markName(fact).length * LETTER + GAP),
-  );
+  const widths = set.map((fact) => markName(fact).length * LETTER + GAP);
+  // A name ends at its mark, or further right when it would leave the picture.
+  const ends = set.map((fact, at) => Math.max(x(fact.day), widths[at] ?? 0));
+  const written = roomy(ends, widths);
 
   return (
     <figure>
@@ -88,7 +88,7 @@ export function ValueChart({ value, marks, today }: Props) {
           <g key={`${fact.day} ${fact.act}`} className="fact">
             <line x1={x(fact.day)} x2={x(fact.day)} y1={TOP} y2={HEIGHT - BOTTOM} />
             {written[at] && (
-              <text x={x(fact.day)} y={TOP - 6} textAnchor="end">
+              <text x={ends[at]} y={TOP - 6} textAnchor="end">
                 {markName(fact)}
               </text>
             )}

@@ -16,3 +16,4 @@
 | E | Narrow window: the columns stack | manual | |
 | S | A page of another site cannot read the world | covered | `socket/tests.rs` |
 | B | Two links that push alike are told apart, a cancelled effect names what cancels it | covered | `movement.test.ts`, `view/movement/tests.rs` |
+| B | A long curve: only the names and days that have room are written | covered | `movement.test.ts` |

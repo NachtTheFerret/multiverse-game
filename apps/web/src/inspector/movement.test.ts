@@ -136,6 +136,10 @@ describe("the marks of a curve", () => {
     expect(days(139, 538)).toEqual([139, 200, 250, 300, 350, 400, 450, 500, 538]);
   });
 
+  it("gives the last day, written to the left of its place, more room", () => {
+    expect(days(626, 1025)).toEqual([626, 650, 700, 750, 800, 850, 900, 950, 1025]);
+  });
+
   it("names a mark only where its name has room, the latest first", () => {
     expect(roomy([40, 100, 130, 200], [50, 50, 50, 50])).toEqual([false, false, true, true]);
     expect(roomy([60, 80, 140], [50, 50, 50])).toEqual([false, true, true]);

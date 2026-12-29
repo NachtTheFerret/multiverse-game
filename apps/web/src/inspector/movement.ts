@@ -122,8 +122,9 @@ export function days(first: number, last: number): number[] {
   const apart = Math.max(5, Math.ceil((last - first) / 40) * 5);
   const written = [first];
   for (let day = Math.ceil(first / apart) * apart; day < last; day += apart) {
-    // Too near an end, the two would be written over each other.
-    if (Math.min(day - first, last - day) >= apart / 2) written.push(day);
+    // Too near an end, the two would be written over each other. The last one ends on its day
+    // rather than standing over it, so it needs more room.
+    if (day - first >= apart / 2 && last - day >= apart * 0.75) written.push(day);
   }
   return last > first ? [...written, last] : written;
 }
