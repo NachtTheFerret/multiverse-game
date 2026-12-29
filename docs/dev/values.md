@@ -183,7 +183,8 @@ a duration after the stretch begins. So some end up to a stretch early, even tho
 also notes how many members of each temperament it holds, on the bar that told who acted: those who
 did it calm down, not members drawn at random. Put on a part by other means, the members are drawn
 from the whole group. Those given it again start it over, so no more members have it than there are;
-their number is rounded down, so that members given it a few at a time gather.
+how many of them had it already is rounded by a draw, the same at each replay, so that members
+given it a few at a time gather as they would by chance.
 
 It is counted only when read. Each segment reads the average of its members, with and without the
 effect, and the thresholds and the distribution count each of them. Who holds one effect says nothing
