@@ -2,8 +2,11 @@ import type { EntityView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
-import { effectLine, pushLine, signed } from "./movement";
+import { effectLine, effectSum, pushLine, signed, targetSum } from "./movement";
 import { reasonBoxes } from "./reasons";
+
+// Past that many sources, the list says how many are left out.
+const NAMED = 10;
 
 type Props = { view: EntityView; value: ValueView; today: number };
 
@@ -11,6 +14,9 @@ type Props = { view: EntityView; value: ValueView; today: number };
 export function Reasons({ view, value, today }: Props) {
   const { movement } = value;
   const pushed = movement.pushes.length > 0;
+  const gap = Number(movement.target) - Number(movement.moment);
+  const way = gap > 0 ? "up" : gap < 0 ? "down" : "still";
+  const effects = value.is_bar ? null : effectSum(movement.effects, movement.moment, value.value);
   const steps = [
     <section key="rest" className="step">
       <h3>1. {labels.restStep}</h3>
@@ -43,12 +49,14 @@ export function Reasons({ view, value, today }: Props) {
               <b className={push.amount.startsWith("-") ? "down" : undefined}>{line.amount}</b>
               <small>{line.detail}</small>
               {line.sources.length > 0 && (
-                <details>
-                  <summary>{labels.who}</summary>
-                  {line.sources.map((source) => (
-                    <div key={source}>{source}</div>
+                <ul>
+                  {line.sources.slice(0, NAMED).map((source, place) => (
+                    <li key={`${place} ${source}`}>{source}</li>
                   ))}
-                </details>
+                  {line.sources.length > NAMED && (
+                    <li>{labels.others(line.sources.length - NAMED)}</li>
+                  )}
+                </ul>
               )}
             </div>
           );
@@ -62,9 +70,7 @@ export function Reasons({ view, value, today }: Props) {
     pushed && (
       <section key="target" className="step">
         <h3>3. {labels.targetStep}</h3>
-        <div>
-          {labels.sum(shown(movement.rest), signed(movement.total), shown(movement.target))}
-        </div>
+        <div>{targetSum(movement.rest, movement.total, movement.target)}</div>
       </section>
     ),
     <section key="moment" className="step">
@@ -72,7 +78,8 @@ export function Reasons({ view, value, today }: Props) {
         {pushed ? 4 : 2}. {labels.momentStep}
       </h3>
       <div>
-        {shown(movement.moment)} · {labels.pace(shown(movement.speed), value.is_bar)}
+        {shown(movement.moment)} ·{" "}
+        {labels.pace(labels.moves[way], shown(movement.speed), value.is_bar)}
       </div>
     </section>,
     <section key="effects" className="step">
@@ -83,7 +90,9 @@ export function Reasons({ view, value, today }: Props) {
       {movement.effects.map((effect) => (
         <div key={effect.name}>{effectLine(effect)}</div>
       ))}
-      {movement.effects.length > 0 && <div>{labels.withEffects(shown(value.value))}</div>}
+      {movement.effects.length > 0 && (
+        <div>{effects ?? labels.withEffects(shown(value.value))}</div>
+      )}
     </section>,
   ];
 

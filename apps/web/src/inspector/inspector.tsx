@@ -49,7 +49,7 @@ export function Inspector() {
               <EntitySheet view={view} property={property} onEntity={watch} onValue={setProperty} />
             )}
             {view && value && day !== null && (
-              <ValueChart value={value} entity={view.id} facts={view.facts} today={day} />
+              <ValueChart value={value} marks={view.marks} today={day} />
             )}
             {view && <Facts facts={view.facts} />}
           </main>

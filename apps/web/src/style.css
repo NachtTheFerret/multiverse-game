@@ -245,25 +245,32 @@ figure svg {
 figure > svg > text {
   fill: #656d76;
 }
-.target line {
+line.target {
   stroke: #1a7f37;
   stroke-dasharray: 6 4;
 }
-.target text {
+text.target {
   fill: #1a7f37;
 }
-.bound line {
+line.bound {
   stroke: #9a6700;
   stroke-dasharray: 2 3;
 }
-.bound text {
+text.bound {
   fill: #9a6700;
+}
+text.target,
+text.bound {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4;
 }
 .fact line {
   stroke: #c0392b;
   stroke-dasharray: 2 3;
 }
-.fact text {
+.fact text,
+figure circle {
   fill: #c0392b;
 }
 polyline {
@@ -307,9 +314,21 @@ polyline {
   padding: 6px 0;
 }
 .push small,
-.push details {
+.push ul {
   grid-column: 1 / -1;
   color: #656d76;
+}
+.push ul {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  list-style: none;
+  background: #fff;
+  border-radius: 6px;
+}
+.push li {
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 .push .down {
   color: #c0392b;

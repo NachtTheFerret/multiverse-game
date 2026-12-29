@@ -100,7 +100,11 @@ values: Array<ValueView>,
 /**
  * What happened lately around it, the newest first.
  */
-facts: Array<FactView>, };
+facts: Array<FactView>, 
+/**
+ * Everything it did that is still known, the newest first: the marks on its curves.
+ */
+marks: Array<FactView>, };
 
 export type Link = { 
 /**

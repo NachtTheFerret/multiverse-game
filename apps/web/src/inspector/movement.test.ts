@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import type { EffectView, PushView } from "#src/generated/protocol";
 
-import { curve, effectLine, factText, pushLine } from "./movement";
+import {
+  curve,
+  days,
+  effectLine,
+  effectSum,
+  factText,
+  pushLine,
+  steps,
+  targetSum,
+  valueOn,
+} from "./movement";
 
 const military: PushView = {
   what: "Militarisme",
@@ -94,5 +104,60 @@ describe("curve", () => {
       { day: 4, value: 8 },
       { day: 6, value: 8 },
     ]);
+  });
+});
+
+describe("the marks of a curve", () => {
+  it("writes a day out of five, and the first and last", () => {
+    expect(days(1, 35)).toEqual([1, 5, 10, 15, 20, 25, 30, 35]);
+    expect(days(1, 1)).toEqual([1]);
+  });
+
+  it("writes four steps up from zero, and those below that are needed", () => {
+    expect(steps(0, 100)).toEqual([0, 25, 50, 75, 100]);
+    expect(steps(-30, 100)).toEqual([-25, 0, 25, 50, 75, 100]);
+  });
+
+  it("finds the value of a day", () => {
+    const points = [
+      { day: 1, value: 0 },
+      { day: 4, value: 8 },
+    ];
+
+    expect(valueOn(points, 3)).toBe(0);
+    expect(valueOn(points, 9)).toBe(8);
+  });
+});
+
+describe("targetSum", () => {
+  it("adds what is pushed to the value at rest, even when it is nothing", () => {
+    expect(targetSum("60", "38", "98")).toBe("60 + 38 = 98");
+    expect(targetSum("20", "0", "20")).toBe("20 + 0 = 20");
+    expect(targetSum("20", "-5", "15")).toBe("20 − 5 = 15");
+  });
+
+  it("says when the limits bring the target back", () => {
+    expect(targetSum("60", "50", "100")).toBe("60 + 50 = 110, ramené à 100 par ses limites");
+  });
+});
+
+describe("effectSum", () => {
+  const vampire: EffectView = {
+    name: "Force vampirique",
+    profiles: ["Vampire"],
+    own: false,
+    add: "4",
+    percent: "10",
+    status: "counted",
+  };
+
+  it("writes the sum of the effects that count", () => {
+    const cut: EffectView = { ...vampire, add: "50", status: "cut" };
+
+    expect(effectSum([vampire, cut], "12", "17.6")).toBe("(12 + 4) × 110 % = 17,6");
+  });
+
+  it("writes nothing when no effect counts", () => {
+    expect(effectSum([], "12", "12")).toBeNull();
   });
 });

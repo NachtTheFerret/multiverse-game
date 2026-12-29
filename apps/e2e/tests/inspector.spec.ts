@@ -58,7 +58,7 @@ test("keeps what it showed when the server goes away, and comes back", async ({ 
   await expect(page.getByRole("alert")).toContainText("datent du jour 1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aria");
   await page.getByRole("button", { name: "Réessayer" }).click();
-  await expect(page.getByText("connecté")).toBeVisible();
+  await expect(page.getByText(/(^|\s)connecté$/)).toBeVisible();
   expect(sockets.length).toBeGreaterThan(1);
 });
 

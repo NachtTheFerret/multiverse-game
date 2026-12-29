@@ -259,3 +259,14 @@ fn shows_the_bound_watched_and_what_happened_because_of_it() {
     );
     assert_eq!(fact.because, *watched);
 }
+
+#[test]
+fn marks_the_curves_of_an_entity_with_what_it_did_alone() {
+    let (world, catalog, history) = after(3);
+
+    let ann = view(&world, &catalog, &history, "ann");
+    let bob = view(&world, &catalog, &history, "bob");
+
+    assert!(ann.marks.is_empty(), "{:?}", ann.marks);
+    assert_eq!(bob.marks, ann.facts);
+}

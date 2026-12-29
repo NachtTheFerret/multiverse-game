@@ -62,14 +62,15 @@ export const labels = {
   pushStep: "Ce qui la pousse",
   targetStep: "Cible",
   momentStep: "Valeur du moment",
-  pace: (speed: string, isBar: boolean) =>
-    `elle bouge d'au plus ${speed} par jour${isBar ? ", de moins en moins vite loin de zéro" : ""}`,
+  moves: { up: "monte", down: "descend", still: "bouge" },
+  pace: (verb: string, speed: string, isBar: boolean) =>
+    `elle ${verb} d'au plus ${speed} par jour${isBar ? ", de moins en moins vite loin de zéro" : ""}`,
   effectStep: "Effets",
   withEffects: (value: string) => `avec les effets : ${value}`,
   total: "Total",
   noEffect: "aucun",
-  sum: (rest: string, total: string, target: string) =>
-    `${rest} ${total.replace(/^([+−])/, "$1 ")} = ${target}`,
+  sum: (rest: string, sign: string, total: string) => `${rest} ${sign} ${total}`,
+  broughtBack: (target: string) => `ramené à ${target} par ses limites`,
   one: (property: string, name: string) => `${property} · ${name}`,
   crowd: {
     contacts: (property: string, count: number) => `${property} des voisins : moyenne de ${count}`,
@@ -82,7 +83,7 @@ export const labels = {
   sensitivity: (factor: string, name: string, value: string) =>
     `sensibilité ${factor} (${name} ${value})`,
   source: (name: string, level: string) => `${name} : niveau ${level}`,
-  who: "Qui compte, le plus lourd d'abord",
+  others: (count: number) => `et ${count} autre${count > 1 ? "s" : ""}`,
   fromProfile: (profile: string) => `profil ${profile}`,
   putOn: "posé sur l'entité",
   and: " et ",

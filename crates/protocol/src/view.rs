@@ -60,6 +60,8 @@ pub struct EntityView {
     pub values: Vec<ValueView>,
     /// What happened lately around it, the newest first.
     pub facts: Vec<FactView>,
+    /// Everything it did that is still known, the newest first: the marks on its curves.
+    pub marks: Vec<FactView>,
 }
 
 /// One property of an entity.
@@ -226,6 +228,7 @@ pub fn entity_view(
         located_in: entity.located_in_id.and_then(|place| link(region, place)),
         values: values.collect(),
         facts: movement::facts(region, catalog),
+        marks: movement::marks(region, catalog, id),
     })
 }
 

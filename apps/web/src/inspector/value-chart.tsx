@@ -2,9 +2,9 @@ import type { FactView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
-import { curve } from "./movement";
+import { curve, days, steps, valueOn } from "./movement";
 
-type Props = { value: ValueView; entity: string; facts: FactView[]; today: number };
+type Props = { value: ValueView; marks: FactView[]; today: number };
 
 const WIDTH = 600;
 const HEIGHT = 220;
@@ -14,7 +14,7 @@ const TOP = 20;
 const BOTTOM = 22;
 
 /** A value day after day, with where it is heading, the bounds watched and what they set off. */
-export function ValueChart({ value, entity, facts, today }: Props) {
+export function ValueChart({ value, marks, today }: Props) {
   const { history, thresholds, target, pushes } = value.movement;
   const points = curve(history, today);
   const first = points[0]?.day ?? today;
@@ -26,20 +26,23 @@ export function ValueChart({ value, entity, facts, today }: Props) {
   const x = (day: number) =>
     LEFT + ((day - first) / Math.max(1, today - first)) * (WIDTH - LEFT - RIGHT);
   const y = (at: number) => TOP + ((high - at) / (high - low)) * (HEIGHT - TOP - BOTTOM);
-  const line = (at: number, className: string, text: string, above: boolean) => (
-    <g key={`${className} ${text}`} className={className}>
-      <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(at)} y2={y(at)} />
-      <text x={LEFT + 4} y={y(at) + (above ? -4 : 12)}>
-        {text}
-      </text>
-    </g>
+  const line = (at: number, className: string) => (
+    <line className={className} x1={LEFT} x2={WIDTH - RIGHT} y1={y(at)} y2={y(at)} />
   );
-  // Those of this entity that a bound on this value set off.
-  const own = facts.filter(
-    (fact) =>
-      fact.actor.id === entity &&
-      fact.day >= first &&
-      fact.because.some((threshold) => threshold.property === value.name),
+  // Written over the curve, so that it never runs through them.
+  const named = (at: number, className: string, text: string, above: boolean) => (
+    <text
+      key={`${className} ${text}`}
+      className={className}
+      x={LEFT + 4}
+      y={y(at) + (above ? -4 : 12)}
+    >
+      {text}
+    </text>
+  );
+  // Those that a bound on this value set off.
+  const set = marks.filter(
+    (fact) => fact.day >= first && fact.because.some(({ property }) => property === value.name),
   );
 
   return (
@@ -50,7 +53,7 @@ export function ValueChart({ value, entity, facts, today }: Props) {
         role="img"
         aria-label={labels.curve(value.name, today - first + 1)}
       >
-        {[...new Set([low, 0, high / 2, high])].map((at) => (
+        {steps(low, high).map((at) => (
           <g key={at} className="grid">
             <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(at)} y2={y(at)} />
             <text x={LEFT - 6} y={y(at) + 4} textAnchor="end">
@@ -58,31 +61,49 @@ export function ValueChart({ value, entity, facts, today }: Props) {
             </text>
           </g>
         ))}
-        <text x={LEFT} y={HEIGHT - 6}>
-          {labels.shortDay(first)}
-        </text>
-        <text x={WIDTH - RIGHT} y={HEIGHT - 6} textAnchor="end">
-          {labels.shortDay(today)}
-        </text>
+        {days(first, today).map((day) => (
+          <text key={day} x={x(day)} y={HEIGHT - 6} textAnchor="middle">
+            {labels.shortDay(day)}
+          </text>
+        ))}
+        {pushes.length > 0 && line(Number(target), "target")}
+        {thresholds.map((threshold) => (
+          <g key={`${threshold.act} ${threshold.value}`}>
+            {line(Number(threshold.value), "bound")}
+          </g>
+        ))}
+        {set.map((fact) => (
+          <g key={`${fact.day} ${fact.act}`} className="fact">
+            <line x1={x(fact.day)} x2={x(fact.day)} y1={TOP} y2={HEIGHT - BOTTOM} />
+            <text x={x(fact.day)} y={TOP - 6} textAnchor="end">
+              {labels.mark(value.name.toLocaleLowerCase(), fact.day)}
+            </text>
+          </g>
+        ))}
+        <polyline points={points.map((point) => `${x(point.day)},${y(point.value)}`).join(" ")} />
+        {set.map((fact) => (
+          <circle
+            key={`${fact.day} ${fact.act}`}
+            cx={x(fact.day)}
+            cy={y(valueOn(points, fact.day))}
+            r="4"
+          />
+        ))}
         {pushes.length > 0 &&
-          line(Number(target), "target", labels.target(shown(target)), Number(target) < high * 0.9)}
+          named(
+            Number(target),
+            "target",
+            labels.target(shown(target)),
+            Number(target) < high * 0.9,
+          )}
         {thresholds.map((threshold) =>
-          line(
+          named(
             Number(threshold.value),
             "bound",
             labels.boundOf(threshold.act, shown(threshold.value)),
             false,
           ),
         )}
-        {own.map((fact) => (
-          <g key={`${fact.day} ${fact.act}`} className="fact">
-            <line x1={x(fact.day)} x2={x(fact.day)} y1={TOP} y2={HEIGHT - BOTTOM} />
-            <text x={x(fact.day)} y={TOP - 6} textAnchor="end">
-              {labels.mark(fact.act, fact.day)}
-            </text>
-          </g>
-        ))}
-        <polyline points={points.map((point) => `${x(point.day)},${y(point.value)}`).join(" ")} />
       </svg>
     </figure>
   );

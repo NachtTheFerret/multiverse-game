@@ -336,11 +336,28 @@ fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
 
 // The latest facts of the region, the newest first.
 pub(super) fn facts(region: &Region, catalog: &Catalog) -> Vec<FactView> {
-    let mut latest: Vec<_> = region.facts().collect();
+    newest(region, catalog, None, FACTS)
+}
+
+// Those of one entity, as far back as a curve goes.
+pub(super) fn marks(region: &Region, catalog: &Catalog, actor: Id<Entity>) -> Vec<FactView> {
+    newest(region, catalog, Some(actor), POINTS)
+}
+
+fn newest(
+    region: &Region,
+    catalog: &Catalog,
+    actor: Option<Id<Entity>>,
+    most: usize,
+) -> Vec<FactView> {
+    let mut latest: Vec<_> = region
+        .facts()
+        .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
+        .collect();
     latest.reverse();
     latest
         .into_iter()
-        .take(FACTS)
+        .take(most)
         .filter_map(|fact| {
             let act = catalog.profile(fact.act_profile_id)?;
             let because = thresholds_of(catalog, act.id);

@@ -84,3 +84,48 @@ export function curve(history: PointView[], today: number): Point[] {
   if (last && today > last.day) points.push({ day: today, value: last.value });
   return points;
 }
+
+/** The value a curve shows on a day it has a point or a line for. */
+export function valueOn(points: Point[], day: number): number {
+  return points.findLast((point) => point.day <= day)?.value ?? 0;
+}
+
+/** The days written under a curve: every fifth, or wider apart over a long one. */
+export function days(first: number, last: number): number[] {
+  const apart = Math.max(5, Math.ceil((last - first) / 40) * 5);
+  const written = [first];
+  for (let day = Math.ceil((first + 2) / apart) * apart; day < last - 1; day += apart) {
+    written.push(day);
+  }
+  return last > first ? [...written, last] : written;
+}
+
+/** The values written beside a curve: four steps up from zero, and as many below as needed. */
+export function steps(low: number, high: number): number[] {
+  const apart = high / 4;
+  const written = [];
+  for (let at = -Math.floor(-low / apart) * apart; at <= high; at += apart) written.push(at);
+  return written;
+}
+
+/** The sum that gives the target, saying so when the limits brought it back. */
+export function targetSum(rest: string, total: string, target: string): string {
+  const pushed = shown(total);
+  const down = pushed.startsWith("−");
+  const sum = labels.sum(shown(rest), down ? "−" : "+", down ? pushed.slice(1) : pushed);
+  const raw = Number(rest) + Number(total);
+  if (Math.abs(raw - Number(target)) < 0.001) return `${sum} = ${shown(target)}`;
+  return `${sum} = ${shown(raw)}, ${labels.broughtBack(shown(target))}`;
+}
+
+/** How the effects that count change a number, written as a sum. */
+export function effectSum(effects: EffectView[], moment: string, value: string): string | null {
+  const counted = effects.filter((effect) => effect.status === "counted");
+  const add = counted.reduce((total, effect) => total + Number(effect.add), 0);
+  const percent = counted.reduce((total, effect) => total + Number(effect.percent), 0);
+  if (add === 0 && percent === 0) return null;
+  const base =
+    add === 0 ? shown(moment) : `(${shown(moment)} ${add < 0 ? "−" : "+"} ${shown(Math.abs(add))})`;
+  const share = percent === 0 ? "" : ` × ${shown(100 + percent)} %`;
+  return `${base}${share} = ${shown(value)}`;
+}

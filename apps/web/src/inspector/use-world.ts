@@ -81,7 +81,7 @@ export function useWorld() {
       if (message.type === "hello") {
         outdated = message.protocol !== PROTOCOL_VERSION;
         const status = outdated ? "outdated" : "connected";
-        setState((old) => ({ ...old, status, day: message.day }));
+        setState((old) => ({ ...old, status, day: message.day, stopped: false }));
         if (!outdated) watch(watched.current);
       } else if (message.type === "snapshot") {
         const { day, pace, entities, view } = message;

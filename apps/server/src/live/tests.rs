@@ -2,6 +2,8 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
+use protocol::view::{entity_view, summaries};
+
 use sim::id::RegionId;
 use sim::photo::fingerprint;
 use sim::time::SECONDS_PER_DAY;
@@ -216,4 +218,30 @@ async fn gives_the_same_world_in_one_run_or_saved_and_started_again(pool: PgPool
     let whole = fingerprint(&whole.read().await.world);
     assert_eq!(fingerprint(&second.read().await.world), whole);
     assert_ne!(fingerprint(&trial(None).read().await.world), whole);
+}
+
+// How many points the curve of Bo's anger holds.
+async fn points(live: &Live) -> usize {
+    let state = live.read().await;
+    let entities = summaries(&state.world, &live.catalog);
+    let bo = entities.iter().find(|e| e.name == "Bo").expect("Bo");
+    let view = entity_view(&state.world, &live.catalog, &state.history, &bo.id).expect("seen");
+    let anger = view
+        .values
+        .iter()
+        .find(|v| v.name == "Colère")
+        .expect("anger");
+    anger.movement.history.len()
+}
+
+#[tokio::test]
+async fn keeps_the_values_of_each_day_of_a_running_world() {
+    let live = trial(None);
+    let first = points(&live).await;
+
+    for _ in 0..3 {
+        live.step().await;
+    }
+
+    assert_eq!((first, points(&live).await), (1, 4));
 }
