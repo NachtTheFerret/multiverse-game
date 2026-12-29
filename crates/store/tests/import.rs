@@ -175,6 +175,13 @@ to = "Colère"
 sensitivity = "Volonté"
 coefficient = -5
 scope = "contents"
+
+[[link]]
+name = "Essai copie"
+from = "Piété"
+to = "Piété"
+coefficient = 10
+scope = "contents"
 replaces_copy = true
 "#;
 
@@ -189,4 +196,15 @@ replaces_copy = true
     let written = content::compile::compile(&trial_with(extra), &mut Default::default());
     assert_eq!(stored, written.expect("a sound catalogue"));
     assert_eq!(again, Imported::default());
+
+    let other = extra
+        .replace("coefficient = -5", "coefficient = 5")
+        .replace("resistance = 125", "resistance = 150");
+    let changed = import(&pool, &trial_with(&other)).await;
+
+    assert!(
+        matches!(&changed, Err(StoreError::Changed(names))
+            if names == &["link Essai".to_owned(), "the rules of the world".to_owned()]),
+        "{changed:?}"
+    );
 }

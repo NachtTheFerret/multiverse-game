@@ -211,3 +211,41 @@ fn averages_every_inhabitant_of_a_place() {
         Some(("13.33", vec!["furious", "annoyed", "one"]))
     );
 }
+
+fn with_cap(cap: &str) -> String {
+    WORLD.replace("max_intensity = 4", cap)
+}
+
+#[test]
+fn caps_what_one_source_weighs_both_ways() {
+    let text = with_cap("max_intensity = 1").replace("piety = 50", "piety = -100");
+    let world = World::new(&text);
+
+    let points: Vec<_> = world
+        .pushing_anger("one")
+        .into_iter()
+        .map(|p| p.1)
+        .collect();
+
+    // Each neighbour weighs 1 at most, the district -1 for its piety.
+    assert_eq!(points, ["3", "5", "5"]);
+}
+
+#[test]
+fn reads_the_place_where_one_is_when_the_home_says_nothing() {
+    let text = WORLD.replace("home = \"district\"\n", "");
+    let world = World::new(&text);
+
+    assert_eq!(world.pushing_anger("one").len(), 3);
+}
+
+#[test]
+fn refuses_rules_written_twice() {
+    let again = "[rules]\nlevels = [16, 46, 71, 89]\nresistance = 125\nreactions = [0, 0, 0, 0, 0, 0, 0, 0, 0]\nmax_intensity = 4\nmax_sensitivity = 2\n";
+    let mut file = parse(WORLD).expect("well written");
+    file.append(parse(again).expect("well written"));
+
+    let refused = compile(&file, &mut IdBook::default());
+
+    assert!(refused.is_err_and(|error| error.to_string() == "`[rules]` is written twice"));
+}

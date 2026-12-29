@@ -11,6 +11,8 @@ use crate::value::Value;
 impl Region {
     /// Computes one day, at `now`.
     pub fn beat(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        // Effects end first: one that is over weighs nothing on this day.
+        self.end_effects(now);
         let mut moves = Vec::new();
         // Every target is found before any value moves, so the order of the entities says nothing
         // and a reaction comes one day later at the earliest.
@@ -28,12 +30,13 @@ impl Region {
                 let target = pushes
                     .iter()
                     .fold(found.rest, |sum, push| sum.plus(push.amount))
-                    .clamp(found.limits.min, found.limits.max);
+                    // Not the limits of the moment: an effect that narrows them changes what is
+                    // read, never what is stored.
+                    .clamp(found.reach.0, found.reach.1);
                 let next = step(catalog, property.kind, found.moment, target, found.limits);
                 moves.push((key, next, found.rest));
             }
         }
-        self.end_effects(now);
         for (key, next, rest) in moves {
             let base = self.values.get(&key).and_then(|own| own.base);
             let before = self.values.get(&key).map(|own| own.value);

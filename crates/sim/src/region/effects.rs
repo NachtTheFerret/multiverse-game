@@ -102,7 +102,8 @@ impl Region {
                 had.degree = degree;
                 had.since = since;
                 had.sources.insert(0, source);
-            } else {
+            } else if !had.sources.contains(&source) {
+                // A parent profile can be reached twice.
                 had.sources.push(source);
             }
         };

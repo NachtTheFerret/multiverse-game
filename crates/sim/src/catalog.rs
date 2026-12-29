@@ -11,7 +11,8 @@ use crate::value::Value;
 pub mod records;
 
 use records::{
-    Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Rules, Tag,
+    Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Rules,
+    Scope, Tag,
 };
 
 const BAR_LIMIT: i64 = 100_000;
@@ -68,6 +69,14 @@ pub enum CatalogError {
     /// World settings that values cannot follow.
     #[error("the rules of the world: {0}")]
     Rules(&'static str),
+    /// A link that cannot be followed.
+    #[error("link `{name}`: {reason}")]
+    Link {
+        /// The link.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// A profile type needs exactly one profile without a parent: its default values.
     #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
     Roots {
@@ -453,6 +462,20 @@ impl Catalog {
                     name: link.name.clone(),
                     table: "property",
                 });
+            }
+            let refuse = |reason| {
+                Err(CatalogError::Link {
+                    name: link.name.clone(),
+                    reason,
+                })
+            };
+            if link.coefficient.thousandths().unsigned_abs() > LARGEST_MODIFIER {
+                return refuse("this coefficient is too large");
+            }
+            let copy = link.scope == Scope::Contents
+                && link.intensity_property_id == link.changed_property_id;
+            if link.replaces_copy && !copy {
+                return refuse("only a link to the same property of the contents replaces a copy");
             }
         }
         Ok(())

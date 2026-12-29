@@ -12,7 +12,7 @@ Numbers are whole points.
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects` |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut` |
-| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` |
+| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`) |
 | `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `effects`, `values` (own resting value by property) |
 

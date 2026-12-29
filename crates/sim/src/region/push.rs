@@ -63,7 +63,6 @@ impl Region {
             let Some(intensity) = total.checked_div(count) else {
                 continue;
             };
-            let intensity = intensity.min(i64::from(rules.max_intensity) * ONE);
             let sensitivity = self.sensitivity(catalog, rules, entity, link)?;
             let product = i128::from(link.coefficient.thousandths())
                 * i128::from(intensity)
@@ -127,7 +126,7 @@ impl Region {
         })
     }
 
-    // A bar weighs its level, a number how many times the reference it is.
+    // A bar weighs its level, a number how many times the reference it is; capped either way.
     fn weight(
         &self,
         catalog: &Catalog,
@@ -139,10 +138,12 @@ impl Region {
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
         let value = self.resolve(catalog, id, property)?.value;
-        Ok(match row.kind {
+        let weight = match row.kind {
             PropertyKind::Number => times(value, row.reference),
             PropertyKind::Bar | PropertyKind::SlowBar => level(rules, value) * ONE,
-        })
+        };
+        let most = i64::from(rules.max_intensity) * ONE;
+        Ok(weight.clamp(-most, most))
     }
 
     fn sensitivity(
