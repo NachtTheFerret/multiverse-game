@@ -10,6 +10,9 @@ place one is in: who is around, how much is caught from them, and what the place
 
 ## Decision
 
+The record covers the whole step; its parts arrive one by one (issue 158). Nesting and contact
+come first.
+
 - A place is an entity; places nest through where each one is. A vehicle is a place too.
 - Contacts are those at the same place, the smallest one. A link between contacts may name a
   number of that place which multiplies its push, so each type of place says how much people

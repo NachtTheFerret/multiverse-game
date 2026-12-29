@@ -319,8 +319,16 @@ scope = "contacts"
 
 // What the second reads after a day in a place of that profile.
 fn caught(profile: &str, link: &str) -> String {
+    day_in(profile, link, "")
+}
+
+fn caught_in(profile: &str, room: &str) -> String {
+    day_in(profile, "place = \"contact\"", room)
+}
+
+fn day_in(profile: &str, link: &str, room: &str) -> String {
     let text = format!(
-        "{BASE}{PLACES}{link}\n[[entity]]\nname = \"room\"\nprofile = \"{profile}\"\n\
+        "{BASE}{PLACES}{link}\n[[entity]]\nname = \"room\"\nprofile = \"{profile}\"\n{room}\n\
          [[entity]]\nname = \"angry\"\nprofile = \"person\"\nlocation = \"room\"\n\
          values = {{ anger = 90 }}\n\
          [[entity]]\nname = \"calm\"\nprofile = \"person\"\nlocation = \"room\"\n"
@@ -356,4 +364,15 @@ fn refuses_to_count_the_place_of_a_link_that_is_not_between_contacts() {
         refused.to_string(),
         "link `martial`: only a link between contacts counts where they are"
     );
+}
+
+#[test]
+fn lets_an_effect_quieten_a_place_and_counts_no_more_than_the_cap() {
+    let hushed = "effects = [\"hush\"]\n[[effect]]\nname = \"hush\"\nadd = { contact = -100 }";
+    let packed = "values = { contact = 900 }";
+    let quiet = caught_in("tavern", hushed);
+    let full = caught_in("tavern", packed);
+
+    // At 50 once hushed; at 400, the most `max_intensity` references count, for 900.
+    assert_eq!([quiet, full], ["0.32", "2.56"]);
 }

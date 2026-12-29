@@ -16,6 +16,7 @@ fn points(points: i64) -> Value {
 }
 
 // Properties 1 and 3 give intensity, 2 receives, 3 is also how much one cares. Places lack 3.
+// Property 4 is the number of a place that scales what contacts push.
 fn catalog() -> Catalog {
     let property = |number: u64| Property {
         id: id(number),
@@ -66,7 +67,7 @@ fn catalog() -> Catalog {
         coefficient: points(number.cast_signed()),
         scope,
         replaces_copy: false,
-        place_property_id: None,
+        place_property_id: (scope == Scope::Contacts).then(|| id(4)),
         response: Default::default(),
         wear: None,
     });
@@ -81,9 +82,28 @@ fn catalog() -> Catalog {
         ..PropertyRule::default()
     };
     numbed.values.insert(id(1), without);
+    let counted = Property {
+        kind: PropertyKind::Number,
+        default_min: points(0),
+        ..property(4)
+    };
+    // Half as much again as its reference.
+    let fifteen = PropertyRule {
+        base: Some(points(15)),
+        ..PropertyRule::default()
+    };
+    let profile = |number| {
+        let mut row = profile(number);
+        row.values.insert(id(4), fifteen);
+        row
+    };
     Catalog::new(Rows {
-        properties: (1..=3).map(property).collect(),
-        types: vec![kind(1, &[1, 2, 3]), kind(2, &[1, 2]), kind(3, &[2])],
+        properties: (1..=3).map(property).chain([counted]).collect(),
+        types: vec![
+            kind(1, &[1, 2, 3, 4]),
+            kind(2, &[1, 2, 4]),
+            kind(3, &[2, 4]),
+        ],
         profiles: (1..=3).map(profile).chain([numbed]).collect(),
         links: links.collect(),
         rules: Some(Rules {
@@ -167,6 +187,7 @@ fn adds_up_a_crowd_once_as_naming_every_source_does() {
     let mut reading = Reading::new(&region, &catalog);
     let mut amounts = Vec::new();
     let mut pushed = 0;
+    let mut scaled = 0;
 
     for &entity in &born {
         let row = region.entity(entity).expect("born");
@@ -177,6 +198,7 @@ fn adds_up_a_crowd_once_as_naming_every_source_does() {
             .pushes(&catalog, entity, id(2))
             .expect("a sound region");
 
+        scaled += named.iter().filter(|push| push.place == 1_500).count();
         let named: Vec<_> = named.iter().map(|push| push.amount).collect();
         let found: Vec<_> = amounts.iter().map(|&(_, amount)| amount).collect();
         assert_eq!(found, named, "entity {entity:?}");
@@ -187,6 +209,7 @@ fn adds_up_a_crowd_once_as_naming_every_source_does() {
         pushed > 20,
         "the world is too quiet to prove anything: {pushed}"
     );
+    assert!(scaled > 0, "no place scaled any push");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! What a link pushes on an entity: coefficient × intensity of the source × sensitivity of the
-//! one pushed.
+//! one pushed × what their place lets through.
 
 use super::entity::Entity;
 use super::reading::{Crowd, Reading};
