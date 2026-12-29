@@ -319,11 +319,15 @@ fn gradual_level(rules: &Rules, value: Value) -> i64 {
     let end = side.thousandths().abs();
     // A segment runs from its level to the next one, the last to the end of the bar.
     let ends = rules.levels.iter().skip(1).map(|level| level.thousandths());
+    // A level past the end of the bar is never reached; the segment the bar cuts short has its
+    // middle within the bar.
     let middles = rules
         .levels
         .iter()
+        .map(|level| level.thousandths())
+        .take_while(|&start| start <= end)
         .zip(ends.chain([end]))
-        .map(|(start, next)| i64::midpoint(start.thousandths(), next.max(start.thousandths())));
+        .map(|(start, next)| i64::midpoint(start, next.min(end)));
     let mut below = (0, 0);
     for (level, middle) in (1..).zip(middles) {
         if size < middle {

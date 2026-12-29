@@ -48,6 +48,21 @@ async fn gives_back_the_catalogue_it_was_given(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = false)]
+async fn keeps_that_a_link_is_gradual(pool: PgPool) {
+    migrate(&pool).await.expect("a new database");
+    let file = trial_with(
+        "[[link]]\nname = \"essai progressif\"\nfrom = \"Colère\"\nto = \"Colère\"\n\
+         coefficient = 1\nscope = \"contacts\"\nresponse = \"gradual\"\n",
+    );
+    import(&pool, &file, false, None).await.expect("imported");
+
+    let stored = load_catalog(&pool).await.expect("a sound catalogue");
+
+    let written = content::compile::compile(&file, &mut Default::default());
+    assert_eq!(stored, written.expect("a sound catalogue"));
+}
+
+#[sqlx::test(migrations = false)]
 async fn duplicates_nothing_when_importing_twice(pool: PgPool) {
     let first = ready(&pool).await;
 

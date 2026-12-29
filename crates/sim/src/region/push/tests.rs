@@ -74,3 +74,18 @@ fn rises_little_by_little_and_gains_a_level_in_the_middle_of_each_segment() {
         [0, 500, 1_500, 4_000, -1_000]
     );
 }
+
+#[test]
+fn ends_the_last_segment_of_each_side_with_the_bar() {
+    let rules = Rules {
+        bar: [points(-50), points(100)],
+        ..rules()
+    };
+    let level = |value| gradual_level(&rules, points(value));
+
+    // Downwards the bar ends inside the second segment: two levels in the middle of what is left.
+    assert_eq!(
+        [level(-48), level(-50), level(100)],
+        [-2_000, -2_000, 4_000]
+    );
+}

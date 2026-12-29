@@ -31,5 +31,7 @@ flowchart TB
 ## Consequences
 
 - One column more on a link.
+- Between a bound and the middle above it a gradual link pushes less than by steps, and it already
+  pushes under the first level.
 - A gradual link pushes more than the same link by steps between a middle and the next bound, so
   its coefficient may need tuning. The trial content keeps steps.
