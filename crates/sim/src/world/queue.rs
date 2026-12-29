@@ -4,12 +4,11 @@
 use serde::{Deserialize, Serialize};
 
 use super::passage::LONGEST;
-use super::{Gate, Passage, Schedule, World};
+use super::{Gate, Passage, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
 use crate::id::{Id, RegionId};
 use crate::region::entity::Entity;
-use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 use crate::value::Value;
@@ -161,9 +160,6 @@ impl World {
             held.unwrap_or_else(|| line.place_for(first))
         });
         let turn = turn(line, &passage, self.now, ahead).ok_or(EntityError::Shut(to.place))?;
-        if cut_short(&passage, turn) {
-            return Err(EntityError::Shut(to.place));
-        }
         let patience = self.patience(catalog, here, traveller)?;
         if patience.is_some_and(|most| turn.seconds() - self.now.seconds() > most) {
             return Err(EntityError::TooLong(traveller));
@@ -192,9 +188,6 @@ impl World {
         };
         if !passes {
             return Err(EntityError::Shut(to.place));
-        }
-        if let Some(shut) = here.closed_around(from.place)? {
-            return Err(EntityError::Shut(shut));
         }
         let near = here.access(from.place);
         if near.is_some_and(|access| !passes_end(&access)) {
@@ -360,9 +353,6 @@ impl World {
         let entry = self.check_entry(catalog, here, traveller, (from, to), &passage);
         entry.ok()?;
         let slot = turn(Some(line), &passage, joined.max(line.changed), 0)?;
-        if cut_short(&passage, slot) {
-            return None;
-        }
         let patience = self.patience(catalog, here, traveller).ok()?;
         let waited = slot.seconds().saturating_sub(joined.seconds());
         if patience.is_some_and(|most| waited > most) {
@@ -370,14 +360,6 @@ impl World {
         }
         Some((passage, slot))
     }
-}
-
-// Whether a passage that throws out would shut, as its schedule says, on one entering then.
-fn cut_short(passage: &Passage, entering: GameTime) -> bool {
-    let shuts = passage.collapses.and(passage.open);
-    shuts
-        .and_then(|open| open.ends_after(entering))
-        .is_some_and(|end| end < entering.after(passage.seconds))
 }
 
 impl Line {
@@ -395,14 +377,14 @@ impl Line {
 // the passage lets in, while it is there. None when it never is again.
 fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) -> Option<GameTime> {
     let Some(flow) = passage.flow else {
-        return next_open(passage.open, date);
+        return next_open(passage, date);
     };
     let current = line.filter(|line| date < line.since.after(flow.every));
     let (mut since, mut used) = current.map_or((date, 0), |line| (line.since, line.used));
     let mut ahead = ahead;
     loop {
         if used < flow.at_once {
-            let at = next_open(passage.open, since.max(date))?;
+            let at = next_open(passage, since.max(date))?;
             if used > 0 && at >= since.after(flow.every) {
                 (since, used) = (at, 0);
                 continue;
@@ -421,13 +403,23 @@ fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) ->
     }
 }
 
-// The first date from `at` on that a passage is there.
-fn next_open(open: Option<Schedule>, at: GameTime) -> Option<GameTime> {
-    let Some(open) = open else {
+// The first date from `at` on at which one may enter: the passage is there and, when it throws
+// out who is inside as it shuts, stays for the whole crossing. None when it never does again.
+fn next_open(passage: &Passage, at: GameTime) -> Option<GameTime> {
+    let Some(open) = passage.open else {
         return Some(at);
     };
-    if recurring(open.starts, open.lasts, open.every, at) {
+    let needs = passage.collapses.map_or(0, |_| passage.seconds);
+    let whole = open.ends_after(at).is_none_or(|end| end >= at.after(needs));
+    if open.is_there(at) && whole {
         return Some(at);
+    }
+    let always = open
+        .every
+        .zip(open.lasts)
+        .is_some_and(|(every, lasts)| every > 0 && lasts >= every);
+    if !always && open.lasts.is_some_and(|lasts| lasts < needs) {
+        return None;
     }
     if at < open.starts {
         return Some(open.starts);

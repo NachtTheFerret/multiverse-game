@@ -211,4 +211,7 @@ flowchart TB
   away, closed, or its hours end. One whose hours are known to end too soon is not entered.
 - Throwing out is one operation on a voyage, `eject`, which another cause can use.
 - A ship carries another through a passage that would not take the small one alone.
+- The rank in line is given on joining. A passage that throws out waits for an opening long
+  enough for the whole crossing.
+- One that cannot move and is thrown out stays adrift until something can tow it.
 - No order reaches a traveller between two systems: it goes on through the void.

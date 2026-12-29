@@ -51,7 +51,7 @@ impl Schedule {
         let since = at.seconds() - self.starts.seconds();
         let since = match self.every {
             // Never gone between two times.
-            Some(every) if lasts >= every => return None,
+            Some(every) if every > 0 && lasts >= every => return None,
             Some(every) => since.checked_rem(every).unwrap_or(since),
             None => since,
         };
@@ -141,7 +141,11 @@ impl World {
         let stuck = passage
             .and_then(|passage| passage.flow)
             .is_some_and(|flow| flow.at_once == 0 || flow.every == 0 || flow.every > LONGEST);
-        if one.region == other.region || endless || stuck {
+        // Nor does one open later than any date the world reaches.
+        let never = passage
+            .and_then(|passage| passage.open)
+            .is_some_and(|open| open.starts.seconds() > LONGEST);
+        if one.region == other.region || endless || stuck || never {
             return Err(EntityError::NoWay(other.place));
         }
         match passage {
@@ -277,9 +281,13 @@ impl World {
         }
         std::mem::swap(&mut voyage.from, &mut voyage.to);
         voyage.departs = now;
+        voyage.shut = None;
         voyage.arrives = now.after(lasting);
         voyage.back = !voyage.back;
-        Ok(voyage.arrives)
+        let (from, to, arrives) = (voyage.from, voyage.to, voyage.arrives);
+        // What throws out does so on the way back too.
+        self.shut_on_crossing(from, to);
+        Ok(arrives)
     }
 
     // Hands the voyages due by that date to their systems, the first to arrive first. Shut to
