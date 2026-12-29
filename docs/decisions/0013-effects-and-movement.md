@@ -33,6 +33,20 @@ flowchart TB
   fact --> screen
 ```
 
+Returns that weaken need the world to remember more. Diagram approved by the owner on
+2026-12-29:
+
+```mermaid
+flowchart LR
+  subgraph today["Today: the world keeps, for each value"]
+    a["its resting value and its value of the moment"]
+  end
+  subgraph added["Added: it also keeps, for each value that moves"]
+    b["its way, the last day it moved, the pace it has left, the targets it headed for lately"]
+  end
+  today --> added --> c["Repeated turns: it slows down. A new cause or 60 quiet days: full pace."]
+```
+
 ## Rejected
 
 - Writing effects into the stored value: it would compound each day and need undoing.
