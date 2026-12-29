@@ -64,6 +64,9 @@ impl Region {
         let row = catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
+        if !catalog.concerns(entity.birth_profile_id, property) {
+            return Err(EntityError::NotItsProperty(property));
+        }
         let limits = catalog.limits(entity.birth_profile_id, row);
         let mut steps = Vec::new();
         let found = self.rest(catalog, entity, property, &mut steps)?;

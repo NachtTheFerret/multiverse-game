@@ -41,6 +41,7 @@ fn rows() -> Rows {
         types: vec![ProfileType {
             id: id(1),
             name: "character".to_owned(),
+            properties: BTreeSet::from([id(1)]),
         }],
         profiles: vec![profile(1, "root", None), profile(2, "elf", Some(1))],
         ..Rows::default()
@@ -149,6 +150,7 @@ fn refuses_a_parent_of_another_type() {
     rows.types.push(ProfileType {
         id: id(2),
         name: "place".to_owned(),
+        properties: BTreeSet::new(),
     });
     let mut town = profile(3, "town", Some(1));
     town.type_id = id(2);
@@ -270,6 +272,7 @@ fn refuses_a_family_of_another_type() {
     rows.types.push(ProfileType {
         id: id(2),
         name: "place".to_owned(),
+        properties: BTreeSet::new(),
     });
     let mut town = profile(3, "town", None);
     town.type_id = id(2);
@@ -305,4 +308,21 @@ fn refuses_a_tag_listed_twice_on_a_profile() {
         Catalog::new(rows),
         Err(CatalogError::Twice { .. })
     ));
+}
+
+#[test]
+fn refuses_a_value_for_a_property_the_type_does_not_have() {
+    let mut rows = rows();
+    rows.types[0].properties.clear();
+    rows.profiles[1]
+        .values
+        .insert(id(1), rule(Some(5), None, None));
+
+    assert_eq!(
+        Catalog::new(rows),
+        Err(CatalogError::NotOfType {
+            profile: "elf".to_owned(),
+            property: "piety".to_owned()
+        })
+    );
 }

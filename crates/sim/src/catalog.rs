@@ -39,6 +39,14 @@ pub enum CatalogError {
     /// A parent or a family belongs to another type.
     #[error("profile `{0}` mixes two profile types")]
     OtherType(String),
+    /// A profile gives a value to a property its type does not have.
+    #[error("profile `{profile}` sets `{property}`, which its type does not have")]
+    NotOfType {
+        /// The profile.
+        profile: String,
+        /// The property.
+        property: String,
+    },
     /// A profile type needs exactly one profile without a parent: its default values.
     #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
     Roots {
@@ -172,6 +180,13 @@ impl Catalog {
         self.profiles.get(&id)
     }
 
+    /// Whether the property exists for entities born from that profile.
+    pub fn concerns(&self, profile: Id<Profile>, property: Id<Property>) -> bool {
+        self.profile(profile)
+            .and_then(|profile| self.profile_type(profile.type_id))
+            .is_some_and(|kind| kind.properties.contains(&property))
+    }
+
     /// A profile, then its parent, up to the root of its type.
     pub fn lineage(&self, id: Id<Profile>) -> impl Iterator<Item = &Profile> {
         std::iter::successors(self.profile(id), |profile| {
@@ -233,6 +248,15 @@ impl Catalog {
                 table,
             })
         };
+        for kind in self.types.values() {
+            if !kind
+                .properties
+                .iter()
+                .all(|id| self.properties.contains_key(id))
+            {
+                return unknown(&kind.name, "property");
+            }
+        }
         for family in self.families.values() {
             if !self.types.contains_key(&family.type_id) {
                 return unknown(&family.name, "profile type");
@@ -266,6 +290,13 @@ impl Catalog {
                 .all(|id| self.properties.contains_key(id))
             {
                 return unknown(&profile.name, "property");
+            }
+            let mut said = profile.values.keys();
+            if let Some(&id) = said.find(|&&id| !self.concerns(profile.id, id)) {
+                return Err(CatalogError::NotOfType {
+                    profile: profile.name.clone(),
+                    property: self.properties[&id].name.clone(),
+                });
             }
             let mut tags = BTreeSet::new();
             for tag in &profile.tags {
@@ -308,7 +339,8 @@ impl Catalog {
 
     fn check_values(&self) -> Result<(), CatalogError> {
         for profile in self.profiles.values() {
-            for property in self.properties.values() {
+            let properties = self.properties.values();
+            for property in properties.filter(|p| self.concerns(profile.id, p.id)) {
                 let limits = self.limits(profile.id, property);
                 // Inherited too: a child that narrows the limits may leave a parent's value outside.
                 let base = self

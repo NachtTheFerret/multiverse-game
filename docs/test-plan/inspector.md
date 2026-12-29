@@ -4,6 +4,7 @@
 | --- | --- | --- | --- |
 | N | Open an entity, read a value and its sources, follow a link | covered | `apps/e2e/tests/inspector.spec.ts` |
 | B | A value brought back within its limits | covered | `crates/sim/src/region/tests.rs` |
+| B | A place shows only the properties of its type | covered | e2e |
 | B | An entity with no home | covered | `reasons.test.ts` |
 | I | A search with no result | covered | e2e |
 | I | An unreadable request, an unknown entity, a request too long | covered | `apps/server/src/socket/tests.rs` |

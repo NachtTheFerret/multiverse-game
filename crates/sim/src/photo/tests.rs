@@ -37,6 +37,7 @@ fn settle(world: &mut World) {
         types: vec![ProfileType {
             id: Id::new(RegionId::default(), 1),
             name: "any".to_owned(),
+            properties: [Id::new(RegionId::default(), 1)].into(),
         }],
         profiles: vec![Profile {
             id: number(1),

@@ -75,10 +75,12 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
             ProfileType {
                 id: id(1),
                 name: "any".to_owned(),
+                properties: [id(PIETY)].into(),
             },
             ProfileType {
                 id: id(2),
                 name: "building".to_owned(),
+                properties: [].into(),
             },
         ],
         profiles: vec![
@@ -100,6 +102,7 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
             ),
             Profile {
                 type_id: id(2),
+                values: BTreeMap::new(),
                 ..profile(HOUSE, None, None, &[])
             },
             Profile {
@@ -317,4 +320,28 @@ fn refuses_an_added_profile_of_another_type() {
     let refused = region.add_profile(&catalog, aria, id(HOUSE), GameTime::START);
 
     assert_eq!(refused, Err(EntityError::OtherType(id(HOUSE))));
+}
+
+#[test]
+fn has_no_value_for_a_property_its_type_does_not_have() {
+    let (catalog, mut region) = (catalog(Some(5)), region());
+    let house = born(&mut region, &catalog, HOUSE);
+
+    let asked = region.resolve(&catalog, house, id(PIETY));
+    let written = region.set_own_base(&catalog, house, id(PIETY), points(1));
+
+    assert_eq!(asked, Err(EntityError::NotItsProperty(id(PIETY))));
+    assert_eq!(written, Err(EntityError::NotItsProperty(id(PIETY))));
+}
+
+#[test]
+fn goes_past_a_home_whose_type_does_not_have_the_property() {
+    let (catalog, mut region) = (catalog(None), region());
+    let town = born(&mut region, &catalog, TOWN);
+    let house = born(&mut region, &catalog, HOUSE);
+    let aria = born(&mut region, &catalog, ELF);
+    region.set_home(house, Some(town)).expect("no loop");
+    region.set_home(aria, Some(house)).expect("no loop");
+
+    assert_eq!(piety(&region, &catalog, aria).value, points(40));
 }

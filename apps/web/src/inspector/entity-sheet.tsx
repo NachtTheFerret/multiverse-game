@@ -34,7 +34,8 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
   const groups = [
     { title: labels.body, values: numbers.filter((value) => value.of_body) },
     { title: labels.mind, values: numbers.filter((value) => !value.of_body) },
-  ];
+  ].filter((group) => group.values.length > 0);
+  const bars = view.values.filter((value) => value.is_bar);
 
   return (
     <>
@@ -69,8 +70,8 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
           </section>
         ))}
       </div>
-      <h2>{labels.bars}</h2>
-      {view.values.filter((value) => value.is_bar).map(row)}
+      {bars.length > 0 && <h2>{labels.bars}</h2>}
+      {bars.map(row)}
     </>
   );
 }

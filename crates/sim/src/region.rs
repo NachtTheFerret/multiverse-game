@@ -33,6 +33,9 @@ pub enum EntityError {
     /// The catalogue holds no such property.
     #[error("there is no property {0:?}")]
     UnknownProperty(Id<Property>),
+    /// The type of the entity does not have that property.
+    #[error("the type of this entity has no property {0:?}")]
+    NotItsProperty(Id<Property>),
     /// The catalogue holds no such tag.
     #[error("there is no tag {0:?}")]
     UnknownTag(Id<Tag>),
@@ -248,6 +251,9 @@ impl Region {
         let row = catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
+        if !catalog.concerns(birth, property) {
+            return Err(EntityError::NotItsProperty(property));
+        }
         let limits = catalog.limits(birth, row);
         if base < limits.min || base > limits.max {
             return Err(EntityError::OutOfLimits {

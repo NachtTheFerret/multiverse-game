@@ -114,9 +114,15 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
     }
     for entry in &file.profile_type {
         let id = book.types.give(&entry.name);
+        let properties = entry
+            .properties
+            .iter()
+            .map(|property| book.properties.find(&entry.name, "property", property))
+            .collect::<Result<_, _>>()?;
         rows.types.push(ProfileType {
             id,
             name: entry.name.clone(),
+            properties,
         });
     }
     for entry in &file.profile_family {
