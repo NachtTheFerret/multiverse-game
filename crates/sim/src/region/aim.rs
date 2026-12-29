@@ -5,14 +5,12 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
-use super::effects::EffectStatus;
+use super::effects::{self, EffectStatus};
 use super::entity::{Aim, Entity};
 use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
-use crate::catalog::records::{
-    Condition, Link, Modifier, Property, PropertyKind, Scope, Target, Test,
-};
+use crate::catalog::records::{Condition, Link, Property, PropertyKind, Scope, Target, Test};
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::value::Value;
@@ -115,16 +113,20 @@ impl Region {
             lately && mover.up == (way > 0)
         });
         let mut latest = moved.map(|mover| (mover.at, mover.actor_id));
-        for active in self.effects_of(catalog, self.entity(place)?)? {
-            let goes = catalog.effect(active.effect).is_some_and(|row| {
-                row.modifiers
-                    .iter()
-                    .any(|modifier| way_of(*modifier, property) == way)
-            });
-            if active.status != EffectStatus::Counted || !goes {
+        let Some(row) = catalog.property(property) else {
+            return Ok(None);
+        };
+        // What each effect really does to what is read, those cut left aside.
+        let on_place = self.effects_of(catalog, self.entity(place)?)?;
+        let (_, applied) = effects::modify(catalog, &on_place, row, Value::ZERO);
+        for done in applied {
+            let goes = [done.add.thousandths(), done.percent]
+                .iter()
+                .any(|amount| amount.signum() == way);
+            if done.status != EffectStatus::Counted || !goes {
                 continue;
             }
-            let put = self.effects.get(&(place, active.effect));
+            let put = self.effects.get(&(place, done.effect));
             let put = put.and_then(|put| Some((put.since, put.by_id?)));
             if let Some((since, by)) = put
                 && latest.is_none_or(|(at, _)| since >= at)
@@ -165,21 +167,6 @@ impl Region {
             };
             self.movers.insert((place, property), mover);
         }
-    }
-}
-
-// Which way an effect moves what is read of a property: up, down, or not at all.
-fn way_of(modifier: Modifier, property: Id<Property>) -> i64 {
-    match modifier {
-        Modifier::Add {
-            property: of,
-            amount,
-        } if of == property => amount.thousandths().signum(),
-        Modifier::Percent {
-            property: of,
-            ratio,
-        } if of == property => i64::from(ratio.signum()),
-        _ => 0,
     }
 }
 

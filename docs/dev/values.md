@@ -114,7 +114,8 @@ The fact of an act whose profile says `aims` keeps who it was aimed at: on the d
 strongest push towards the bound, after wear. The actor is never a source. Among neighbours taken
 on average, the one who pushes the most. A place that pushes is the target, unless somebody is
 behind it, the way it pushes: whoever put by an act an effect that still counts on the place and
-changes the value it pushes with, for as long as it lasts, or moved that value for good, by a level
+adds points or
+a percentage to the value it pushes with (moving its limits does not count), for as long as it lasts, or moved that value for good, by a level
 or more and less than `author_days` ago. The later of the two is aimed at. A level is the first of `levels` for a bar, the reference for a
 number. What counts is what the value really moved, after habit and bounds. Each place remembers,
 for each value, the last move that large and who made it: smaller moves leave it standing, another

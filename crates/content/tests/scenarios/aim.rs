@@ -293,9 +293,15 @@ fn stops_blaming_the_author_once_their_days_are_over() {
 
 // Bob acts first, then Cid once two days later; then whom Ana's outburst names.
 fn after_bob_then_cid(change: &str) -> &'static str {
-    let act = |who: &str, piety: &str, change: &str| {
+    let cid = format!("change = \"militarism\", {change}");
+    after_two("change = \"militarism\", by = 20, lasting = true", &cid, "")
+}
+
+// The same with what each does to the district, and these rows as well.
+fn after_two(bob: &str, cid: &str, more: &str) -> &'static str {
+    let act = |who: &str, piety: &str, done: &str| {
         format!(
-            "[[effect]]\nname = \"{who} acts\"\nactions = [{{ on = \"place\", change = \"militarism\", {change} }}]\n\
+            "[[effect]]\nname = \"{who} acts\"\nactions = [{{ on = \"place\", {done} }}]\n\
              [[profile]]\nname = \"{who} at it\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"{who}\"\neffects = [\"{who} acts\"]\n\
              [[trigger]]\nname = \"{who}\"\nwhen = [{{ property = \"taste\", {piety} }}]\nwait_days = 1000\n"
         )
@@ -307,8 +313,9 @@ fn after_bob_then_cid(change: &str) -> &'static str {
         person("cid", "taste = 0, karma = 40"),
         "[[link]]\nname = \"wait\"\nfrom = \"karma\"\nto = \"taste\"\ncoefficient = -20\nscope = \"self\"\n"
             .to_owned(),
-        act("bob", "at_least = 40", "by = 20, lasting = true"),
-        act("cid", "at_most = -5", change),
+        act("bob", "at_least = 40", bob),
+        act("cid", "at_most = -5", cid),
+        more.to_owned(),
     ]
     .concat();
     let text = militarist_district(&rows)
@@ -375,6 +382,17 @@ fn counts_what_really_moved_not_what_the_act_says() {
 // Bob acts once, leaving on the district an effect of these fields, after what else is written;
 // then whom Ana's last outburst names.
 fn after_bob_puts(effect: &str, militarism: i64) -> &'static str {
+    after_bob_puts_on(effect, &format!("militarism = {militarism} }}"))
+}
+
+// The same on a district that a ban already holds.
+fn after_bob_puts_under_a_ban(effect: &str, militarism: i64) -> &'static str {
+    let district = format!("militarism = {militarism} }}\neffects = [\"ban\"]");
+    after_bob_puts_on(effect, &district)
+}
+
+// Bob puts the effect on a district whose values end so.
+fn after_bob_puts_on(effect: &str, district: &str) -> &'static str {
     let rows = [
         link("militarism", "contents", 10),
         person("bob", "vigour = 50"),
@@ -387,7 +405,7 @@ fn after_bob_puts(effect: &str, militarism: i64) -> &'static str {
     ]
     .concat();
     let text = militarist_district(&rows)
-        .replacen("militarism = 90", &format!("militarism = {militarism}"), 1)
+        .replacen("militarism = 90 }", district, 1)
         // Ana breaks again and again, so that the last time comes long after Bob acted.
         .replacen("wait_days = 1000", "wait_days = 5", 1);
     let mut world = World::new(&text);
@@ -418,4 +436,25 @@ fn leaves_the_place_named_once_the_effect_is_over_or_when_it_calms_the_place() {
     ] {
         assert_eq!(after_bob_puts(effect, 70), "district", "{effect}");
     }
+}
+
+#[test]
+fn names_the_later_of_who_put_an_effect_and_who_moved_the_value() {
+    let garrison = "[[effect]]\nname = \"garrison\"\nadd = { militarism = 20 }\n";
+    let put = "put_effect = \"garrison\"";
+    let moved = "change = \"militarism\", by = 20, lasting = true";
+
+    assert_eq!(after_two(moved, put, garrison), "cid");
+    assert_eq!(after_two(put, moved, garrison), "cid");
+}
+
+#[test]
+fn names_nobody_for_an_effect_whose_work_on_the_value_is_cut() {
+    // A ban put by the content, so without an author, cuts what the garrison adds.
+    let banned = "add = { militarism = 20 }\n\
+        [[effect]]\nname = \"ban\"\ncut_values = [\"militarism\"]\n\
+        [[entity]]\nname = \"yard\"\nprofile = \"place\"";
+
+    assert_eq!(after_bob_puts(banned, 70), "bob");
+    assert_eq!(after_bob_puts_under_a_ban(banned, 70), "district");
 }
