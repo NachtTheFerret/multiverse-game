@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -140,7 +140,11 @@ segments: Array<number>,
 /**
  * Its temperaments, from the lowest. Empty when all its members are alike.
  */
-temperaments: Array<TemperamentView>, };
+temperaments: Array<TemperamentView>, 
+/**
+ * Where its members stand against a split. None in a world that never splits groups.
+ */
+split: SplitView | null, };
 
 export type TemperamentView = { 
 /**
@@ -155,6 +159,28 @@ rest: string,
  * Where their bar is today.
  */
 now: string, };
+
+export type SplitView = { 
+/**
+ * How many members are far below.
+ */
+below: number, 
+/**
+ * How many members are far above.
+ */
+above: number, 
+/**
+ * How many it takes on each side.
+ */
+needed: number, 
+/**
+ * The value they are past, on either side.
+ */
+bound: string, 
+/**
+ * Whether their place already has as many groups as the world allows.
+ */
+full: boolean, };
 
 export type PartialEffectView = { 
 /**

@@ -10,11 +10,11 @@ pub mod view;
 use view::{
     AnswerView, EffectStatusView, EffectView, EntitySummary, EntityView, FactView, GroupBarView,
     GroupView, HomeView, Link, MovementView, PartialEffectView, PointView, PushView, ScopeView,
-    SensitivityView, SourceView, StepView, TemperamentView, ThresholdView, ValueView,
+    SensitivityView, SourceView, SplitView, StepView, TemperamentView, ThresholdView, ValueView,
 };
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 12;
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// How fast the days of the world go by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -103,6 +103,7 @@ pub fn typescript() -> String {
         GroupView::decl(&config),
         GroupBarView::decl(&config),
         TemperamentView::decl(&config),
+        SplitView::decl(&config),
         PartialEffectView::decl(&config),
         Link::decl(&config),
         ValueView::decl(&config),

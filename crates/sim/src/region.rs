@@ -51,6 +51,7 @@ pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
 pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
+pub use split::Camps;
 pub use tags::{EffectiveTag, TagSource};
 
 /// Why a change or a question about an entity was refused. Nothing changes then.

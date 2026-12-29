@@ -4,6 +4,7 @@ import { shown } from "#src/shown";
 
 import { effectLine, effectSum, pushLines, signed, targetSum } from "./movement";
 import { reasonBoxes } from "./reasons";
+import { splitSays } from "./split";
 
 type Props = { view: EntityView; value: ValueView; today: number };
 
@@ -14,8 +15,8 @@ export function Reasons({ view, value, today }: Props) {
   const gap = Number(movement.target) - Number(movement.moment);
   const way = gap > 0 ? "up" : gap < 0 ? "down" : "still";
   const effects = value.is_bar ? null : effectSum(movement.effects, movement.moment, value.value);
-  const temperaments =
-    view.group?.bars.find((bar) => bar.property === value.property)?.temperaments ?? [];
+  const bar = view.group?.bars.find((each) => each.property === value.property);
+  const temperaments = bar?.temperaments ?? [];
   const steps = [
     <section key="rest" className="step">
       <h3>1. {labels.restStep}</h3>
@@ -109,6 +110,12 @@ export function Reasons({ view, value, today }: Props) {
         </section>
       )}
       {steps}
+      {bar?.split && (
+        <section className="step">
+          <h3>{labels.split}</h3>
+          <div>{splitSays(bar.split)}</div>
+        </section>
+      )}
       {value.limited && <p>{labels.limited(shown(value.min), shown(value.max))}</p>}
     </>
   );

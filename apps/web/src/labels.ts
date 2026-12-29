@@ -68,6 +68,14 @@ export const labels = {
   partialEffects: "Effets sur une part",
   ofTheGroup: (percent: string) => `${percent} % du groupe`,
   average: (value: string) => `Moyenne : ${value}`,
+  split: "Scission",
+  splitDue: (below: number, above: number, bound: string) =>
+    `Oui, au prochain contrôle : ${below.toLocaleString("fr-FR")} sous −${bound} et ${above.toLocaleString("fr-FR")} au-dessus de +${bound}.`,
+  splitFull: "Non : il y a déjà trop de groupes ici.",
+  splitNobodyBelow: (bound: string) => `Non : personne n'est sous −${bound}.`,
+  splitNobodyAbove: (bound: string) => `Non : personne n'est au-dessus de +${bound}.`,
+  splitTooFew: (below: number, above: number, bound: string, needed: number) =>
+    `Non : ${below.toLocaleString("fr-FR")} sous −${bound} et ${above.toLocaleString("fr-FR")} au-dessus de +${bound}, il en faut ${needed.toLocaleString("fr-FR")} de chaque côté.`,
   temperaments: (day: number) => `Tempéraments : repos → jour ${day}`,
   temperament: (count: number, rest: string, now: string) =>
     `${count.toLocaleString("fr-FR")} : ${rest} → ${now}`,

@@ -97,6 +97,23 @@ pub struct GroupBarView {
     pub segments: Vec<u32>,
     /// Its temperaments, from the lowest. Empty when all its members are alike.
     pub temperaments: Vec<TemperamentView>,
+    /// Where its members stand against a split. None in a world that never splits groups.
+    pub split: Option<SplitView>,
+}
+
+/// What a bar says of a split of the group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SplitView {
+    /// How many members are far below.
+    pub below: u32,
+    /// How many members are far above.
+    pub above: u32,
+    /// How many it takes on each side.
+    pub needed: u32,
+    /// The value they are past, on either side.
+    pub bound: String,
+    /// Whether their place already has as many groups as the world allows.
+    pub full: bool,
 }
 
 /// The members of one temperament.
@@ -297,7 +314,17 @@ fn group_view(region: &Region, catalog: &Catalog, id: Id<Entity>) -> Option<Grou
         // A number, or a property the group lacks, has no segments.
         let segments = region.distribution(catalog, id, property.id).ok()?;
         let temperaments = region.temperaments(catalog, id, property.id).ok()?;
+        let split = region
+            .camps(catalog, id, property.id)
+            .map(|camps| SplitView {
+                below: camps.below,
+                above: camps.above,
+                needed: camps.needed,
+                bound: camps.bound.to_string(),
+                full: camps.full,
+            });
         Some(GroupBarView {
+            split,
             property: property.id.bits().to_string(),
             segments: segments
                 .into_iter()
