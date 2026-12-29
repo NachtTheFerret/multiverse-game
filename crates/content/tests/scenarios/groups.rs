@@ -262,6 +262,21 @@ fn has_one_of_a_group_act_now_and_then_when_fewer_than_one_would_in_a_wait() {
 }
 
 #[test]
+fn loses_nothing_of_the_rate_to_the_wait_just_below_one_member() {
+    // Ten members, 1 % a day, a wait of ten days: 0.96 of a member in each wait, so about one
+    // every ten days and a half.
+    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
+    let mut world = riot("", when, 10);
+    let crowd = world.id("crowd");
+    world.region.make_group(crowd, 10).expect("a group");
+
+    world.pass_days(2_000);
+
+    let done = turnouts(&world).len();
+    assert!((160..=220).contains(&done), "{done}");
+}
+
+#[test]
 fn has_everyone_of_a_group_alike_act_when_it_is_sure() {
     let mut world = riot(
         "values = { anger = 60 }",

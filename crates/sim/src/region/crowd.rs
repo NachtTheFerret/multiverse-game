@@ -121,18 +121,19 @@ impl Reading<'_> {
         }
         let wait = (trigger.cooldown / SECONDS_PER_DAY).clamp(1, LONGEST_WAIT);
         // Each member who may has their chance each day; over a whole wait, this much.
-        let (mut today, mut waited, mut shares) = (0, 0, Vec::new());
+        let (mut waited, mut shares) = (0, Vec::new());
         for (segment, count, held) in counted {
             let daily = chance * held / ONE;
-            let not = (0..wait).fold(ONE, |not, _| not * (ONE - daily) / ONE);
-            today += u128::from(count) * daily * pool / ONE;
+            let not = never(daily, wait);
             waited += u128::from(count) * (ONE - not) * pool / ONE;
             shares.push((segment, ONE - not));
         }
         let number = u128::from(drawn.number()) % ONE;
         let members = if waited < ONE {
-            // Fewer than one in a whole wait: one, on the days chance has it.
-            u128::from(number < today)
+            // Fewer than one in a whole wait: one, on the days chance has it. The wait that
+            // follows is taken off the chance of each day, so that it comes as often.
+            let days = u128::from(wait) * (ONE - waited) + waited;
+            u128::from(number < waited * ONE / days)
         } else {
             waited / ONE + u128::from(number < waited % ONE)
         };
@@ -201,6 +202,19 @@ impl Reading<'_> {
             Test::Has { .. } | Test::Lacks { .. } => ONE,
         })
     }
+}
+
+// The chance that something of that chance each day does not happen for that many days.
+fn never(daily: u128, days: u64) -> u128 {
+    let (mut not, mut of_one, mut days) = (ONE, ONE - daily, days);
+    while days > 0 && daily > 0 {
+        if days % 2 == 1 {
+            not = not * of_one / ONE;
+        }
+        of_one = of_one * of_one / ONE;
+        days /= 2;
+    }
+    not
 }
 
 fn property_of(condition: &Condition) -> Option<Id<Property>> {

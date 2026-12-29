@@ -30,6 +30,21 @@ A part rests the middle of its segment away from the rest of the group; without 
 every part would drift to one target. A bar all members are alike on has no part. Nothing about
 groups is written in the photo of a world without one.
 
+## How a group acts
+
+```mermaid
+flowchart LR
+  P["Each part: the conditions true of it, its chance as for one person"] --> W["Over one wait of the act:<br/>how many of its members do it"]
+  W --> M{"One member or more?"}
+  M -- "yes" --> A["They act together, one fact with their number"]
+  M -- "no" --> O["One, on the days chance has it"]
+  A --> C["Each part feels the change by the share of it that did it"]
+```
+
+The crisis of a group comes in waves, once a wait, not member by member each day as #112 first
+said: one member's wait cannot be held apart from the others', and waves keep the rate of people
+alone without a fact every day.
+
 ## Consequences
 
 - A group holds the groups inside it for links of scope `contents`, the nearest holder with the
