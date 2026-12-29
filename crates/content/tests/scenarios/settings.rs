@@ -1,0 +1,473 @@
+//! Every value of a content file is a setting: changing it, without touching the code, changes
+//! the world. A field added to the files makes this fail until it has its case here.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+
+use content::compile::{IdBook, compile};
+use content::parse;
+use content::world::populate;
+use sim::id::RegionId;
+use sim::region::Region;
+use sim::time::{GameTime, SECONDS_PER_DAY};
+
+const BASE: &str = r#"
+[rules]
+levels = [16, 46, 71, 89]
+resistance = 125
+reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
+max_intensity = 4
+max_sensitivity = 2
+
+[[property]]
+name = "militarism"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "anger"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "karma"
+kind = "slow_bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "will"
+kind = "number"
+carried_by = "mind"
+min = 0
+max = 1000
+speed = 1
+
+[[tag]]
+name = "marked"
+[[tag]]
+name = "chosen"
+
+[[profile_type]]
+name = "character"
+properties = ["anger", "karma", "will"]
+[[profile_type]]
+name = "place"
+properties = ["militarism", "anger", "will"]
+[[profile_type]]
+name = "act"
+properties = []
+
+[[profile]]
+name = "person"
+type = "character"
+values = { will = { base = 15 } }
+[[profile]]
+name = "place"
+type = "place"
+[[profile]]
+name = "act"
+type = "act"
+
+[[entity]]
+name = "district"
+profile = "place"
+values = { militarism = 90 }
+[[entity]]
+name = "one"
+profile = "person"
+home = "district"
+location = "district"
+"#;
+
+// Rows several cases share.
+const LINK: &str = r#"
+[[link]]
+name = "garrison"
+from = "militarism"
+to = "anger"
+coefficient = 5
+scope = "contents"
+"#;
+
+const ACT: &str = r#"
+[[profile]]
+name = "outburst"
+type = "act"
+parent = "act"
+trigger = "ready"
+effects = ["outburst"]
+[[trigger]]
+name = "ready"
+when = [{ property = "will", at_least = 1 }]
+wait_days = 3
+[[effect]]
+name = "outburst"
+actions = [ACTION]
+"#;
+
+struct Case {
+    table: &'static str,
+    field: &'static str,
+    rows: String,
+    from: &'static str,
+    to: &'static str,
+}
+
+fn case(
+    table: &'static str,
+    field: &'static str,
+    rows: &str,
+    from: &'static str,
+    to: &'static str,
+) -> Case {
+    let rows = rows.to_owned();
+    Case {
+        table,
+        field,
+        rows,
+        from,
+        to,
+    }
+}
+
+fn act(action: &str) -> String {
+    ACT.replace("ACTION", action)
+}
+
+// An effect worn by "one" from the start.
+fn worn(effect: &str) -> String {
+    format!("effects = [\"worn\"]\n[[effect]]\nname = \"worn\"\n{effect}\n")
+}
+
+fn cases() -> Vec<Case> {
+    let drill = act("{ change = \"will\", by = 5 }");
+    let link_and_act = format!("{LINK}{drill}");
+    vec![
+        case("rules", "levels", LINK, "levels = [16, 46, 71, 89]", "levels = [16, 46, 91, 95]"),
+        case("rules", "resistance", LINK, "resistance = 125", "resistance = 500"),
+        case("rules", "reactions", &LINK.replace("coefficient = 5", "coefficient = 5\nsensitivity = \"anger\""), "[-200, -150, -100, -50, 0, 50, 100, 150, 200]", "[-200, -150, -100, -50, 100, 50, 100, 150, 200]"),
+        case("rules", "max_intensity", LINK, "max_intensity = 4", "max_intensity = 1"),
+        case("rules", "max_sensitivity", &LINK.replace("coefficient = 5", "coefficient = 1\nsensitivity = \"will\""), "max_sensitivity = 2", "max_sensitivity = 1"),
+        case("property", "kind", &act("{ change = \"karma\", by = 50 }"), "name = \"karma\"\nkind = \"slow_bar\"", "name = \"karma\"\nkind = \"bar\""),
+        case("property", "min", &worn("add = { karma = -50 }"), "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -100", "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -10"),
+        case("property", "max", &worn("add = { anger = 50 }"), "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100", "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 10"),
+        case("property", "speed", LINK, "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 4", "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 2"),
+        case("property", "reference", &LINK.replace("coefficient = 5", "coefficient = 5\nsensitivity = \"will\""), "name = \"will\"\n", "name = \"will\"\nreference = 30\n"),
+        case("profile_type", "properties", &worn("add = { karma = 5 }"), "properties = [\"anger\", \"karma\", \"will\"]", "properties = [\"anger\", \"will\"]"),
+        case("profile", "parent", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n[[profile]]\nname = \"recruit\"\ntype = \"character\"\nparent = \"person\"\n[[entity]]\nname = \"two\"\nprofile = \"young\"\n[[profile]]\nname = \"young\"\ntype = \"character\"\nparent = \"recruit\"\n", "parent = \"recruit\"", "parent = \"veteran\""),
+        case("profile", "values", "", "values = { will = { base = 15 } }", "values = { will = { base = 25 } }"),
+        case("profile", "tags", "", "values = { will = { base = 15 } }", "values = { will = { base = 15 } }\ntags = [{ tag = \"marked\" }]"),
+        case("profile", "effects", &worn("add = { will = 1 }").replace("effects = [\"worn\"]\n", ""), "values = { will = { base = 15 } }", "values = { will = { base = 15 } }\neffects = [\"worn\"]"),
+        case("profile", "trigger", &format!("{drill}[[trigger]]\nname = \"never\"\nwhen = [{{ property = \"will\", at_least = 999 }}]\nwait_days = 3\n"), "trigger = \"ready\"", "trigger = \"never\""),
+        case("values", "base", "", "will = { base = 15 }", "will = { base = 16 }"),
+        case("values", "min", &worn("add = { will = -50 }"), "will = { base = 15 }", "will = { base = 15, min = 3 }"),
+        case("values", "max", &worn("add = { will = 50 }"), "will = { base = 15 }", "will = { base = 15, max = 15 }"),
+        case("values", "speed", LINK, "values = { will = { base = 15 } }", "values = { will = { base = 15 }, anger = { speed = 1 } }"),
+        case("tags", "tag", "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n", "tags = [{ tag = \"marked\" }]", "tags = [{ tag = \"chosen\" }]"),
+        case("tags", "gesture", "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n", "{ tag = \"marked\" }", "{ tag = \"marked\", gesture = \"removes\" }"),
+        case("tags", "visibility", "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n", "{ tag = \"marked\" }", "{ tag = \"marked\", visibility = \"hidden\" }"),
+        case("effect", "family", &worn("family = \"a\"\nadd = { will = 1 }").replace("[\"worn\"]", "[\"worn\", \"other\"]").replace("name = \"worn\"", "name = \"other\"\nfamily = \"b\"\nadd = { will = 2 }\n[[effect]]\nname = \"worn\""), "family = \"b\"", "family = \"a\""),
+        case("effect", "strength", "effects = [\"low\", \"high\"]\n[[effect]]\nname = \"low\"\nfamily = \"a\"\nstrength = 1\nadd = { will = 1 }\n[[effect]]\nname = \"high\"\nfamily = \"a\"\nstrength = 2\nadd = { will = 2 }\n", "strength = 1", "strength = 3"),
+        case("effect", "days", &worn("days = 5\nadd = { will = 1 }"), "days = 5", "days = 9"),
+        case("effect", "needs", &worn("needs = \"all\"\ntags = [\"marked\"]\nadd = { will = 1 }"), "needs = \"all\"\ntags = [\"marked\"]", "needs = \"any\"\ntags = []"),
+        case("effect", "tags", &worn("tags = []\nadd = { will = 1 }"), "tags = []", "tags = [\"marked\"]"),
+        case("effect", "add", &worn("add = { will = 1 }"), "add = { will = 1 }", "add = { will = 2 }"),
+        case("effect", "percent", &worn("percent = { will = 10 }"), "percent = { will = 10 }", "percent = { will = 20 }"),
+        case("effect", "add_min", &worn("add = { will = -50 }\nadd_min = { will = 1 }"), "add_min = { will = 1 }", "add_min = { will = 2 }"),
+        case("effect", "add_max", &worn("add = { anger = 50 }\nadd_max = { anger = -90 }"), "add_max = { anger = -90 }", "add_max = { anger = -80 }"),
+        case("effect", "add_speed", &format!("{}{LINK}", worn("add_speed = { anger = 1 }")), "add_speed = { anger = 1 }", "add_speed = { anger = 2 }"),
+        case("effect", "cut_values", &worn("add = { will = 1 }\ncut_values = []"), "cut_values = []", "cut_values = [\"will\"]"),
+        case("effect", "cut", "effects = [\"gift\", \"ward\"]\n[[effect]]\nname = \"gift\"\nadd = { will = 1 }\n[[effect]]\nname = \"ward\"\ncut = []\n", "cut = []", "cut = [\"gift\"]"),
+        case("effect", "actions", &drill, "actions = [{ change = \"will\", by = 5 }]", "actions = []"),
+        case("actions", "on", &act("{ on = \"actor\", change = \"will\", by = 5 }"), "on = \"actor\"", "on = \"place\""),
+        case("actions", "with_tag", &drill, "by = 5", "by = 5, with_tag = \"marked\""),
+        case("actions", "change", &act("{ change = \"will\", by = 5, lasting = true }"), "change = \"will\"", "change = \"anger\""),
+        case("actions", "by", &drill, "by = 5", "by = 6"),
+        case("actions", "lasting", &act("{ change = \"anger\", by = 20, lasting = false }"), "lasting = false", "lasting = true"),
+        case("actions", "add_tag", &act("{ add_tag = \"marked\" }"), "add_tag = \"marked\"", "add_tag = \"chosen\""),
+        case("actions", "remove_tag", &format!("tags = []\n{}", act("{ remove_tag = \"chosen\" }")).replace("tags = []\n", "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n"), "remove_tag = \"chosen\"", "remove_tag = \"marked\""),
+        case("actions", "put_effect", &format!("{}[[effect]]\nname = \"small\"\nadd = {{ will = 1 }}\n[[effect]]\nname = \"big\"\nadd = {{ will = 2 }}\n", act("{ put_effect = \"small\" }")), "put_effect = \"small\"", "put_effect = \"big\""),
+        case("actions", "remove_effect", &format!("effects = [\"small\", \"big\"]\n{}[[effect]]\nname = \"small\"\nadd = {{ will = 1 }}\n[[effect]]\nname = \"big\"\nadd = {{ will = 2 }}\n", act("{ remove_effect = \"small\" }")), "remove_effect = \"small\"", "remove_effect = \"big\""),
+        case("actions", "add_profile", &format!("{}[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{{ tag = \"marked\" }}]\n[[profile]]\nname = \"wild\"\ntype = \"character\"\nparent = \"person\"\ntags = [{{ tag = \"chosen\" }}]\n", act("{ add_profile = \"calm\" }")), "add_profile = \"calm\"", "add_profile = \"wild\""),
+        case("actions", "degree", &format!("{}[[profile]]\nname = \"strong\"\ntype = \"character\"\nparent = \"person\"\neffects = [\"might\"]\n[[effect]]\nname = \"might\"\nadd = {{ will = 10 }}\n", act("{ add_profile = \"strong\", degree = 30 }")), "degree = 30", "degree = 60"),
+        case("actions", "remove_profile", &format!("profiles = [{{ name = \"calm\" }}, {{ name = \"wild\" }}]\n{}[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{{ tag = \"marked\" }}]\n[[profile]]\nname = \"wild\"\ntype = \"character\"\nparent = \"person\"\ntags = [{{ tag = \"chosen\" }}]\n", act("{ remove_profile = \"calm\" }")), "remove_profile = \"calm\"", "remove_profile = \"wild\""),
+        case("trigger", "when", &drill, "at_least = 1 }", "at_least = 1 }, { has = \"marked\" }"),
+        case("trigger", "chance", &drill, "wait_days = 3", "wait_days = 3\nchance = 0"),
+        case("trigger", "wait_days", &drill, "wait_days = 3", "wait_days = 5"),
+        case("when", "on", &link_and_act, "{ property = \"will\", at_least = 1 }", "{ on = \"place\", property = \"militarism\", at_least = 95 }"),
+        case("when", "property", &drill, "property = \"will\", at_least = 1", "property = \"karma\", at_least = 1"),
+        case("when", "at_least", &drill, "at_least = 1 }", "at_least = 22 }"),
+        case("when", "at_most", &act("{ change = \"will\", by = 5 }").replace("at_least = 1", "at_most = 99"), "at_most = 99", "at_most = 1"),
+        case("when", "has", &drill.replace("property = \"will\", at_least = 1", "lacks = \"marked\""), "lacks = \"marked\"", "has = \"marked\""),
+        case("when", "lacks", &drill, "{ property = \"will\", at_least = 1 }", "{ lacks = \"marked\" }, { has = \"marked\" }"),
+        case("link", "from", LINK, "from = \"militarism\"", "from = \"will\""),
+        case("link", "to", LINK, "to = \"anger\"", "to = \"militarism\""),
+        case("link", "sensitivity", LINK, "coefficient = 5", "coefficient = 5\nsensitivity = \"will\""),
+        case("link", "coefficient", LINK, "coefficient = 5", "coefficient = 6"),
+        case("link", "scope", LINK, "scope = \"contents\"", "scope = \"self\""),
+        case("link", "replaces_copy", "[[link]]\nname = \"echo\"\nfrom = \"militarism\"\nto = \"militarism\"\ncoefficient = 5\nscope = \"contents\"\n[[entity]]\nname = \"town\"\nprofile = \"place\"\nvalues = { militarism = 40 }\n[[entity]]\nname = \"street\"\nprofile = \"place\"\nhome = \"town\"\n", "from = \"militarism\"\nto = \"militarism\"", "replaces_copy = true\nfrom = \"militarism\"\nto = \"militarism\""),
+        case("entity", "profile", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n", "name = \"one\"\nprofile = \"person\"", "name = \"one\"\nprofile = \"veteran\""),
+        case("entity", "home", LINK, "home = \"district\"\nlocation = \"district\"", "location = \"district\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\n[[entity]]\nname = \"two\"\nprofile = \"person\"\nhome = \"far\""),
+        case("entity", "location", &act("{ on = \"place\", change = \"will\", by = 5 }"), "location = \"district\"\n", ""),
+        case("entity", "profiles", "[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n", "location = \"district\"", "location = \"district\"\nprofiles = [{ name = \"calm\" }]"),
+        case("entity", "effects", &worn("add = { will = 1 }"), "effects = [\"worn\"]", "effects = []"),
+        case("entity", "values", "", "values = { militarism = 90 }", "values = { militarism = 80 }"),
+        case("profiles", "name", "[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[profile]]\nname = \"wild\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"chosen\" }]\n[[entity]]\nname = \"two\"\nprofile = \"person\"\nprofiles = [{ name = \"calm\" }]\n", "profiles = [{ name = \"calm\" }]", "profiles = [{ name = \"wild\" }]"),
+        case("profiles", "degree", "profiles = [{ name = \"strong\", degree = 30 }]\n[[profile]]\nname = \"strong\"\ntype = \"character\"\nparent = \"person\"\neffects = [\"might\"]\n[[effect]]\nname = \"might\"\nadd = { will = 10 }\n", "degree = 30", "degree = 60"),
+    ]
+}
+
+// Fields that move nothing on purpose, and why.
+const EXEMPT: &[(&str, &str)] = &[
+    // Names only tell rows apart.
+    ("property", "name"),
+    ("tag", "name"),
+    ("profile_type", "name"),
+    ("profile_family", "name"),
+    ("profile", "name"),
+    ("effect", "name"),
+    ("link", "name"),
+    ("trigger", "name"),
+    ("entity", "name"),
+    // What a profile is made for: another one is refused with the file.
+    ("profile", "type"),
+    // Read when a mind changes body, which is not built.
+    ("property", "carried_by"),
+    // Families of profiles do not exclude each other yet (#72).
+    ("profile", "family"),
+    ("profile_family", "type"),
+];
+
+// What can be seen of the world over its first days.
+fn history(text: &str) -> String {
+    history_of(text, 30)
+}
+
+fn history_of(text: &str, days: usize) -> String {
+    let file = parse(text).unwrap_or_else(|error| panic!("badly written: {error}\n{text}"));
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    let mut seen = String::new();
+    for day in 0..=days as u64 {
+        if day > 0 {
+            let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+            region.beat(&catalog, now, 1).expect("a sound region");
+        }
+        for entity in region.entities() {
+            let name = entity.name.as_deref().unwrap_or_default();
+            write!(seen, "{day} {name}:").expect("written");
+            for property in catalog.properties() {
+                if let Ok(found) = region.resolve(&catalog, entity.id, property.id) {
+                    write!(seen, " {}={}", property.name, found.value).expect("written");
+                }
+            }
+            for tag in region.tags(&catalog, entity.id).expect("known") {
+                let row = catalog.tag(tag.tag).expect("a tag");
+                write!(seen, " {}/{:?}", row.name, tag.visibility).expect("written");
+            }
+            seen.push('\n');
+        }
+        writeln!(seen, "facts {}", region.facts().count()).expect("written");
+    }
+    seen
+}
+
+#[test]
+fn changes_the_world_with_every_setting() {
+    let mut still = Vec::new();
+    for case in cases() {
+        // The rows of a case go after the last entity, so that they can begin with its fields.
+        let before = format!("{BASE}{}", case.rows);
+        assert!(
+            before.contains(case.from),
+            "{}.{}: nothing to change",
+            case.table,
+            case.field
+        );
+        let after = before.replacen(case.from, case.to, 1);
+        // Shown only when the test fails, to name the case that was refused.
+        println!("{}.{}", case.table, case.field);
+        if history(&before) == history(&after) {
+            still.push(format!("{}.{}", case.table, case.field));
+        }
+    }
+
+    assert!(still.is_empty(), "changed without effect: {still:?}");
+}
+
+// The loader names what it expects when it meets a field it does not know.
+fn expected_fields(text: &str) -> BTreeSet<String> {
+    let error = parse(text).expect_err("an unknown field").to_string();
+    let (_, listed) = error.split_once("expected").expect("the fields are listed");
+    listed
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn has_a_case_for_every_field_of_the_files() {
+    let profile = "[[profile]]\nname = \"a\"\ntype = \"b\"\n";
+    let tables = [
+        ("rules", "[rules]\nzzz = 1\n".to_owned()),
+        ("property", "[[property]]\nzzz = 1\n".to_owned()),
+        ("tag", "[[tag]]\nzzz = 1\n".to_owned()),
+        ("profile_type", "[[profile_type]]\nzzz = 1\n".to_owned()),
+        ("profile_family", "[[profile_family]]\nzzz = 1\n".to_owned()),
+        ("profile", "[[profile]]\nzzz = 1\n".to_owned()),
+        (
+            "values",
+            format!("{profile}values = {{ x = {{ zzz = 1 }} }}\n"),
+        ),
+        ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
+        ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
+        (
+            "actions",
+            "[[effect]]\nname = \"a\"\nactions = [{ zzz = 1 }]\n".to_owned(),
+        ),
+        ("trigger", "[[trigger]]\nzzz = 1\n".to_owned()),
+        (
+            "when",
+            "[[trigger]]\nname = \"a\"\nwhen = [{ zzz = 1 }]\n".to_owned(),
+        ),
+        ("link", "[[link]]\nzzz = 1\n".to_owned()),
+        ("entity", "[[entity]]\nzzz = 1\n".to_owned()),
+        (
+            "profiles",
+            "[[entity]]\nname = \"a\"\nprofile = \"b\"\nprofiles = [{ zzz = 1 }]\n".to_owned(),
+        ),
+    ];
+    let mut covered: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for case in cases() {
+        covered
+            .entry(case.table)
+            .or_default()
+            .insert(case.field.to_owned());
+    }
+    for &(table, field) in EXEMPT {
+        covered.entry(table).or_default().insert(field.to_owned());
+    }
+
+    // A new table is noticed too: those nested in another are not listed at the top.
+    let nested = ["values", "tags", "actions", "when", "profiles"];
+    let top: BTreeSet<_> = tables
+        .iter()
+        .map(|(name, _)| (*name).to_owned())
+        .filter(|name| !nested.contains(&name.as_str()))
+        .collect();
+    assert_eq!(expected_fields("zzz = 1\n"), top);
+    for (table, text) in &tables {
+        assert_eq!(covered.get(table), Some(&expected_fields(text)), "{table}");
+    }
+}
+
+// A bar, a slow bar and a number of "one", with where they rest and where they stop.
+const KINDS: [(&str, i64, i64); 3] = [("anger", 0, 100), ("karma", 0, 100), ("will", 15, 1000)];
+
+// What "one" reads of a property after some days.
+fn after(rows: &str, property: &str, days: usize) -> String {
+    let seen = history_of(&format!("{BASE}{rows}"), days);
+    let line = seen.lines().rev().find(|line| line.contains(" one:"));
+    let (_, rest) = line
+        .expect("one is there")
+        .split_once(&format!(" {property}="))
+        .expect("its property");
+    rest.split(' ').next().expect("a value").to_owned()
+}
+
+#[test]
+fn moves_every_kind_of_property_by_an_effect_up_to_its_limit() {
+    for (property, rest, max) in KINDS {
+        let by = |points: i64| {
+            after(
+                &worn(&format!("add = {{ {property} = {points} }}")),
+                property,
+                0,
+            )
+        };
+
+        assert_eq!(by(20), (rest + 20).to_string(), "{property}");
+        assert_eq!(by(100_000), max.to_string(), "{property}");
+    }
+}
+
+#[test]
+fn moves_every_kind_of_property_by_a_link_up_to_its_limit() {
+    for (property, rest, max) in KINDS {
+        let by = |coefficient: i64| {
+            let link = LINK
+                .replace("to = \"anger\"", &format!("to = \"{property}\""))
+                .replace("coefficient = 5", &format!("coefficient = {coefficient}"));
+            after(&link, property, 2_000)
+        };
+
+        // The militarism of the district is at its fourth level.
+        assert_eq!(by(5), (rest + 20).to_string(), "{property}");
+        assert_eq!(by(5_000), max.to_string(), "{property}");
+    }
+}
+
+#[test]
+fn moves_every_kind_of_property_by_an_act_up_to_its_limit() {
+    for (property, rest, max) in KINDS {
+        let by = |points: i64| {
+            let deed = format!("{{ change = \"{property}\", by = {points}, lasting = true }}");
+            let rows = act(&deed).replace("wait_days = 3", "wait_days = 1000");
+            after(&rows, property, 2)
+        };
+
+        assert_eq!(by(20), (rest + 20).to_string(), "{property}");
+        assert_eq!(by(100_000), max.to_string(), "{property}");
+    }
+}
+
+#[test]
+fn moves_every_property_of_every_entity_of_the_trial_world() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/trial");
+    let mut file = content::read_folder(&folder).expect("the trial content");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let names: Vec<_> = catalog.properties().map(|p| p.name.clone()).collect();
+    for name in &names {
+        let effect = format!("[[effect]]\nname = \"more {name}\"\nadd = {{ \"{name}\" = 1 }}\n");
+        file.append(parse(&effect).expect("well written"));
+    }
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    let entities: Vec<_> = region.entities().map(|entity| entity.id).collect();
+
+    let mut moved = 0;
+    for id in entities {
+        for property in catalog.properties() {
+            let Ok(before) = region.resolve(&catalog, id, property.id) else {
+                continue;
+            };
+            let effect = catalog
+                .effects()
+                .find(|e| e.name == format!("more {}", property.name));
+            region
+                .add_effect(
+                    &catalog,
+                    id,
+                    effect.expect("made above").id,
+                    GameTime::START,
+                )
+                .expect("accepted");
+            let after = region
+                .resolve(&catalog, id, property.id)
+                .expect("still there");
+            assert!(after.value > before.value, "{}", property.name);
+            moved += 1;
+        }
+    }
+    assert!(moved > 0);
+}

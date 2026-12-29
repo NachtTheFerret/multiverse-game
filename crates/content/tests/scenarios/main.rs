@@ -2,6 +2,7 @@
 //! What must happen comes from the decisions of the owner and is written before running.
 //! They stay here to be replayed by the later steps.
 
+mod settings;
 mod step_1;
 mod step_2;
 mod world;

@@ -16,4 +16,5 @@ one already installed.
 
 Each step ends with scenarios, from simple to tangled (`crates/content/tests/scenarios`). Their
 expected results follow the decisions of the owner and are written before running; later steps
-replay them. A scenario of a rule not built yet is ignored with its reason.
+replay them. A scenario of a rule not built yet is ignored with its reason. `settings.rs` changes each field
+of the content files one by one: a new field needs its case there.
