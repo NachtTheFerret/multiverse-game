@@ -99,7 +99,7 @@ pub struct Region {
     // How much of each push that wears or worsens each entity has got used to.
     // Left out when empty, so that a world saved before it loads.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    habits: BTreeMap<(Id<Entity>, Id<Link>), Value>,
+    habits: BTreeMap<(Id<Entity>, Id<Link>), i64>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,

@@ -2,6 +2,10 @@
 //! own link, a small share stays, a push of the same theme wakes it a little, and how long it
 //! takes depends on the person.
 
+use sim::id::RegionId;
+use sim::photo;
+use sim::time::{GameTime, SECONDS_PER_DAY};
+
 use super::world::World;
 
 // A garrison one gets used to, and one who lives next to it.
@@ -113,4 +117,26 @@ fn gets_used_to_it_sooner_with_more_of_what_the_link_names() {
     let (strong, weak) = (anger_of_one_with(80), anger_of_one_with(-80));
 
     assert!(strong < weak - 5.0, "strong {strong}, weak {weak}");
+}
+
+#[test]
+fn keeps_what_one_is_used_to_across_a_save() {
+    let small = World::new(GARRISON);
+    let mut world = sim::world::World::new(1);
+    let region = world.region_mut(RegionId::default());
+    *region = small.region;
+    for day in 1..=100 {
+        let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+        region.beat(&small.catalog, now, 1).expect("a sound region");
+    }
+
+    let loaded = photo::load(&photo::take(&world)).expect("a world");
+
+    let next = |world: &sim::world::World| {
+        let mut region = world.regions().next().expect("one region").clone();
+        let now = GameTime::from_seconds(101 * SECONDS_PER_DAY);
+        region.beat(&small.catalog, now, 1).expect("a sound region");
+        photo::take_region(&region)
+    };
+    assert_eq!(next(&loaded), next(&world));
 }

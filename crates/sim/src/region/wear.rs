@@ -10,16 +10,20 @@ use crate::catalog::records::{Link, Property, PropertyKind, Rules, Stretch, Wear
 use crate::id::Id;
 use crate::value::Value;
 
-/// What the habits of an entity are kept under.
-pub(super) type Habits = BTreeMap<(Id<Entity>, Id<Link>), Value>;
+// A habit is counted a million times finer than a value: over centuries, a day of it is far less
+// than the smallest value, and rounding it up would wear a push out long before its time.
+const FINE: i64 = 1_000_000;
+
+/// What the habits of an entity are kept under, each in millionths of a thousandth.
+pub(super) type Habits = BTreeMap<(Id<Entity>, Id<Link>), i64>;
 
 impl Region {
     // The habit of each of these pushes, none yet counting as nothing.
-    pub(super) fn habits_of(&self, entity: Id<Entity>, pushes: &[(&Link, Value)]) -> Vec<Value> {
+    pub(super) fn habits_of(&self, entity: Id<Entity>, pushes: &[(&Link, Value)]) -> Vec<i64> {
         let kept = |link: &Link| self.habits.get(&(entity, link.id)).copied();
         pushes
             .iter()
-            .map(|&(link, _)| kept(link).unwrap_or(Value::ZERO))
+            .map(|&(link, _)| kept(link).unwrap_or(0))
             .collect()
     }
 
@@ -43,15 +47,15 @@ impl Region {
             let Some(wear) = &link.wear else { continue };
             let at = pushes.iter().position(|(pushing, _)| pushing.id == link.id);
             let had = self.habits.get(&(entity.id, link.id)).copied();
-            let had = had.unwrap_or(Value::ZERO);
+            let had = had.unwrap_or(0);
             // A push that stopped is one of nothing: it is forgotten day after day.
             let amount = at.map_or(Value::ZERO, |at| pushes[at].1);
-            if had == Value::ZERO && amount == Value::ZERO {
+            if had == 0 && amount == Value::ZERO {
                 continue;
             }
             let days = self.days(reading, rules, entity, wear)?;
             let habit = next_habit(had, amount, days, wear.recover_days);
-            if habit != Value::ZERO {
+            if habit != 0 {
                 habits.insert((entity.id, link.id), habit);
             }
             if let Some(at) = at {
@@ -118,26 +122,34 @@ fn days_for(rules: &Rules, days: u32, percent: i128, stretch: Stretch) -> u32 {
     u32::try_from(found.max(1)).unwrap_or(u32::MAX)
 }
 
+// A push in the unit of a habit. One past nine thousand million points is held there.
+fn fine(amount: Value) -> i64 {
+    let most = i64::MAX / FINE;
+    amount.thousandths().clamp(-most, most) * FINE
+}
+
 // One day of the habit towards the push: getting used to a stronger one takes `days`, forgetting
 // takes `recover`. A step is never rounded to nothing, so that it arrives.
-fn next_habit(habit: Value, amount: Value, days: u32, recover: u32) -> Value {
-    let (had, pushed) = (habit.thousandths(), amount.thousandths());
-    let gap = pushed.saturating_sub(had);
-    let stronger = had == 0 || (had.signum() == pushed.signum() && pushed.abs() > had.abs());
+fn next_habit(habit: i64, amount: Value, days: u32, recover: u32) -> i64 {
+    let pushed = fine(amount);
+    let gap = pushed.saturating_sub(habit);
+    let stronger = habit == 0 || (habit.signum() == pushed.signum() && pushed.abs() > habit.abs());
     let span = u64::from(if stronger { days } else { recover });
     let step = gap.unsigned_abs().div_ceil(span);
     let step = i64::try_from(step).expect("no more than the gap");
-    Value::from_thousandths(had + step * gap.signum())
+    habit + step * gap.signum()
 }
 
 /// What getting used to them adds to each push, or takes away, from the habits of the day.
-pub(super) fn worn(rules: &Rules, pushes: &[(&Link, Value)], habits: &[Value]) -> Vec<Value> {
+pub(super) fn worn(rules: &Rules, pushes: &[(&Link, Value)], habits: &[i64]) -> Vec<Value> {
     // In the direction of its push: how much of it is old, and how that changes it.
     let old: Vec<i128> = pushes
         .iter()
         .zip(habits)
         .map(|(&(link, amount), &habit)| {
-            let (pushed, habit) = (amount.thousandths(), habit.thousandths());
+            // Read to the nearest thousandth, so that a habit all but arrived counts as whole.
+            let nearest = habit.saturating_add(FINE / 2 * habit.signum()) / FINE;
+            let (pushed, habit) = (amount.thousandths(), nearest);
             if link.wear.is_none() || pushed.signum() != habit.signum() {
                 return 0;
             }
@@ -161,9 +173,11 @@ pub(super) fn worn(rules: &Rules, pushes: &[(&Link, Value)], habits: &[Value]) -
             let others: i128 = pushes
                 .iter()
                 .enumerate()
-                .filter(|&(other, (link, _))| {
+                .filter(|&(other, (link, pushing))| {
                     let theme = link.wear.as_ref().and_then(|it| it.theme.as_ref());
-                    other != at && wear.theme.is_some() && theme == wear.theme.as_ref()
+                    // One that pushes the other way soothes: it wakes nothing.
+                    let along = pushing.thousandths().signum() == amount.thousandths().signum();
+                    other != at && along && wear.theme.is_some() && theme == wear.theme.as_ref()
                 })
                 .map(|(other, _)| new[other])
                 .sum();

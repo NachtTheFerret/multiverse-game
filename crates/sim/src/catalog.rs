@@ -530,6 +530,12 @@ impl Catalog {
         }
         if let Some(rules) = &self.rules {
             let [least, most] = rules.days_ratio;
+            // Past a hundred times its push, sums of pushes could overflow.
+            if rules.most_lasting > 10_000 {
+                return Err(CatalogError::Rules(
+                    "a push gets at most a hundred times worse",
+                ));
+            }
             if rules.revive > 100 {
                 return Err(CatalogError::Rules("a woken share goes up to 100 %"));
             }

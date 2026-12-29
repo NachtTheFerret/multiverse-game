@@ -27,10 +27,13 @@ flowchart TB
 - Each day the habit goes towards the push by one part in `days`, in `recover_days` when the push
   drops. It is never rounded to nothing, so it arrives.
 - Felt = push + (lasting - 100) % of the old part + what is woken. Only what was worn is woken,
-  by `revive` percent of what is new in the other pushes of the theme on the same property.
+  by `revive` percent of what is new in the other pushes of the theme on the same property that
+  go the same way: one that soothes wakes nothing.
 - `days` is divided or multiplied by the value of the property: a number against its reference, a
   bar by the factor of its segment, within `days_ratio`.
-- The habit is in the region, so it is saved with the world. A world saved before loads.
+- The habit is in the region, so it is saved with the world, a million times finer than a value
+  so that a push can take centuries. A world saved before loads; an older program would load a
+  newer one and forget its habits.
 
 ## Rejected
 

@@ -47,23 +47,50 @@ fn link(number: u64, lasting: Option<u16>, theme: Option<&str>) -> Link {
     }
 }
 
+// The days until 95 % of a push is got used to.
+fn days_to_get_used(push: Value, days: u32) -> u32 {
+    let mut habit = 0;
+    let mut passed = 0;
+    while habit < fine(push) / 100 * 95 {
+        habit = next_habit(habit, push, days, days);
+        passed += 1;
+    }
+    passed
+}
+
 #[test]
 fn gets_used_to_a_push_and_arrives() {
-    let mut habit = Value::ZERO;
+    let mut habit = 0;
     for _ in 0..2_000 {
         habit = next_habit(habit, points(40), 60, 180);
     }
 
-    assert_eq!(habit, points(40));
+    assert_eq!(habit / FINE, points(40).thousandths());
+}
+
+// Three times `days`, over two months as over a thousand years.
+#[test]
+fn takes_three_times_its_days_however_long_they_are() {
+    for days in [60, 36_400, 364_000] {
+        for push in [points(1), points(40)] {
+            let passed = days_to_get_used(push, days);
+
+            let expected = days * 3;
+            assert!(
+                passed.abs_diff(expected) <= expected / 50,
+                "{days} days: {passed}"
+            );
+        }
+    }
 }
 
 #[test]
 fn takes_longer_to_forget_than_to_get_used() {
-    let used = next_habit(Value::ZERO, points(36), 60, 180);
-    let forgotten = next_habit(points(36), Value::ZERO, 60, 180);
+    let used = next_habit(0, points(36), 60, 180);
+    let forgotten = next_habit(fine(points(36)), Value::ZERO, 60, 180);
 
-    assert_eq!(used, Value::from_thousandths(600));
-    assert_eq!(forgotten, points(36).minus(Value::from_thousandths(200)));
+    assert_eq!(used, fine(points(36)) / 60);
+    assert_eq!(forgotten, fine(points(36)) - fine(points(36)) / 180);
 }
 
 #[test]
@@ -76,7 +103,7 @@ fn leaves_of_an_old_push_what_lasts_and_makes_one_that_worsens_grow() {
         (&plain, points(25)),
     ];
 
-    let added = worn(&rules(), &pushes, &[points(40), points(10), Value::ZERO]);
+    let added = worn(&rules(), &pushes, &[fine(points(40)), fine(points(10)), 0]);
 
     assert_eq!(added, [points(-24), points(15), Value::ZERO]);
 }
@@ -85,7 +112,7 @@ fn leaves_of_an_old_push_what_lasts_and_makes_one_that_worsens_grow() {
 fn keeps_a_push_the_other_way_in_its_direction() {
     let soothing = link(1, Some(50), None);
 
-    let added = worn(&rules(), &[(&soothing, points(-10))], &[points(-10)]);
+    let added = worn(&rules(), &[(&soothing, points(-10))], &[fine(points(-10))]);
 
     assert_eq!(added, [points(5)]);
 }
@@ -95,7 +122,7 @@ fn wakes_a_worn_push_a_little_when_one_of_its_theme_is_new() {
     let army = link(1, Some(40), Some("war"));
     let war = link(2, Some(100), Some("war"));
     let hunger = link(3, Some(100), Some("food"));
-    let habits = [points(40), Value::ZERO];
+    let habits = [fine(points(40)), 0];
     let mut rules = rules();
     rules.revive = 10;
 
@@ -108,6 +135,17 @@ fn wakes_a_worn_push_a_little_when_one_of_its_theme_is_new() {
 
     assert_eq!(by_war, [points(-21), Value::ZERO]);
     assert_eq!(by_hunger, [points(-24), Value::ZERO]);
+}
+
+#[test]
+fn wakes_nothing_when_the_new_push_soothes() {
+    let army = link(1, Some(40), Some("war"));
+    let truce = link(2, Some(100), Some("war"));
+    let pushes = [(&army, points(40)), (&truce, points(-30))];
+
+    let added = worn(&rules(), &pushes, &[fine(points(40)), 0]);
+
+    assert_eq!(added, [points(-24), Value::ZERO]);
 }
 
 #[test]
