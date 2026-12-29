@@ -1,13 +1,7 @@
 //! What a region says at one moment, each thing worked out once: who is where, and what was
 //! already read. Nothing in the region changes while it lives.
 
-#![expect(
-    clippy::disallowed_types,
-    reason = "a map looked up and never walked: its order says nothing, and a day needs it fast"
-)]
-
-use std::collections::{BTreeMap, HashMap};
-use std::hash::{BuildHasherDefault, Hasher};
+use std::collections::BTreeMap;
 
 use super::effects::ActiveEffect;
 use super::entity::Entity;
@@ -19,26 +13,6 @@ use crate::value::Value;
 
 /// The intensities of a crowd: their total, in thousandths, and how many there are.
 pub(super) type Crowd = (i64, i64);
-
-// Identifiers are counters: spreading their bits is enough, and far cheaper than the default.
-#[derive(Default)]
-pub(super) struct Spread(u64);
-
-impl Hasher for Spread {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-
-    fn write(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.write_u64(u64::from(byte));
-        }
-    }
-
-    fn write_u64(&mut self, number: u64) {
-        self.0 = (self.0.rotate_left(5) ^ number).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    }
-}
 
 /// What a day needs of a resolved value.
 #[derive(Debug, Clone, Copy)]
@@ -58,7 +32,7 @@ pub(super) struct Reading<'a> {
     // Who lives in or is at each entity: nothing is inside itself.
     pub(super) inside: BTreeMap<Id<Entity>, Vec<Id<Entity>>>,
 
-    rows: HashMap<Id<Entity>, usize, BuildHasherDefault<Spread>>,
+    rows: BTreeMap<Id<Entity>, usize>,
     // The row asked for last: the same entity is often asked again.
     last: Option<(Id<Entity>, usize)>,
     columns: BTreeMap<Id<Property>, usize>,
@@ -90,7 +64,7 @@ impl<'a> Reading<'a> {
             catalog,
             at,
             inside,
-            rows: HashMap::default(),
+            rows: BTreeMap::new(),
             last: None,
             columns: catalog.properties().map(|p| p.id).zip(0..).collect(),
             found: Vec::new(),

@@ -15,7 +15,7 @@ fn points(points: i64) -> Value {
     Value::from_points(points).expect("a small number of points")
 }
 
-// Property 1 gives intensity, 2 receives, 3 is how much one cares. Places lack property 3.
+// Properties 1 and 3 give intensity, 2 receives, 3 is also how much one cares. Places lack 3.
 fn catalog() -> Catalog {
     let property = |number: u64| Property {
         id: id(number),
@@ -49,10 +49,14 @@ fn catalog() -> Catalog {
         Scope::Contacts,
         Scope::Container,
     ];
-    let links = scopes.iter().zip(1..).map(|(&scope, number)| Link {
+    // Two properties give intensity, so that a crowd of one is not taken for the other's.
+    let both = [1, 3]
+        .into_iter()
+        .flat_map(|from| scopes.map(|scope| (from, scope)));
+    let links = both.zip(1..).map(|((from, scope), number)| Link {
         id: id(number),
         name: format!("l{number}"),
-        intensity_property_id: id(1),
+        intensity_property_id: id(from),
         sensitivity_property_id: Some(id(3)),
         changed_property_id: id(2),
         coefficient: points(number.cast_signed()),
@@ -200,7 +204,8 @@ fn leaves_out_of_a_crowd_who_lost_the_property_after_birth() {
         .amounts(row, id(2), &mut amounts)
         .expect("a sound region");
 
-    // Its own link and the one from its place: the only one around has nothing to give.
+    // Of the first property, only its own and the one from its place; of the second, also the
+    // one from the person around.
     let named = region.pushes(&catalog, one, id(2)).expect("a sound region");
-    assert_eq!((amounts.len(), named.len()), (2, 2));
+    assert_eq!((amounts.len(), named.len()), (5, 5));
 }
