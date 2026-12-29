@@ -8,7 +8,7 @@ use sim::catalog::Catalog;
 use sim::catalog::records::PropertyKind;
 use sim::id::{Id, RegionId};
 use sim::region::Region;
-use sim::region::entity::Entity;
+use sim::region::entity::{Entity, Fact};
 use sim::world::World;
 
 use super::CompareError;
@@ -127,9 +127,7 @@ fn live(
 ) -> Result<(), CompareError> {
     // The last day each bar was near zero, for each objective that times a rise.
     let mut calm: BTreeMap<(usize, Place), u64> = BTreeMap::new();
-    // The members of each group who did each act, as told by its facts so far.
-    let mut told = BTreeMap::new();
-    let mut by_members: BTreeMap<(Id<Entity>, String), u64> = BTreeMap::new();
+    let mut groups = GroupActs::default();
     let per_year = catalog
         .rules()
         .map_or(DAYS_PER_YEAR, |rules| rules.days_per_year);
@@ -196,26 +194,52 @@ fn live(
                 continue;
             };
             if let Some(members) = fact.members {
-                let had = told.insert(fact.id, members).unwrap_or(0);
-                let key = (fact.actor_id, act.name.clone());
-                *by_members.entry(key).or_default() += u64::from(members - had);
+                groups.note(fact.id, fact.actor_id, &act.name, members);
             } else {
                 let key = (name(region, fact.actor_id), act.name.clone());
                 *measures.acts.entry(key).or_default() += 1;
             }
         }
     }
-    // A group has acted as many times as one of its members did on average.
     if let Some(region) = world.region(RegionId::default()) {
-        for ((actor, act), members) in by_members {
+        for (actor, act, members) in groups.done() {
             let Some(group) = region.group(actor) else {
                 continue;
             };
-            let times = members / u64::from(group.headcount);
-            *measures.acts.entry((name(region, actor), act)).or_default() += times;
+            let key = (name(region, actor), act);
+            *measures.acts.entry(key).or_default() += times(members, group.headcount);
         }
     }
     Ok(())
+}
+
+// The members of each group who did each act, as its facts tell them.
+#[derive(Default)]
+struct GroupActs {
+    // How many each fact had told the last time it was read.
+    told: BTreeMap<Id<Fact>, u32>,
+    members: BTreeMap<(Id<Entity>, String), u64>,
+}
+
+impl GroupActs {
+    // Read again each day: only those the fact gained since are new.
+    fn note(&mut self, fact: Id<Fact>, actor: Id<Entity>, act: &str, members: u32) {
+        let had = self.told.insert(fact, members).unwrap_or(0);
+        let done = self.members.entry((actor, act.to_owned())).or_default();
+        *done += u64::from(members.saturating_sub(had));
+    }
+
+    fn done(self) -> impl Iterator<Item = (Id<Entity>, String, u64)> {
+        self.members
+            .into_iter()
+            .map(|((actor, act), members)| (actor, act, members))
+    }
+}
+
+// How many times a group has acted: as many as one of its members did on average, counted whole
+// upwards so that what a few of them did is not lost.
+fn times(members: u64, headcount: u32) -> u64 {
+    members.div_ceil(u64::from(headcount.max(1)))
 }
 
 // Notes what the objectives ask of one day of one bar, its value in thousandths.

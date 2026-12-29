@@ -185,6 +185,25 @@ fn spreads_the_members_around_the_rest_of_the_group() {
 }
 
 #[test]
+fn tells_where_each_temperament_rests_and_where_it_is_today() {
+    let (mut region, catalog, group) = group(100);
+    region
+        .spread(&catalog, group, id(ANGER), &segments(&[(2, 40)]))
+        .expect("a group on a bar");
+
+    let temperaments = region
+        .temperaments(&catalog, group, id(ANGER))
+        .expect("a group on a bar");
+
+    let told: Vec<_> = temperaments
+        .iter()
+        .map(|each| (each.count, each.rest, each.now))
+        .collect();
+    let at = |segment| middle(&rules(), segment);
+    assert_eq!(told, [(60, at(0), at(0)), (40, at(2), at(2))]);
+}
+
+#[test]
 fn counts_everyone_at_the_value_of_the_group_when_all_are_alike() {
     let (mut region, catalog, group) = group(40);
     region

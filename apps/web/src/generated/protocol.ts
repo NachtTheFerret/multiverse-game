@@ -162,7 +162,7 @@ export type PartialEffectView = {
  */
 name: string, 
 /**
- * The percentage of the members who have it, to one decimal.
+ * The percentage of the members who have it, to two decimals.
  */
 percent: string, };
 

@@ -467,6 +467,6 @@ fn shows_how_a_group_differs_and_what_only_a_part_of_it_has() {
     };
     assert_eq!(
         (ward.name.as_str(), ward.percent.as_str()),
-        ("ward", "12.5")
+        ("ward", "12.50")
     );
 }

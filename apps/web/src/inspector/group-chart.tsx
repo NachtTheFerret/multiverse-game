@@ -26,7 +26,7 @@ export function GroupChart({ name, bar, bounds, average }: Props) {
       </div>
       <div className="spread-ends">
         <span>{shown(bounds[0])}</span>
-        <span>{labels.calm}</span>
+        <span>{labels.middle}</span>
         <span>{shown(bounds[1])}</span>
       </div>
       <p className="muted">{labels.average(shown(average))}</p>

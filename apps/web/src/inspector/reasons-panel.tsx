@@ -102,7 +102,7 @@ export function Reasons({ view, value, today }: Props) {
         <section className="step">
           <h3>{labels.temperaments(today)}</h3>
           {temperaments.map((each) => (
-            <div key={each.rest}>
+            <div key={`${each.rest} ${each.count} ${each.now}`}>
               {labels.temperament(each.count, shown(each.rest), shown(each.now))}
             </div>
           ))}

@@ -57,13 +57,14 @@ export const labels = {
   journal: "Journal des faits",
   quiet: "Il ne s'est encore rien passé.",
   groupOf: (count: number) => `groupe de ${count.toLocaleString("fr-FR")}`,
-  members: (count: number) => `${count.toLocaleString("fr-FR")} membres`,
+  members: (count: number) => `${count.toLocaleString("fr-FR")} membre${count > 1 ? "s" : ""}`,
   count: (count: number) => count.toLocaleString("fr-FR"),
-  acts: (count: number) => `${count.toLocaleString("fr-FR")} passages à l'acte`,
+  acts: (count: number) =>
+    `${count.toLocaleString("fr-FR")} passage${count > 1 ? "s" : ""} à l'acte`,
   spread: (property: string) => `${property} : combien de membres dans chaque segment`,
   spreadSaid: (property: string, counts: number[]) =>
     `${property}, membres par segment : ${counts.join(", ")}`,
-  calm: "calme",
+  middle: "neutre",
   partialEffects: "Effets sur une part",
   ofTheGroup: (percent: string) => `${percent} % du groupe`,
   average: (value: string) => `Moyenne : ${value}`,

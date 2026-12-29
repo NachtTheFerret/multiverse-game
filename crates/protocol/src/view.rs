@@ -84,7 +84,7 @@ pub struct GroupView {
 pub struct PartialEffectView {
     /// Its name.
     pub name: String,
-    /// The percentage of the members who have it, to one decimal.
+    /// The percentage of the members who have it, to two decimals.
     pub percent: String,
 }
 
@@ -318,11 +318,11 @@ fn group_view(region: &Region, catalog: &Catalog, id: Id<Entity>) -> Option<Grou
         .into_iter()
         .filter(|effect| effect.held < ALL_MEMBERS)
         .filter_map(|effect| {
-            // Tenths of a percent, from a share in millionths.
-            let tenths = effect.held / (ALL_MEMBERS / 1_000);
+            // Hundredths of a percent, from a share in millionths.
+            let hundredths = effect.held / (ALL_MEMBERS / 10_000);
             Some(PartialEffectView {
                 name: catalog.effect(effect.effect)?.name.clone(),
-                percent: format!("{}.{}", tenths / 10, tenths % 10),
+                percent: format!("{}.{:02}", hundredths / 100, hundredths % 100),
             })
         });
     Some(GroupView {

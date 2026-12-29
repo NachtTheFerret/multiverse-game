@@ -87,3 +87,18 @@ fn marks_the_days_far_from_zero_and_the_fastest_rise() {
     // Two days at 95 or beyond; the fastest rise is the one from -5 to -99.
     assert_eq!(series.marks, [(0, 2), (1, 1)].into());
 }
+
+#[test]
+fn counts_each_member_of_a_group_once_across_the_days_of_its_facts() {
+    let id = |counter| Id::new(RegionId::default(), counter);
+    let group = Id::new(RegionId::default(), 1);
+    let mut acts = GroupActs::default();
+
+    for (fact, members) in [(1, 10), (1, 10), (1, 30), (2, 200)] {
+        acts.note(id(fact), group, "riot", members);
+    }
+
+    let done: Vec<_> = acts.done().collect();
+    assert_eq!(done, [(group, "riot".to_owned(), 230)]);
+    assert_eq!([times(230, 100), times(200, 100), times(1, 100)], [3, 2, 1]);
+}

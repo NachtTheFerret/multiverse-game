@@ -46,4 +46,4 @@ bound. An act, a property or an entity it names that the content does not have i
 | `spread` | `property`, `of`, `at_least` | the averages over the run of those named are that far apart |
 | `swing` | `property`, `of`, `at_least` | the yearly average of each of them still changes by that much in the second half |
 
-A group counts as one, and has done an act as many times as one of its members did it on average.
+A group counts as one, and has done an act as many times as one of its members did it on average, counted whole upwards.
