@@ -1074,3 +1074,68 @@ fn refuses_an_accepted_risk_past_a_hundred_percent() {
 
     assert!(compile(&file, &mut IdBook::default()).is_err());
 }
+
+// The same world, where ships push at one metre a second each second and take ten minutes to
+// turn round.
+fn with_thrust(more: &str) -> Played {
+    let world = world()
+        .replace(
+            "sorting_days = 1",
+            "sorting_days = 1\nacceleration = \"push\"\nturn = \"turn\"",
+        )
+        .replace(
+            r#"properties = ["speed", "anger"]"#,
+            r#"properties = ["speed", "anger", "push", "turn"]"#,
+        )
+        .replace(
+            "values = { speed = { base = 1000 } }",
+            "values = { speed = { base = 1000 }, push = { base = 1 }, turn = { base = 600 } }",
+        );
+    let numbers: String = ["push", "turn"]
+        .iter()
+        .map(|name| {
+            format!(
+                "[[property]]\nname = \"{name}\"\nkind = \"number\"\ncarried_by = \"body\"\n\
+                 min = 0\nmax = 1000\nspeed = 1000\n"
+            )
+        })
+        .collect();
+    let file = parse(&[&world, &numbers, more].concat()).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    Played { catalog, region }
+}
+
+// 1 000 km/h is reached in 278 seconds, which pushing and braking add to the way, turn aside.
+const THRUST: u64 = 278 + 600;
+
+#[test]
+fn pushes_coasts_turns_round_and_brakes() {
+    let mut played = with_thrust("");
+    let mut plain = Played::new();
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+    plain.send("ship", "east", 0).expect("a free way");
+
+    assert_eq!(lasts, CROSSING + THRUST);
+    // Still pushing, it is half as far as at full speed from the start.
+    let pushed = played.x("ship", 278) - played.x("ship", 0);
+    let flown = plain.x("ship", 278) - plain.x("ship", 0);
+    assert!((flown / 2 - pushed).abs() <= 300, "{pushed} of {flown}");
+    assert_eq!(played.x("ship", lasts - 1), played.x("ship", lasts));
+}
+
+#[test]
+fn pushes_and_brakes_along_a_way_that_zones_slow() {
+    let zone = "[[zone]]\naround = \"star\"\nouter = 30000\npace = 50\n";
+    let mut played = with_thrust(zone);
+    let mut plain = around_star("outer = 30000\npace = 50");
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+    let without = plain.send("ship", "east", 0).expect("a free way");
+
+    assert_eq!(lasts, without + THRUST);
+    let middle = played.x("ship", lasts / 2);
+    assert!((middle - plain.x("ship", without / 2)).abs() < 1_000_000);
+}

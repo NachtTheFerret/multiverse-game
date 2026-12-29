@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use sim::catalog::records::{
-    Effect, Link, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag, ProfileType,
-    Property, PropertyRule, Rules, Tag, Trigger, Wear,
+    Effect, Handling, Link, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
+    ProfileType, Property, PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -248,6 +248,10 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
 
 fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
     let value = |number| points("rules", number);
+    let number = |name: &Option<String>| {
+        let found = |name| book.properties.find("rules", "property", name);
+        name.as_deref().map(found).transpose()
+    };
     let [lowest, highest] = entry.bar;
     Ok(Rules {
         bar: [value(lowest)?, value(highest)?],
@@ -258,11 +262,12 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             .collect::<Result<_, _>>()?,
         accepted_risk: entry.accepted_risk,
         days_per_year: entry.days_per_year,
-        speed_property_id: entry
-            .speed
-            .as_ref()
-            .map(|name| book.properties.find("rules", "property", name))
-            .transpose()?,
+        speed_property_id: number(&entry.speed)?,
+        handling: Handling {
+            acceleration: number(&entry.acceleration)?,
+            front_braking: number(&entry.front_braking)?,
+            turn: number(&entry.turn)?,
+        },
         resistance: value(entry.resistance)?,
         // A percent is ten thousandths.
         reactions: entry

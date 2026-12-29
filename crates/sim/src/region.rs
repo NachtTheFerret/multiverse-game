@@ -25,6 +25,7 @@ mod gained;
 mod group;
 mod habit;
 mod merge;
+pub(crate) mod motion;
 mod orbit;
 mod outlook;
 mod pace;
@@ -55,6 +56,7 @@ type Pending = (
 pub use access::{Access, Way};
 pub use effects::{ALL_MEMBERS, ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use group::{Group, Part, Temperament};
+pub use motion::Phases;
 pub use orbit::{Orbit, Position};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
