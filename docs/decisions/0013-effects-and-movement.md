@@ -44,3 +44,5 @@ flowchart TB
 - Reading a value walks the effects of the entity. To be timed against the step 0 threshold.
 - A place pushed by its town through a link stops copying that value from it, so it is not
   counted twice.
+- A value that keeps turning back loses pace (`turn_keeps`), so that returns weaken: the swing
+  narrows to a small slow wobble, not to nothing, because links read whole levels.

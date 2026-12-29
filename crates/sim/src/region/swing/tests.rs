@@ -1,0 +1,84 @@
+use super::*;
+use crate::catalog::Rows;
+use crate::catalog::records::Rules;
+
+fn points(points: i64) -> Value {
+    Value::from_points(points).expect("a small number of points")
+}
+
+fn catalog() -> Catalog {
+    Catalog::new(Rows {
+        rules: Some(Rules {
+            levels: [points(16), points(46), points(71), points(89)],
+            resistance: points(125),
+            reactions: [0; 9],
+            max_intensity: 4,
+            max_sensitivity: 2,
+            turn_keeps: 50,
+            slowest: 20,
+            calm_days: 5,
+        }),
+        ..Rows::default()
+    })
+    .expect("a sound catalogue")
+}
+
+// The pace after each day heading that way.
+fn paces(days: &[(u64, i64)]) -> Vec<u16> {
+    let catalog = catalog();
+    let mut swing = None;
+    days.iter()
+        .map(|&(day, way)| {
+            let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+            // The targets swing within one band.
+            swing = turn(&catalog, swing, way.signum(), points(way), now);
+            swing.map_or(0, |swing| swing.pace)
+        })
+        .collect()
+}
+
+#[test]
+fn loses_pace_at_each_turn_back_down_to_the_least() {
+    let days = [(1, 5), (2, 4), (3, -5), (4, 5), (5, -5), (6, 5)];
+
+    assert_eq!(paces(&days), [1000, 1000, 1000, 500, 250, 200]);
+}
+
+#[test]
+fn keeps_its_pace_while_it_goes_one_way_or_stays() {
+    assert_eq!(
+        paces(&[(1, 0), (2, 5), (3, 0), (4, 5)]),
+        [0, 1000, 1000, 1000]
+    );
+}
+
+#[test]
+fn has_its_pace_again_after_days_without_moving() {
+    // Still for five days is not calm yet, for six it is: the next turns cost nothing again.
+    let days = [(1, 5), (2, -5), (3, 5), (8, 0), (9, 0), (10, -5), (11, 5)];
+    let still = [(1, 5), (2, -5), (3, 5), (8, -5), (14, 5), (15, -5), (16, 5)];
+
+    assert_eq!(paces(&days), [1000, 1000, 500, 500, 1000, 1000, 500]);
+    assert_eq!(paces(&still), [1000, 1000, 500, 250, 1000, 500, 250]);
+}
+
+#[test]
+fn moves_by_the_pace_that_is_left() {
+    let swing = Swing {
+        way: 1,
+        moved: GameTime::START,
+        turned: false,
+        pace: 250,
+        low: points(0),
+        high: points(0),
+    };
+
+    assert_eq!(swing.slowed(points(4)), points(1));
+}
+
+#[test]
+fn has_its_pace_again_for_a_target_it_has_not_seen_lately() {
+    let days = [(1, 5), (2, -5), (3, 5), (4, -5), (5, -80), (6, -80)];
+
+    assert_eq!(paces(&days), [1000, 1000, 500, 250, 1000, 1000]);
+}

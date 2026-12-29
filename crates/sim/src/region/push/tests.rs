@@ -11,6 +11,9 @@ fn rules() -> Rules {
         reactions: [-2_000, -1_500, -1_000, -500, 0, 500, 1_000, 1_500, 2_000],
         max_intensity: 4,
         max_sensitivity: 2,
+        turn_keeps: 70,
+        slowest: 10,
+        calm_days: 20,
     }
 }
 

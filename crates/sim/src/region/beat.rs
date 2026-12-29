@@ -2,6 +2,7 @@
 //! that are over end, then every value takes one step towards its target.
 
 use super::entity::OwnValue;
+use super::swing;
 use super::{EntityError, Region};
 use crate::catalog::records::PropertyKind;
 use crate::catalog::{Catalog, Limits};
@@ -34,11 +35,23 @@ impl Region {
                     // Not the limits of the moment: an effect that narrows them changes what is
                     // read, never what is stored.
                     .clamp(found.reach.0, found.reach.1);
-                let next = step(catalog, property.kind, found.moment, target, found.limits);
-                moves.push((key, next, found.rest));
+                let swing = self.swings.get(&key).copied();
+                let way = target.minus(found.moment).thousandths().signum();
+                let swing = swing::turn(catalog, swing, way, target, now);
+                let mut limits = found.limits;
+                if let Some(swing) = swing {
+                    limits.speed = swing.slowed(limits.speed);
+                }
+                let next = step(catalog, property.kind, found.moment, target, limits);
+                moves.push((key, next, found.rest, swing));
             }
         }
-        for (key, next, rest) in moves {
+        for (key, next, rest, swing) in moves {
+            if let Some(swing) = swing
+                && self.swings.insert(key, swing) != Some(swing)
+            {
+                self.saved = false;
+            }
             let base = self.values.get(&key).and_then(|own| own.base);
             let before = self.values.get(&key).map(|own| own.value);
             // A value is only kept when it differs from the resting one.

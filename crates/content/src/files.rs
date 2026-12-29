@@ -271,6 +271,27 @@ pub struct RulesEntry {
     pub max_intensity: u8,
     /// The most a number makes one react.
     pub max_sensitivity: u8,
+    /// The pace, in percent, kept at each close turn back.
+    #[serde(default = "turn_keeps")]
+    pub turn_keeps: u8,
+    /// The least pace, in percent.
+    #[serde(default = "slowest")]
+    pub slowest: u8,
+    /// Calm days that give the pace back.
+    #[serde(default = "calm_days")]
+    pub calm_days: u16,
+}
+
+fn turn_keeps() -> u8 {
+    70
+}
+
+fn slowest() -> u8 {
+    1
+}
+
+fn calm_days() -> u16 {
+    60
 }
 
 /// One action. Exactly one of the deeds is written.
