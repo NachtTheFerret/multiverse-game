@@ -381,6 +381,9 @@ pub struct RulesEntry {
     /// The most two groups that make one differ, in points of percent.
     #[serde(default = "Rules::default_merge_gap")]
     pub merge_gap: u8,
+    /// The most who count in the same act on the same target in a day.
+    #[serde(default = "Rules::default_most_acting")]
+    pub most_acting: u16,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,

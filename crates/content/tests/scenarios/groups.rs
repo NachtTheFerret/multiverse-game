@@ -403,3 +403,82 @@ fn keeps_the_change_an_act_of_a_group_makes_for_good() {
     // A tag is of the whole group, which did not all take part.
     assert!(!world.tags("crowd").contains(&"wolf"));
 }
+
+fn officiants(name: &str, count: u32) -> String {
+    let many = if count > 1 {
+        format!("headcount = {count}\n")
+    } else {
+        String::new()
+    };
+    person(
+        name,
+        &format!("profiles = [{{ name = \"vampire\" }}]\n{many}"),
+    )
+}
+
+// The anger of a bystander after two vigils of those given, each soothing those present.
+fn soothed(vigil: &[(&str, u32)], most: u16) -> f64 {
+    after_vigils(vigil, most, "on = \"present\", change = \"anger\", by = -1")
+        .number("bystander", "anger")
+}
+
+// The world after two days of vigils, each doing that.
+fn after_vigils(vigil: &[(&str, u32)], most: u16, action: &str) -> World {
+    let rows = [
+        district(0),
+        person("bystander", ""),
+        vigil.iter().map(|&(name, count)| officiants(name, count)).collect(),
+        format!("[[effect]]\nname = \"calming\"\nactions = [{{ {action} }}]\n"),
+        "[[profile_type]]\nname = \"act\"\nproperties = []\n[[profile]]\nname = \"act\"\ntype = \"act\"\n\
+         [[profile]]\nname = \"vigil\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"faithful\"\neffects = [\"calming\"]\n\
+         [[trigger]]\nname = \"faithful\"\nwhen = [{ has = \"vampire\" }]\nchance = 100\nwait_days = 1\n"
+            .to_owned(),
+    ]
+    .concat();
+    let rule = format!("resistance = 125\nmost_acting = {most}");
+    let mut world = World::with_rules(&rows, &[("resistance = 125", &rule)]);
+    world.pass_days(2);
+    world
+}
+
+#[test]
+fn weighs_a_group_act_on_others_as_that_many_people_whether_split_or_not() {
+    let three = soothed(&[("a", 1), ("b", 1), ("c", 1)], 10);
+
+    assert!(three < soothed(&[("a", 1)], 10));
+    assert_eq!(soothed(&[("crowd", 3)], 10), three);
+    assert_eq!(soothed(&[("crowd", 2), ("other", 1)], 10), three);
+}
+
+#[test]
+fn counts_no_more_in_an_act_than_the_world_allows() {
+    let ten = soothed(&[("crowd", 10)], 10);
+
+    assert_eq!(soothed(&[("crowd", 100)], 10), ten);
+    assert_eq!(soothed(&[("crowd", 50), ("other", 50)], 10), ten);
+    assert!(soothed(&[("crowd", 100)], 20) < ten);
+}
+
+#[test]
+fn weighs_what_a_group_does_to_its_place_as_that_many_people() {
+    let action = "on = \"place\", change = \"militarism\", by = 2, lasting = true";
+    let militarism =
+        |vigil: &[(&str, u32)]| after_vigils(vigil, 10, action).number("district", "militarism");
+
+    let three = militarism(&[("a", 1), ("b", 1), ("c", 1)]);
+    assert!(three > militarism(&[("a", 1)]));
+    assert_eq!(militarism(&[("crowd", 3)]), three);
+}
+
+#[test]
+fn gets_used_to_an_act_once_for_each_who_did_it() {
+    let action = "on = \"present\", change = \"anger\", by = -4, \
+                  wears = { times = 5, lasting = 10, recover_days = 60 }";
+    let anger =
+        |vigil: &[(&str, u32)]| after_vigils(vigil, 10, action).number("bystander", "anger");
+
+    assert_eq!(
+        anger(&[("crowd", 3)]),
+        anger(&[("a", 1), ("b", 1), ("c", 1)])
+    );
+}

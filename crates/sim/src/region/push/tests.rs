@@ -29,6 +29,7 @@ fn rules() -> Rules {
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
         merge_gap: Rules::default_merge_gap(),
+        most_acting: Rules::default_most_acting(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

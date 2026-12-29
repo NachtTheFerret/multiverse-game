@@ -166,7 +166,7 @@ few do it each day: as many as would in the long run of people alone, who do it 
 does not wait itself. The part of a member left over is one on the days chance has it. What a group
 does is told by one fact for each stretch of `tally_days` days, place and target, which counts the
 members who did it. That fact keeps the date and the cause of the first time in the stretch. What a
-group does to its place happens each day a member does it, at full strength (#141). The first value
+group does to others weighs as many as did it (see "What acts do to others"). The first value
 the conditions read counts the members part by part; the others thin them out.
 
 A change the group makes to itself reaches each part by the share of it that did it; a `lasting`
@@ -194,6 +194,14 @@ Three limits of this. The lowest value, highest value and pace that effects move
 the whole group, and an effect held by a part never cuts them. Past eight effects held in part, the
 smallest count for their share of everyone, and one of them that cancels another cancels it for all.
 Counting the group again (a new headcount) drops the effects held in part.
+
+### What acts do to others
+
+A change an act makes on the place or on those present is made once for each who did it that
+day: a group whose 30 members did it weighs as 30 people, and getting used to the act counts
+each of them. At most `most_acting` (10, and never fewer than one) count in one act on one target in a day, people and
+groups together, so splitting or merging groups changes nothing. What an act does to the actor
+itself, and what it does that is not a change (an effect, a tag), is done as before.
 
 ### A group that splits
 
