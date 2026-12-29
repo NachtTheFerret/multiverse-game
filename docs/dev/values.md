@@ -29,7 +29,9 @@ never stored.
 ## Tags
 
 Birth profile (root first), then added profiles, then the entity's own changes. A profile of any
-type can be added; it ends the added profile of the same family. It changes tags and properties,
+type can be added; it ends the added profile of the same family. Adding one again
+never lowers its degree and keeps who gave it first: only ending it (a cure, or another
+profile of its family) takes it down. It changes tags and properties,
 and values through its effects. `shows` and `masks` only matter once characters know things.
 
 ## Effects

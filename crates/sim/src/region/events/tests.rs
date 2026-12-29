@@ -2,6 +2,7 @@ use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{Profile, ProfileType};
 use crate::id::RegionId;
+use crate::region::entity::Fact;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -148,4 +149,70 @@ fn does_what_happens_act_by_act_then_actor_by_actor() {
         .into_iter()
         .flat_map(|act| actors.iter().map(move |&actor| (id(act), actor)));
     assert_eq!(noted, expected.collect::<Vec<_>>());
+}
+
+#[test]
+fn only_raises_the_degree_on_a_second_bite_and_keeps_the_first_biter() {
+    let (catalog, mut region) = waiting();
+    let actor = region.entities().next().expect("one").id;
+    let bites = [(9, 40), (8, 20), (7, 70)];
+    let mut seen = Vec::new();
+
+    for (fact, degree) in bites {
+        let biter = id(fact * 10);
+        let by_the_biter = Fact {
+            id: id(fact),
+            act_profile_id: id(2),
+            actor_id: biter,
+            place_id: None,
+            at: GameTime::START,
+            cause_id: None,
+        };
+        region.facts.insert(id(fact), by_the_biter);
+        let deed = Deed::AddProfile {
+            profile: id(2),
+            degree,
+        };
+        region
+            .deed(&catalog, id(fact), actor, deed, GameTime::START)
+            .expect("a sound deed");
+        let added = &region.profiles[&(actor, id(2))];
+        seen.push((added.degree, added.origin_id));
+    }
+
+    let first = Some(id(90));
+    assert_eq!(seen, [(40, first), (40, first), (70, first)]);
+
+    // After a cure, the next bite starts over.
+    let cure = Deed::RemoveProfile { profile: id(2) };
+    let again = Deed::AddProfile {
+        profile: id(2),
+        degree: 10,
+    };
+    for deed in [cure, again] {
+        region
+            .deed(&catalog, id(8), actor, deed, GameTime::START)
+            .expect("a sound deed");
+    }
+    let added = &region.profiles[&(actor, id(2))];
+    assert_eq!((added.degree, added.origin_id), (10, Some(id(80))));
+}
+
+#[test]
+fn names_nobody_for_a_profile_that_was_there_before_the_first_bite() {
+    let (catalog, mut region) = waiting();
+    let actor = region.entities().next().expect("one").id;
+    region
+        .add_profile_at(&catalog, actor, id(2), 100, GameTime::START)
+        .expect("a known profile");
+    let deed = Deed::AddProfile {
+        profile: id(2),
+        degree: 100,
+    };
+
+    region
+        .deed(&catalog, id(9), actor, deed, GameTime::START)
+        .expect("a sound deed");
+
+    assert_eq!(region.profiles[&(actor, id(2))].origin_id, None);
 }
