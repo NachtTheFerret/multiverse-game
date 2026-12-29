@@ -39,8 +39,9 @@ fn gives_both_sides_the_same_chance() {
         after: &folder,
         years: 3,
         seeds: 2,
+        objectives: Path::new("../../content/objectives.toml"),
     };
-    let (before, after) = both(&asked).expect("both sides");
+    let (before, after) = both(&asked, &[]).expect("both sides");
     fs::remove_dir_all(&folder).expect("removed");
 
     assert_eq!(before, after);

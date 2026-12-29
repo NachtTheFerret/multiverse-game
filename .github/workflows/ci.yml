@@ -31,5 +31,21 @@ jobs:
       - run: rustup toolchain install
       - run: pnpm install --frozen-lockfile
       - run: just check
+      # The trial world of the branch beside that of the base, ten years each. It informs and does
+      # not fail the check: a change of the format leaves the old content unreadable.
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          git worktree add /tmp/base FETCH_HEAD
+          just compare /tmp/base/content/trial content/trial
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: comparison
+          path: target/lab/compare.html
+          if-no-files-found: ignore
       - run: pnpm --filter @multiverse/e2e exec playwright install --with-deps chromium
       - run: just e2e

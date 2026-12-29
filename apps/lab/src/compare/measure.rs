@@ -5,12 +5,14 @@ use std::path::Path;
 
 use content::compile::IdBook;
 use sim::catalog::Catalog;
+use sim::catalog::records::PropertyKind;
 use sim::id::{Id, RegionId};
 use sim::region::Region;
 use sim::region::entity::Entity;
 use sim::world::World;
 
 use super::CompareError;
+use super::objectives::{Bound, Objective};
 
 // Reasons move slowly, and reading them every day would double the time of a run.
 const DAYS_BETWEEN_REASONS: u64 = 7;
@@ -32,6 +34,9 @@ pub struct Series {
     pub highest: i64,
     /// The value of each day of the first year of the first world, to draw it.
     pub first_year: Vec<i64>,
+    /// For an objective, by its rank: the days spent beyond its bound, or the fewest days taken
+    /// to reach it. Bars only.
+    pub marks: BTreeMap<usize, u64>,
     /// For each link that pushed it, the points pushed on the days looked at, either way.
     pub pushed: BTreeMap<String, i128>,
 }
@@ -42,6 +47,11 @@ impl Series {
         let &(sum, days) = self.years.get(year.checked_sub(1)?)?;
         let average = sum.checked_div(i128::from(days))?;
         i64::try_from(average).ok()
+    }
+
+    /// How many days it was read.
+    pub fn days(&self) -> u64 {
+        self.years.iter().map(|&(_, days)| days).sum()
     }
 
     /// The link that pushed it the most.
@@ -66,8 +76,8 @@ pub struct Measures {
 pub fn measure(
     folder: &Path,
     book: &mut IdBook,
-    years: u32,
-    seeds: u32,
+    (years, seeds): (u32, u32),
+    objectives: &[Objective],
 ) -> Result<Measures, CompareError> {
     let file = content::read_folder(folder)?;
     let catalog = content::compile::compile(&file, book)?;
@@ -76,22 +86,36 @@ pub fn measure(
         let mut world = World::new(FIRST_SEED + u64::from(seed));
         let now = world.now();
         content::world::populate(&file, &catalog, world.region_mut(RegionId::default()), now)?;
-        live(&mut world, &catalog, years, seed == 0, &mut measures)?;
+        let asked = Lived {
+            years,
+            drawn: seed == 0,
+            objectives,
+        };
+        live(&mut world, &catalog, &asked, &mut measures)?;
     }
     Ok(measures)
+}
+
+// How one world is lived and looked at.
+struct Lived<'a> {
+    years: u32,
+    // Whether its first year is the one drawn.
+    drawn: bool,
+    objectives: &'a [Objective],
 }
 
 fn live(
     world: &mut World,
     catalog: &Catalog,
-    years: u32,
-    drawn: bool,
+    asked: &Lived<'_>,
     measures: &mut Measures,
 ) -> Result<(), CompareError> {
+    // The last day each bar was near zero, for each objective that times a rise.
+    let mut calm: BTreeMap<(usize, Place), u64> = BTreeMap::new();
     let per_year = catalog
         .rules()
         .map_or(DAYS_PER_YEAR, |rules| rules.days_per_year);
-    for day in 0..u64::from(years) * u64::from(per_year) {
+    for day in 0..u64::from(asked.years) * u64::from(per_year) {
         world.pass_day(catalog)?;
         let now = world.now();
         let year = usize::try_from(day / u64::from(per_year)).expect("fewer years than memory");
@@ -103,12 +127,16 @@ fn live(
                 continue;
             };
             let key = (name(region, id), property_row.name.clone());
+            let bar = property_row.kind != PropertyKind::Number;
             let value = value.thousandths();
-            let series = measures.values.entry(key).or_insert_with(|| Series {
-                lowest: value,
-                highest: value,
-                ..Series::default()
-            });
+            let series = measures
+                .values
+                .entry(key.clone())
+                .or_insert_with(|| Series {
+                    lowest: value,
+                    highest: value,
+                    ..Series::default()
+                });
             if series.years.len() <= year {
                 series.years.resize(year + 1, (0, 0));
             }
@@ -116,7 +144,10 @@ fn live(
             series.years[year].1 += 1;
             series.lowest = series.lowest.min(value);
             series.highest = series.highest.max(value);
-            if drawn && year == 0 {
+            if bar {
+                mark(series, &mut calm, &key, asked.objectives, day, value);
+            }
+            if asked.drawn && year == 0 {
                 series.first_year.push(value);
             }
             if day % DAYS_BETWEEN_REASONS == 0 {
@@ -147,6 +178,37 @@ fn live(
         }
     }
     Ok(())
+}
+
+// Notes what the objectives ask of one day of one bar, its value in thousandths.
+fn mark(
+    series: &mut Series,
+    calm: &mut BTreeMap<(usize, Place), u64>,
+    key: &Place,
+    objectives: &[Objective],
+    day: u64,
+    value: i64,
+) {
+    let far = |points: i64| value.unsigned_abs() >= points.unsigned_abs() * 1_000;
+    for (at, objective) in objectives.iter().enumerate() {
+        match objective.bound {
+            Bound::ShareBeyond { beyond, .. } => {
+                *series.marks.entry(at).or_default() += u64::from(far(beyond));
+            }
+            Bound::DaysToExtreme { from, to, .. } => {
+                if value.unsigned_abs() <= from.unsigned_abs() * 1_000 {
+                    calm.insert((at, key.clone()), day);
+                } else if far(to)
+                    && let Some(left) = calm.remove(&(at, key.clone()))
+                {
+                    let took = day - left;
+                    let fastest = series.marks.entry(at).or_insert(took);
+                    *fastest = (*fastest).min(took);
+                }
+            }
+            Bound::ActsAYear { .. } => {}
+        }
+    }
 }
 
 fn name(region: &Region, id: Id<Entity>) -> String {
