@@ -500,3 +500,17 @@ fn adds_up_what_a_crowd_does_to_a_number_without_a_ceiling() {
         vigour(&[("a", 1), ("b", 1), ("c", 1)], 1)
     );
 }
+
+#[test]
+fn gets_used_to_an_act_on_a_number_once_for_each_who_did_it() {
+    let action = "on = \"present\", change = \"vigour\", by = 4, \
+                  wears = { times = 5, lasting = 10, recover_days = 60 }";
+    let vigour =
+        |vigil: &[(&str, u32)]| after_vigils(vigil, 1, action).number("bystander", "vigour");
+
+    assert_eq!(
+        vigour(&[("crowd", 3)]),
+        vigour(&[("a", 1), ("b", 1), ("c", 1)])
+    );
+    assert!(vigour(&[("crowd", 30)]) > vigour(&[("crowd", 3)]));
+}
