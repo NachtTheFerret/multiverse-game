@@ -660,6 +660,10 @@ pub struct Condition {
     pub on: Target,
     /// What.
     pub test: Test,
+    /// For a group, the least share of its members it must be true of, in percent. A person is
+    /// true of it or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<u8>,
 }
 
 /// What makes an act happen once every condition holds.

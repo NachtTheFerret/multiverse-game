@@ -482,6 +482,8 @@ pub struct ConditionEntry {
     pub has: Option<String>,
     /// A tag that must not.
     pub lacks: Option<String>,
+    /// For a group: the least share of its members the value must be true of, in percent.
+    pub share: Option<u8>,
 }
 
 /// A profile added to an entity.

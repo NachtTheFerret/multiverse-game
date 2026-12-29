@@ -70,6 +70,9 @@ pub struct Fact {
     pub cause_id: Option<Id<Fact>>,
     /// Who it was aimed at, if something outside the actor pushed it there.
     pub aim: Option<Aim>,
+    /// How many did it, when the actor is a group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<u32>,
 }
 
 /// Who an act was aimed at.

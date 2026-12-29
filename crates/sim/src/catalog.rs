@@ -687,6 +687,12 @@ impl Catalog {
                 if condition.on == Target::Present {
                     return refuse("a condition is on the actor or its place");
                 }
+                if let Some(share) = condition.share {
+                    let value = !matches!(condition.test, Test::Has { .. } | Test::Lacks { .. });
+                    if !(1..=100).contains(&share) || !value || condition.on != Target::Actor {
+                        return refuse("a share, of 1 to 100 %, is of a value of the actor");
+                    }
+                }
                 if let Test::Risk {
                     from,
                     to,

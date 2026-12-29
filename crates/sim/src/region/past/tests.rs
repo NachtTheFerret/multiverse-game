@@ -48,6 +48,7 @@ fn keeps_the_fact_behind_an_act_on_its_way() {
     let mut region = Region::new(RegionId::default(), GameTime::START);
     region.facts = BTreeMap::from([1, 2].map(|number| {
         let fact = Fact {
+            members: None,
             id: id(number),
             act_profile_id: id(1),
             actor_id: id(1),

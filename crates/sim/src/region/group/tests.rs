@@ -93,6 +93,7 @@ fn catalog_with(effects: Vec<Effect>) -> Catalog {
         id: id(1),
         name: "outburst".to_owned(),
         conditions: vec![Condition {
+            share: None,
             on: Target::Actor,
             test: Test::AtLeast {
                 property: id(ANGER),
@@ -295,7 +296,7 @@ fn refuses_a_group_inside_itself_or_inside_a_person() {
 }
 
 #[test]
-fn moves_a_group_as_a_person_but_does_not_let_it_act() {
+fn moves_a_group_as_a_person() {
     let (mut region, catalog, group) = group(100);
     let person = born(&mut region, &catalog);
     // Both are away from their rest, so both would come back towards it and burst out.
@@ -314,9 +315,6 @@ fn moves_a_group_as_a_person_but_does_not_let_it_act() {
 
     let went = |of| region.values[&(of, id(ANGER))].value;
     assert!(went(group) < points(40));
-    let actors: Vec<_> = region.facts().map(|fact| fact.actor_id).collect();
-    assert!(!actors.is_empty());
-    assert!(actors.iter().all(|&actor| actor == person));
 }
 
 #[test]
@@ -395,7 +393,7 @@ fn keeps_groups_and_their_parts_through_a_save() {
 }
 
 #[test]
-fn leaves_a_group_out_of_what_an_act_does_to_those_present() {
+fn does_to_a_group_what_an_act_does_to_those_present() {
     let soothing = Effect {
         id: id(1),
         name: "soothing".to_owned(),
@@ -435,7 +433,7 @@ fn leaves_a_group_out_of_what_an_act_does_to_those_present() {
     }
 
     assert!(region.values[&(person, id(ANGER))].value <= points(30));
-    // The group only went its two days back towards rest.
+    // Its members lost what the person lost: without the act it would be at 36.864.
     let went = region.values[&(group, id(ANGER))].value;
-    assert_eq!(went, Value::from_thousandths(36_864));
+    assert!(went <= points(30), "{went:?}");
 }

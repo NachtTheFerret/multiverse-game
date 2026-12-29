@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use sha2::{Digest, Sha256};
 
+use super::crowd::Turnout;
 use super::entity::{Entity, Fact, OwnValue, TagChange};
 use super::reading::Reading;
 use super::{EntityError, Region};
@@ -16,12 +17,12 @@ use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::value::Value;
 
-const CERTAIN: u16 = 10_000;
+pub(super) const CERTAIN: u16 = 10_000;
 
 impl Reading<'_> {
     // The chance today that a trigger fires for an actor, in ten-thousandths: nothing unless
     // every condition is true of it, and each risk takes its share.
-    fn odds(&mut self, actor: &Entity, trigger: &Trigger) -> Result<u16, EntityError> {
+    pub(super) fn odds(&mut self, actor: &Entity, trigger: &Trigger) -> Result<u16, EntityError> {
         let mut odds = trigger.chance.min(CERTAIN);
         for condition in &trigger.conditions {
             let Some(subject) = subject(actor, condition.on) else {
@@ -61,7 +62,7 @@ impl Reading<'_> {
     }
 
     // A risk as the property of the actor moves it, within the bounds of the world.
-    fn swayed(
+    pub(super) fn swayed(
         &mut self,
         actor: Id<Entity>,
         risk: u16,
@@ -85,7 +86,7 @@ impl Reading<'_> {
     }
 
     // What is read, or nothing for an entity that does not have the property.
-    fn read(
+    pub(super) fn read(
         &mut self,
         id: Id<Entity>,
         property: Id<crate::catalog::records::Property>,
@@ -97,7 +98,7 @@ impl Reading<'_> {
         Ok(Some(self.found(id, property)?.value))
     }
 
-    fn tagged(&self, id: Id<Entity>, tag: Id<Tag>) -> Result<bool, EntityError> {
+    pub(super) fn tagged(&self, id: Id<Entity>, tag: Id<Tag>) -> Result<bool, EntityError> {
         let tags = self.region.tags(self.catalog, id)?;
         Ok(tags.iter().any(|found| found.tag == tag))
     }
@@ -119,17 +120,26 @@ impl Region {
         let mut reading = Reading::new(self, catalog);
         // Actor by actor: what one is like is read for all the triggers at once.
         for actor in self.entities.values() {
-            // Many people do not act as one.
-            if self.groups.contains_key(&actor.id) {
-                continue;
-            }
             for &(act, trigger) in &acts {
                 let waits = self.waits.get(&(act, actor.id));
                 if waits.is_some_and(|&until| now < until) {
                     continue;
                 }
-                let odds = reading.odds(actor, trigger)?;
-                if odds > 0 && draws(odds, seed, act, actor.id, now) {
+                // A person does it or not; of a group, some of its members do.
+                let (does, turnout) = if self.groups.contains_key(&actor.id) {
+                    let drawn = Drawn {
+                        seed,
+                        act,
+                        actor: actor.id,
+                        now,
+                    };
+                    let turnout = reading.turnout(actor, trigger, drawn)?;
+                    (turnout.is_some(), turnout)
+                } else {
+                    let odds = reading.odds(actor, trigger)?;
+                    (odds > 0 && draws(odds, seed, act, actor.id, now), None)
+                };
+                if does {
                     // Found now: what happens later the same day cannot have caused it.
                     let cause = self.cause(actor, &trigger.conditions);
                     let aimed = catalog.profile(act).is_some_and(|row| row.aims);
@@ -138,13 +148,17 @@ impl Region {
                     } else {
                         None
                     };
-                    held.push((act, actor.id, cause, aim, now.after(trigger.cooldown)));
+                    let until = now.after(trigger.cooldown);
+                    held.push((act, actor.id, cause, aim, until, turnout));
                 }
             }
         }
         // They happen act by act, then actor by actor.
         held.sort_by_key(|&(act, actor, ..)| (act, actor));
-        for (act, actor, cause, aim, until) in held {
+        for (act, actor, cause, aim, until, turnout) in held {
+            if let Some(turnout) = turnout {
+                self.turnouts.insert((act, actor), turnout);
+            }
             self.waits.insert((act, actor), until);
             self.pending.push((act, actor, cause, aim));
             self.saved = false;
@@ -166,7 +180,17 @@ impl Region {
                 at: now,
                 cause_id: cause,
                 aim,
+                members: None,
             };
+            let turnout = self.turnouts.remove(&(act, actor));
+            let fact = Fact {
+                members: turnout.as_ref().map(Turnout::members),
+                ..fact
+            };
+            // What is put on the actor as a whole takes all of its members.
+            let whole = turnout
+                .as_ref()
+                .is_none_or(|turnout| self.members(actor) == turnout.members());
             self.facts.insert(id, fact);
             // An act brings the effects of its parents, as any profile does.
             let effects: BTreeSet<_> = catalog
@@ -180,7 +204,7 @@ impl Region {
                 };
                 let lasts = !row.modifiers.is_empty();
                 if row.actions.is_empty() {
-                    if lasts {
+                    if lasts && whole {
                         self.add_effect(catalog, actor, effect, now)?;
                     }
                     continue;
@@ -191,15 +215,15 @@ impl Region {
                 let totals = std::mem::take(&mut self.totals);
                 let mut draft = self.clone();
                 draft.facts.insert(id, fact);
-                let put = if lasts {
+                let put = if lasts && whole {
                     draft.add_effect(catalog, actor, effect, now)
                 } else {
                     Ok(())
                 };
                 let done = put.and_then(|()| {
-                    row.actions
-                        .iter()
-                        .try_for_each(|action| draft.act(catalog, fact, action, now))
+                    row.actions.iter().try_for_each(|action| {
+                        draft.act(catalog, fact, turnout.as_ref(), action, now)
+                    })
                 });
                 if done.is_ok() {
                     draft.facts = past;
@@ -234,6 +258,7 @@ impl Region {
         &mut self,
         catalog: &Catalog,
         fact: Fact,
+        turnout: Option<&Turnout>,
         action: &Action,
         now: GameTime,
     ) -> Result<(), EntityError> {
@@ -251,10 +276,8 @@ impl Region {
             }
         };
         for target in targets {
-            // Nothing is written yet on many people at once: their parts would not follow.
-            if self.groups.contains_key(&target) {
-                continue;
-            }
+            // What a group does to itself reaches those of its members who did it.
+            let own = turnout.filter(|_| action.on == Target::Actor && target == fact.actor_id);
             // Among those present, what does not concern one is not done to it.
             if action.on == Target::Present && !self.concerns(catalog, target, action.deed)? {
                 continue;
@@ -288,7 +311,21 @@ impl Region {
                 }
                 _ => None,
             };
-            self.deed(catalog, fact.id, target, deed, now)?;
+            if let (
+                true,
+                Deed::Change {
+                    property,
+                    amount,
+                    lasting,
+                },
+            ) = (self.groups.contains_key(&target), deed)
+            {
+                let change = (property, amount, lasting);
+                self.change_group(catalog, fact.id, target, change, own)?;
+            } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
+                // Anything else is of the group as a whole: all of it did this, or none does.
+                self.deed(catalog, fact.id, target, deed, now)?;
+            }
             if let Some((property, before)) = watched
                 && let Some(own) = self.values.get(&(target, property))
             {
@@ -318,7 +355,7 @@ impl Region {
         }
     }
 
-    fn deed(
+    pub(super) fn deed(
         &mut self,
         catalog: &Catalog,
         fact: Id<Fact>,
@@ -408,7 +445,7 @@ impl Region {
 }
 
 // Whom a condition is about.
-fn subject(actor: &Entity, on: Target) -> Option<Id<Entity>> {
+pub(super) fn subject(actor: &Entity, on: Target) -> Option<Id<Entity>> {
     match on {
         Target::Place => actor.located_in_id,
         Target::Actor | Target::Present => Some(actor.id),
@@ -417,7 +454,7 @@ fn subject(actor: &Entity, on: Target) -> Option<Id<Entity>> {
 
 // The chance at a value: nothing up to where the risk starts, the most where it ends, and a
 // curve in between.
-fn risk(value: Value, [from, to]: [Value; 2], most: u16, curve: u8) -> u16 {
+pub(super) fn risk(value: Value, [from, to]: [Value; 2], most: u16, curve: u8) -> u16 {
     const WHOLE: i128 = 1_000_000;
     let span = i128::from(to.thousandths()) - i128::from(from.thousandths());
     let gone = i128::from(value.thousandths()) - i128::from(from.thousandths());
@@ -436,24 +473,46 @@ fn share(odds: u16, risk: u16) -> u16 {
     u16::try_from(both).expect("less than either")
 }
 
+/// What names one draw: the same draws the same, whatever else happens.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Drawn {
+    pub(super) seed: u64,
+    pub(super) act: Id<Profile>,
+    pub(super) actor: Id<Entity>,
+    pub(super) now: GameTime,
+}
+
+impl Drawn {
+    // A number that any of the draws of this name gives, evenly spread.
+    pub(super) fn number(self) -> u64 {
+        let mut digest = Sha256::new();
+        for part in [
+            self.seed,
+            self.act.bits(),
+            self.actor.bits(),
+            self.now.seconds() / SECONDS_PER_DAY,
+        ] {
+            digest.update(part.to_le_bytes());
+        }
+        let digest = digest.finalize();
+        let mut first = [0; 8];
+        first.copy_from_slice(&digest[..8]);
+        u64::from_le_bytes(first)
+    }
+}
+
 // The same seed, act, actor and day always draw the same, whatever else happens.
 fn draws(odds: u16, seed: u64, act: Id<Profile>, actor: Id<Entity>, now: GameTime) -> bool {
     if odds >= CERTAIN {
         return true;
     }
-    let mut digest = Sha256::new();
-    for part in [
+    let drawn = Drawn {
         seed,
-        act.bits(),
-        actor.bits(),
-        now.seconds() / SECONDS_PER_DAY,
-    ] {
-        digest.update(part.to_le_bytes());
-    }
-    let digest = digest.finalize();
-    let mut first = [0; 8];
-    first.copy_from_slice(&digest[..8]);
-    u64::from_le_bytes(first) % u64::from(CERTAIN) < u64::from(odds)
+        act,
+        actor,
+        now,
+    };
+    drawn.number() % u64::from(CERTAIN) < u64::from(odds)
 }
 
 #[cfg(test)]

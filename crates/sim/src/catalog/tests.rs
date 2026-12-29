@@ -442,6 +442,7 @@ fn triggered(change: impl FnOnce(&mut Trigger)) -> Rows {
         id: id(1),
         name: "boil".to_owned(),
         conditions: vec![Condition {
+            share: None,
             on: Target::Actor,
             test: Test::AtLeast {
                 property: id(1),
@@ -732,6 +733,7 @@ fn risky(change: impl FnOnce(&mut Test)) -> Rows {
         id: id(1),
         name: "brim".to_owned(),
         conditions: vec![Condition {
+            share: None,
             on: Target::Actor,
             test,
         }],
@@ -807,4 +809,23 @@ fn refuses_to_keep_facts_for_no_time() {
         refusal(rows),
         "the rules of the world: facts are kept for a year or more"
     );
+}
+
+#[test]
+fn refuses_a_share_that_is_not_of_a_value_of_the_actor() {
+    let with = |share: u8, on: Target| {
+        let mut rows = risky(|_| {});
+        rows.triggers[0].conditions[0].share = Some(share);
+        rows.triggers[0].conditions[0].on = on;
+        Catalog::new(rows).is_ok()
+    };
+
+    assert!(with(100, Target::Actor));
+    for (share, on) in [
+        (0, Target::Actor),
+        (101, Target::Actor),
+        (50, Target::Place),
+    ] {
+        assert!(!with(share, on), "{share} on {on:?}");
+    }
 }

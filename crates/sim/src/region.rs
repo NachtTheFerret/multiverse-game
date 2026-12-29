@@ -14,6 +14,7 @@ use crate::value::Value;
 
 mod aim;
 mod beat;
+mod crowd;
 mod effects;
 pub mod entity;
 mod events;
@@ -128,6 +129,9 @@ pub struct Region {
     // The members of a group by temperament, for each bar they are not all alike on.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     parts: BTreeMap<group::Segment, group::Part>,
+    // Who among a group does the act noted for it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    turnouts: BTreeMap<(Id<Profile>, Id<Entity>), crowd::Turnout>,
     effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
     facts: BTreeMap<Id<Fact>, Fact>,
     // How often each act was done, for the years whose facts are no longer kept.
@@ -187,6 +191,7 @@ impl Region {
             values: BTreeMap::new(),
             groups: BTreeMap::new(),
             parts: BTreeMap::new(),
+            turnouts: BTreeMap::new(),
             effects: BTreeMap::new(),
             facts: BTreeMap::new(),
             totals: BTreeMap::new(),

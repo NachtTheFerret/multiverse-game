@@ -68,6 +68,7 @@ fn lone_actor(acts: &[u64]) -> (Catalog, Region) {
     };
     let mut boil = trigger(10_000);
     boil.conditions.push(Condition {
+        share: None,
         on: Target::Actor,
         test: Test::Lacks { tag: id(1) },
     });
@@ -163,6 +164,7 @@ fn only_raises_the_degree_on_a_second_bite_and_keeps_the_first_biter() {
     for (fact, degree) in bites {
         let biter = id(fact * 10);
         let by_the_biter = Fact {
+            members: None,
             id: id(fact),
             act_profile_id: id(2),
             actor_id: biter,

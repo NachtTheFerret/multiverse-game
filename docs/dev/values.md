@@ -159,4 +159,13 @@ ends still count. A group weighs as many members among neighbours, and its membe
 each other. The groups it is part of hold it, as a home does, for links that push by what holds one.
 It gets used to a push with one habit, and turns back and forth as one.
 
-A group does not act yet, and no act changes it: that comes with effects on a part.
+A group acts through some of its members: those of each part the conditions are true of each have
+the chance a person would, and a condition with `share` asks for that much of the group at least.
+They act together, once every `wait_days`, so that over time as many do it as people alone would;
+when fewer than one would in that time, one does, on the days chance has it. The fact keeps how
+many. The first value the conditions read counts the members part by part; the others thin them out.
+
+A change the group makes to itself reaches each part by the share of it that did it; a `lasting`
+one moves the rest of the group by the share of the whole. Anything else it does to itself (a tag, a
+profile, an effect) is done only when all its members took part. What another's act does to those
+present reaches every member.

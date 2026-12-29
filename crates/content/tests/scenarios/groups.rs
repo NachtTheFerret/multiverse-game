@@ -171,3 +171,160 @@ fn lets_a_group_push_those_of_the_groups_inside_it() {
 
     assert_eq!(world.sources_of("novices", "anger", "preached"), ["faith"]);
 }
+
+// A crowd of 2 000 with these rows of its own, and an outburst that calms those who have it.
+fn riot(crowd: &str, when: &str, wait: u32) -> World {
+    acting(crowd, when, wait, "{ change = \"anger\", by = -50 }")
+}
+
+// The same crowd past 40 of anger, doing something else.
+fn riot_with(crowd: &str, actions: &str) -> World {
+    let when = "{ property = \"anger\", at_least = 40 }";
+    acting(crowd, when, 1_000, actions)
+}
+
+fn acting(crowd: &str, when: &str, wait: u32, actions: &str) -> World {
+    let rows = [
+        district(0),
+        person("crowd", &format!("headcount = 2000\n{crowd}")),
+        format!(
+            "[[profile_type]]\nname = \"act\"\nproperties = []\n[[profile]]\nname = \"act\"\ntype = \"act\"\n\
+             [[effect]]\nname = \"spent\"\nactions = [{actions}]\n\
+             [[profile]]\nname = \"outburst\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"spent\"]\n\
+             [[trigger]]\nname = \"brim\"\nwhen = [{when}]\nwait_days = {wait}\n"
+        ),
+    ]
+    .concat();
+    World::new(&rows)
+}
+
+fn turnouts(world: &World) -> Vec<u32> {
+    let facts = world.region.facts();
+    facts.filter_map(|fact| fact.members).collect()
+}
+
+const ANGRY: &str = "spread = { anger = { \"-2\" = 100, \"2\" = 150 } }";
+
+#[test]
+fn has_the_members_past_a_threshold_act_and_only_them_feel_it() {
+    let mut world = riot(ANGRY, "{ property = \"anger\", at_least = 40 }", 1_000);
+
+    world.pass_days(2);
+
+    assert_eq!(turnouts(&world), [150]);
+    // Those who did it lose 50 and start back: the others did not move from their rest.
+    let parts = parts(&world, "crowd");
+    assert_eq!(parts[0], (100, -58.0));
+    assert_eq!(parts[1], (1_750, 0.0));
+    assert_eq!(parts[2].0, 150);
+    assert!(parts[2].1 < 12.0, "{parts:?}");
+}
+
+#[test]
+fn asks_the_least_share_the_condition_names() {
+    for (share, expected) in [(7, vec![150]), (8, vec![])] {
+        let when = format!("{{ property = \"anger\", at_least = 40, share = {share} }}");
+        let mut world = riot(ANGRY, &when, 1_000);
+
+        world.pass_days(2);
+
+        assert_eq!(turnouts(&world), expected, "{share} %");
+    }
+}
+
+#[test]
+fn has_as_many_of_a_group_act_as_people_alone_would() {
+    // 1 % a day, over a wait of ten days: 191 of 2 000 in each wave.
+    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
+    let mut world = riot("", when, 10);
+
+    world.pass_days(2);
+
+    let [members] = turnouts(&world)[..] else {
+        panic!("one wave")
+    };
+    assert!((191..=192).contains(&members), "{members}");
+}
+
+#[test]
+fn has_one_of_a_group_act_now_and_then_when_fewer_than_one_would_in_a_wait() {
+    // Three members, 1 % a day: one acts on a day in thirty-three, never three at once.
+    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
+    let mut world = riot("", when, 10);
+    let crowd = world.id("crowd");
+    world.region.make_group(crowd, 3).expect("a group");
+
+    world.pass_days(1_000);
+
+    let done = turnouts(&world);
+    assert!((10..=50).contains(&done.len()), "{}", done.len());
+    assert!(done.iter().all(|&members| members == 1), "{done:?}");
+}
+
+#[test]
+fn has_everyone_of_a_group_alike_act_when_it_is_sure() {
+    let mut world = riot(
+        "values = { anger = 60 }",
+        "{ property = \"anger\", at_least = 40 }",
+        1_000,
+    );
+
+    world.pass_days(2);
+
+    assert_eq!(turnouts(&world), [2_000]);
+    assert!(world.number("crowd", "anger") < 15.0);
+}
+
+#[test]
+fn reaches_every_part_of_a_group_with_the_act_of_another() {
+    let rows = [
+        district(0),
+        person(
+            "crowd",
+            "headcount = 100\nspread = { anger = { \"2\" = 40 } }",
+        ),
+        person("watched", "values = { anger = 30 }"),
+        "[[profile_type]]\nname = \"act\"\nproperties = []\n[[profile]]\nname = \"act\"\ntype = \"act\"\n\
+         [[effect]]\nname = \"soothe\"\nactions = [{ on = \"present\", change = \"anger\", by = -20 }]\n\
+         [[profile]]\nname = \"vigil\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"soothe\"]\n\
+         [[trigger]]\nname = \"keen\"\nwhen = [{ property = \"anger\", at_least = 25, on = \"actor\" }, \
+         { property = \"anger\", at_most = 35 }]\nwait_days = 1000\n"
+            .to_owned(),
+    ]
+    .concat();
+    let mut world = World::new(&rows);
+
+    world.pass_days(2);
+
+    // Both parts took the 20 away and went a day back towards their rest.
+    let parts = parts(&world, "crowd");
+    assert!(parts[0].1 < -15.0 && parts[1].1 < 42.0, "{parts:?}");
+}
+
+#[test]
+fn thins_those_who_act_by_the_other_values_asked() {
+    // All past the anger, and one in four of them past the piety too.
+    let crowd = "values = { anger = 60 }\nspread = { piety = { \"2\" = 500 } }";
+    let when = "{ property = \"anger\", at_least = 40 }, { property = \"piety\", at_least = 40 }";
+    let mut world = riot(crowd, when, 1_000);
+
+    world.pass_days(2);
+
+    assert_eq!(turnouts(&world), [500]);
+}
+
+#[test]
+fn keeps_the_change_an_act_of_a_group_makes_for_good() {
+    let mut world = riot_with(
+        ANGRY,
+        "{ change = \"anger\", by = -40, lasting = true }, { add_tag = \"wolf\" }",
+    );
+
+    world.pass_days(400);
+
+    // 150 of 2 000 did it: all rest 3 lower, and those who did it went down by the whole 40.
+    let parts = parts(&world, "crowd");
+    assert_eq!(parts[1], (1_750, -3.0));
+    // A tag is of the whole group, which did not all take part.
+    assert!(!world.tags("crowd").contains(&"wolf"));
+}
