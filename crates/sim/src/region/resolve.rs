@@ -98,10 +98,11 @@ impl Region {
         let reach = (own.min.min(limits.min), own.max.max(limits.max));
         let rest = found.clamp(reach.0, reach.1);
         // A value is only kept when it differs from the resting one.
-        let current = self
-            .values
-            .get(&(id, property))
-            .map_or(rest, |own| own.value);
+        // A group spread over a bar is where its members are, on average.
+        let current = self.mean(id, property).unwrap_or_else(|| {
+            let own = self.values.get(&(id, property));
+            own.map_or(rest, |own| own.value)
+        });
         let moment = current.clamp(reach.0, reach.1);
         // Effects are counted here and nowhere else: they never enter what is stored.
         let (value, effects) = effects::modify(catalog, on_entity, row, moment);

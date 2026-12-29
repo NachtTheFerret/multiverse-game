@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::entity::OwnValue;
+use super::group::{Part, average, middle};
 use super::pace;
 use super::reading::Reading;
 use super::swing;
@@ -21,6 +22,7 @@ impl Region {
         self.forget(catalog, now);
         self.happen(catalog, now)?;
         let mut moves = Vec::new();
+        let mut moved_parts = Vec::new();
         // Every target is found before any value moves, so the order of the entities says nothing
         // and a reaction comes one day later at the earliest.
         let mut reading = Reading::new(self, catalog);
@@ -31,10 +33,6 @@ impl Region {
             .rules()
             .map_or(0, |rules| i64::from(rules.arrived) * 1_000);
         for entity in self.entities.values() {
-            // A group moves part by part, not as one person: its parts stay where they are.
-            if self.groups.contains_key(&entity.id) {
-                continue;
-            }
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
                     continue;
@@ -42,28 +40,60 @@ impl Region {
                 let key = (entity.id, property.id);
                 reading.amounts(entity, property.id, &mut pushes)?;
                 let worn = self.wear(&mut reading, entity, property.id, &pushes, &mut habits)?;
-                if pushes.is_empty() && !self.values.contains_key(&key) {
+                // A group spread over a bar moves part by part.
+                let parts: Vec<_> = self.parts(entity.id, property.id).collect();
+                if pushes.is_empty() && !self.values.contains_key(&key) && parts.is_empty() {
                     continue;
                 }
                 let found = reading.found(entity.id, property.id)?;
                 let felt = pushes.iter().enumerate().map(|(at, &(_, amount))| {
                     amount.plus(worn.get(at).copied().unwrap_or(Value::ZERO))
                 });
-                let target = aim(found.rest, felt, found.reach);
+                let pushed = felt.fold(Value::ZERO, Value::plus);
+                // Each part rests its own way from the group, and feels the same pushes.
+                let rules = catalog.rules().filter(|_| !parts.is_empty());
+                let ways: Vec<_> = rules.map_or_else(Vec::new, |rules| {
+                    let way = |&(segment, part): &(i8, Part)| {
+                        let rest = found.rest.plus(middle(rules, segment));
+                        let rest = rest.clamp(found.reach.0, found.reach.1);
+                        let target = aim(rest, [pushed].into_iter(), found.reach);
+                        (segment, part, target)
+                    };
+                    parts.iter().map(way).collect()
+                });
+                // Turning back is noted once for the whole group, on where its members head
+                // on average.
+                let targets = ways.iter();
+                let targets = targets.map(|&(_, part, to)| (to.thousandths(), part.count));
+                let target = average(targets).map_or_else(
+                    || aim(found.rest, [pushed].into_iter(), found.reach),
+                    Value::from_thousandths,
+                );
                 let swing = self.swings.get(&key).copied();
                 // The end of the way is walked in steps too small to see: it counts as arrived,
                 // so that the calm days can start.
                 let gap = target.minus(found.moment).thousandths();
                 let way = if gap.abs() < arrived { 0 } else { gap.signum() };
                 let swing = swing::turn(catalog, swing, way, target, now);
-                let mut limits = found.limits;
-                let path = (found.moment, target);
-                limits.speed = self.paced(&mut reading, entity, property, limits.speed, path)?;
-                // What turning back took away lowers the speed, and with it both the share
-                // of the way covered and the most moved in a day.
-                let speed = swing.map_or(limits.speed, |swing| swing.slowed(limits.speed));
-                let next = step(catalog, property.kind, path, speed);
-                moves.push((key, next, found.rest, swing));
+                let mut one_step = |path| {
+                    let speed = found.limits.speed;
+                    let speed = self.paced(&mut reading, entity, property, speed, path)?;
+                    // What turning back took away lowers the speed, and with it both the share
+                    // of the way covered and the most moved in a day.
+                    let speed = swing.map_or(speed, |swing| swing.slowed(speed));
+                    Ok::<_, EntityError>(step(catalog, property.kind, path, speed))
+                };
+                if ways.is_empty() {
+                    let next = one_step((found.moment, target))?;
+                    moves.push((key, Some(next), found.rest, swing));
+                } else {
+                    for (segment, part, target) in ways {
+                        let value = one_step((part.value, target))?;
+                        let next = Part { value, ..part };
+                        moved_parts.push(((entity.id, property.id, segment), next));
+                    }
+                    moves.push((key, None, found.rest, swing));
+                }
             }
         }
         if self.habits != habits {
@@ -76,6 +106,8 @@ impl Region {
             {
                 self.saved = false;
             }
+            // The parts of a group are written apart.
+            let Some(next) = next else { continue };
             let base = self.values.get(&key).and_then(|own| own.base);
             let before = self.values.get(&key).map(|own| own.value);
             // A value is only kept when it differs from the resting one.
@@ -88,6 +120,11 @@ impl Region {
                 None => self.values.remove(&key),
             };
             self.saved = false;
+        }
+        for (key, part) in moved_parts {
+            if self.parts.insert(key, part) != Some(part) {
+                self.saved = false;
+            }
         }
         // Values the loop above no longer visits are forgotten here too.
         let held = self.swings.len();
