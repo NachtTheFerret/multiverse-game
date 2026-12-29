@@ -328,18 +328,33 @@ impl Region {
             {
                 continue;
             }
-            let deed = action.deed;
-            // What a change does to others is done once for each who did it, up to the most
-            // that count in a day, whether they are one group, two halves of it or people.
-            let times = match deed {
-                Deed::Change { .. } if action.on != Target::Actor => {
+            let mut deed = action.deed;
+            // What a change does to others is done once for each who did it. What a bar is
+            // moved by stops at the most that count in a day, whether they are one group, two
+            // halves of it or people; a quantity adds up, however many they are.
+            let times = match &mut deed {
+                Deed::Change {
+                    property, amount, ..
+                } if action.on != Target::Actor => {
                     let actors = turnout.map_or(1, Turnout::members);
-                    let most = catalog.rules().map_or(1, |rules| rules.most_acting.max(1));
-                    let (act, effect, at) = tally.of;
-                    let before = tally.counted.entry((act, effect, at, target)).or_default();
-                    let times = actors.min(u32::from(most) - *before);
-                    *before += times;
-                    times
+                    let number = catalog
+                        .property(*property)
+                        .is_some_and(|row| row.kind == PropertyKind::Number);
+                    if !number {
+                        let most = catalog.rules().map_or(1, |rules| rules.most_acting.max(1));
+                        let (act, effect, at) = tally.of;
+                        let before = tally.counted.entry((act, effect, at, target)).or_default();
+                        let times = actors.min(u32::from(most) - *before);
+                        *before += times;
+                        times
+                    } else if action.wears.is_none() {
+                        // All at once: a crowd is not gone through one by one.
+                        let all = amount.thousandths().saturating_mul(i64::from(actors));
+                        *amount = Value::from_thousandths(all);
+                        1
+                    } else {
+                        actors
+                    }
                 }
                 _ => 1,
             };
