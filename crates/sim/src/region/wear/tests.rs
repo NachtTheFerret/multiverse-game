@@ -52,6 +52,7 @@ fn link(number: u64, lasting: Option<u16>, theme: Option<&str>) -> Link {
         coefficient: points(1),
         scope: Scope::Itself,
         replaces_copy: false,
+        place_property_id: None,
         response: Default::default(),
         wear: lasting.map(|lasting| Wear {
             lasting,

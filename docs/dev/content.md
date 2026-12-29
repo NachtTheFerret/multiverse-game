@@ -13,7 +13,7 @@ Numbers are whole points.
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act), `aims` (an act aimed at someone, `false`), `kept` (an act whose facts are never only counted, `false`) |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
-| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
+| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `place` (only with `contacts`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
 | `[[trigger]]` | `name`, `when` (conditions; `share` on a value of the actor is the least percent of a group it must be true of), `chance` (percent, 100 if absent), `wait_days` |
 | `[rules]` | `bar` ([-100, 100]), `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `tally_days` (30), `effect_packets` (10), `sorting_days` (30), `split_share` (25), `split_segment` (1), `groups_per_place` (20), `merge_gap` (10), `most_acting` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
@@ -36,6 +36,17 @@ Numbers are whole points.
   ([0018](../decisions/0018-the-shape-of-bars-is-a-setting.md)).
 - `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
   `cut` lists effects. `days` is how long the effect lasts once put on an entity.
+
+## Places
+
+Places are entities of any profile, one inside another through `location`: a system, a planet, a
+city, a district, a building, a room. Contacts are those in the same place, the smallest one.
+
+A link between contacts may name, in `place`, a number of the place they are at. That number,
+compared with its `reference`, multiplies the push: with a reference of 100, a tavern at 150
+spreads it half as much again and a library at 50 by half. Each type of place gives its own on its
+profile, an effect can change it for a time, and `max_intensity` references is the most counted.
+A place without the number, or a link that names none, lets the push through in full.
 
 ## Speed
 

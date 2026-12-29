@@ -349,6 +349,7 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
         coefficient: points(5),
         scope: Scope::Contents,
         replaces_copy: false,
+        place_property_id: None,
         response: Default::default(),
         wear: None,
     };

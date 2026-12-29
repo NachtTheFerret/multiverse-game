@@ -644,6 +644,7 @@ impl Catalog {
                 Some(link.intensity_property_id),
                 link.sensitivity_property_id,
                 Some(link.changed_property_id),
+                link.place_property_id,
             ];
             let mut named = properties.into_iter().flatten();
             if !named.all(|id| self.properties.contains_key(&id)) {
@@ -679,6 +680,14 @@ impl Catalog {
                         name: link.name.clone(),
                         table: "property",
                     });
+                }
+            }
+            if let Some(place) = link.place_property_id {
+                if link.scope != Scope::Contacts {
+                    return refuse("only a link between contacts counts where they are");
+                }
+                if self.properties[&place].kind != PropertyKind::Number {
+                    return refuse("what a place counts for is a number");
                 }
             }
             if link.replaces_copy && !copy {

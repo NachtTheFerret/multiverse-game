@@ -3,6 +3,7 @@
 [[entity]]
 name = "Ville d'essai"
 profile = "Ville"
+location = "Planète d'essai"
 
 [[entity]]
 name = "Quartier d'essai"
@@ -69,3 +70,19 @@ home = "Quartier d'essai"
 location = "Quartier d'essai"
 headcount = 2000
 spread = { "Colère" = { "-2" = 100, "-1" = 300, "1" = 350, "2" = 150 } }
+
+# Where the city is: places nest, from the system down to a room.
+[[entity]]
+name = "Système d'essai"
+profile = "Système"
+
+[[entity]]
+name = "Planète d'essai"
+profile = "Planète"
+location = "Système d'essai"
+
+[[entity]]
+name = "Taverne d'essai"
+profile = "Taverne"
+home = "Quartier d'essai"
+location = "Quartier d'essai"

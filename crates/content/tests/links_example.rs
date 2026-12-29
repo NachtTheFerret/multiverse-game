@@ -276,3 +276,103 @@ fn refuses_a_link_that_says_only_part_of_how_its_push_changes() {
         );
     }
 }
+
+// Two people in one place, the first angry: how much the second catches depends on the place.
+const PLACES: &str = r#"
+[[property]]
+name = "contact"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000
+speed = 1000
+reference = 100
+
+[[profile_type]]
+name = "premises"
+properties = ["contact"]
+
+[[profile]]
+name = "premises"
+type = "premises"
+values = { contact = { base = 100 } }
+
+[[profile]]
+name = "tavern"
+type = "premises"
+parent = "premises"
+values = { contact = { base = 150 } }
+
+[[profile]]
+name = "library"
+type = "premises"
+parent = "premises"
+values = { contact = { base = 50 } }
+
+[[link]]
+name = "talk"
+from = "anger"
+to = "anger"
+coefficient = 4
+scope = "contacts"
+"#;
+
+// What the second reads after a day in a place of that profile.
+fn caught(profile: &str, link: &str) -> String {
+    day_in(profile, link, "")
+}
+
+fn caught_in(profile: &str, room: &str) -> String {
+    day_in(profile, "place = \"contact\"", room)
+}
+
+fn day_in(profile: &str, link: &str, room: &str) -> String {
+    let text = format!(
+        "{BASE}{PLACES}{link}\n[[entity]]\nname = \"room\"\nprofile = \"{profile}\"\n{room}\n\
+         [[entity]]\nname = \"angry\"\nprofile = \"person\"\nlocation = \"room\"\n\
+         values = {{ anger = 90 }}\n\
+         [[entity]]\nname = \"calm\"\nprofile = \"person\"\nlocation = \"room\"\n"
+    );
+    let mut world = World::new(&text);
+    world.pass_a_day();
+    world.read("calm", "anger")
+}
+
+#[test]
+fn lets_each_type_of_place_say_how_much_is_caught_from_neighbours() {
+    let felt = ["premises", "tavern", "library"].map(|place| caught(place, "place = \"contact\""));
+
+    assert_eq!(felt, ["0.64", "0.96", "0.32"]);
+}
+
+#[test]
+fn feels_contacts_in_full_where_the_link_names_nothing_of_the_place() {
+    assert_eq!(caught("library", ""), "0.64");
+}
+
+#[test]
+fn refuses_to_count_the_place_of_a_link_that_is_not_between_contacts() {
+    let text = format!(
+        "{}{PLACES}",
+        link("place = \"contact\"").replace("name = \"martial town\"", "name = \"martial\"")
+    );
+    let file = parse(&text).expect("well written");
+
+    let refused = compile(&file, &mut IdBook::default()).expect_err("not between contacts");
+
+    assert_eq!(
+        refused.to_string(),
+        "link `martial`: only a link between contacts counts where they are"
+    );
+}
+
+#[test]
+fn lets_an_effect_quieten_a_place_and_counts_no_more_than_the_cap() {
+    let hushed = "effects = [\"hush\"]\n[[effect]]\nname = \"hush\"\nadd = { contact = -100 }";
+    let packed = "values = { contact = 900 }";
+    let quiet = caught_in("tavern", hushed);
+    let full = caught_in("tavern", packed);
+
+    // At 50 once hushed; at 400, the most `max_intensity` references count, for 900.
+    assert_eq!([quiet, full], ["0.32", "2.56"]);
+}

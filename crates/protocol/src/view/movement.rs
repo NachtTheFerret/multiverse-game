@@ -107,6 +107,19 @@ pub struct SensitivityView {
     pub factor: String,
 }
 
+/// What the place lets through of a push between contacts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlaceView {
+    /// The place.
+    pub at: Link,
+    /// The number of the place that says it.
+    pub name: String,
+    /// Its value there.
+    pub value: String,
+    /// What the push is multiplied by.
+    pub factor: String,
+}
+
 /// One link pushing a value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PushView {
@@ -124,6 +137,8 @@ pub struct PushView {
     pub strength: String,
     /// How much the entity cares, when the link asks.
     pub sensitivity: Option<SensitivityView>,
+    /// How much the place lets through, when the link counts where the contacts are.
+    pub place: Option<PlaceView>,
     /// The points that count: the push, and what getting used to it changes.
     pub amount: String,
     /// What getting used to it adds, or takes away; "0" for a push that does not change.
@@ -328,6 +343,16 @@ fn push_view(
                 name: name(property)?,
                 value: read(entity, property)?,
                 factor: thousandths(push.sensitivity),
+            })
+        }),
+        // None where the place does not have the number: the push is then felt in full.
+        place: row.place_property_id.and_then(|property| {
+            let at = region.entity(entity).ok()?.located_in_id?;
+            Some(PlaceView {
+                at: link(region, at)?,
+                name: name(property)?,
+                value: read(at, property)?,
+                factor: thousandths(push.place),
             })
         }),
         amount: push.amount.plus(push.worn).to_string(),
