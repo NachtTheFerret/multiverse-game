@@ -87,6 +87,8 @@ export const labels = {
   fromProfile: (profile: string) => `profil ${profile}`,
   putOn: "posé sur l'entité",
   and: " et ",
+  cutBy: (names: string[]) => `annulé par ${names.map((name) => `« ${name} »`).join(" et ")}`,
+  namedLink: (title: string, link: string) => `${title} (lien « ${link} »)`,
   effectStatus: {
     cut: "annulé par un autre",
     weaker: "plus faible qu'un autre de sa famille",

@@ -70,6 +70,16 @@ family = "charm"
 add = { calm = 4 }
 percent = { calm = 10 }
 
+[[effect]]
+name = "ward"
+family = "ward"
+add = { calm = 3 }
+
+[[effect]]
+name = "holy water"
+family = "water"
+cut = ["ward"]
+
 [[link]]
 name = "war heats"
 from = "war"
@@ -95,6 +105,10 @@ home = "barracks"
 location = "barracks"
 effects = ["charm"]
 values = { calm = 6 }
+[[entity]]
+name = "cy"
+profile = "person"
+effects = ["ward", "holy water"]
 [[entity]]
 name = "bob"
 profile = "person"
@@ -177,6 +191,30 @@ fn says_who_pushes_a_value_by_how_much_and_where_to() {
         ),
         ("0", "4", "86.6")
     );
+}
+
+#[test]
+fn names_the_link_that_pushes() {
+    let (world, catalog, history) = after(0);
+
+    let ann = view(&world, &catalog, &history, "ann");
+
+    let pushes = &value(&ann, "anger").movement.pushes;
+    let links: Vec<_> = pushes.iter().map(|push| push.link.as_str()).collect();
+    assert_eq!(links, ["war heats", "anger spreads"]);
+}
+
+#[test]
+fn names_the_effect_that_cancels_another() {
+    let (world, catalog, history) = after(0);
+
+    let cy = view(&world, &catalog, &history, "cy");
+
+    let [ward] = &value(&cy, "calm").movement.effects[..] else {
+        panic!("one effect");
+    };
+    assert_eq!(ward.status, EffectStatusView::Cut);
+    assert_eq!(ward.cut_by, ["holy water"]);
 }
 
 #[test]

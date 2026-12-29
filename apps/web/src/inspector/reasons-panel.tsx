@@ -2,7 +2,7 @@ import type { EntityView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
-import { effectLine, effectSum, pushLine, signed, targetSum } from "./movement";
+import { effectLine, effectSum, pushLines, signed, targetSum } from "./movement";
 import { reasonBoxes } from "./reasons";
 
 type Props = { view: EntityView; value: ValueView; today: number };
@@ -38,12 +38,11 @@ export function Reasons({ view, value, today }: Props) {
     pushed && (
       <section key="pushes" className="step pushes">
         <h3>2. {labels.pushStep}</h3>
-        {movement.pushes.map((push, at) => {
-          const line = pushLine(push);
+        {pushLines(movement.pushes).map((line, at) => {
           return (
             <div key={`${at} ${line.title}`} className="push">
               <span>{line.title}</span>
-              <b className={push.amount.startsWith("-") ? "down" : undefined}>{line.amount}</b>
+              <b className={line.amount.startsWith("−") ? "down" : undefined}>{line.amount}</b>
               <small>{line.detail}</small>
               {line.sources.length > 0 && (
                 <ul>

@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use sim::catalog::Catalog;
-use sim::catalog::records::{Condition, Property, Scope, Target, Test};
+use sim::catalog::records::Effect;
+use sim::catalog::records::{Condition, Modifier, Property, Scope, Target, Test};
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{Applied, EffectSource, EffectStatus, EntityError, Push, Region};
+use sim::region::{ActiveEffect, Applied, EffectSource, EffectStatus, EntityError, Push, Region};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 use sim::world::World;
@@ -110,6 +111,8 @@ pub struct SensitivityView {
 /// One link pushing a value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PushView {
+    /// The name of the link.
+    pub link: String,
     /// The property read on the sources.
     pub what: String,
     /// Where they are.
@@ -155,6 +158,8 @@ pub struct EffectView {
     pub percent: String,
     /// Whether it counts.
     pub status: EffectStatusView,
+    /// The effects that cancel it, when it is cut.
+    pub cut_by: Vec<String>,
 }
 
 /// A bound a trigger watches.
@@ -219,6 +224,7 @@ pub(super) fn movement(
         .iter()
         .filter_map(|push| push_view(region, catalog, entity, push));
     let effects = ahead.found.effects.iter();
+    let active = region.effects(catalog, entity)?;
     let total = ahead.pushes.iter().map(|push| push.amount);
     let total = total.fold(Value::ZERO, Value::plus);
     Ok(MovementView {
@@ -229,7 +235,7 @@ pub(super) fn movement(
         pushes: pushes.collect(),
         total: total.to_string(),
         effects: effects
-            .filter_map(|applied| effect_view(catalog, applied))
+            .filter_map(|applied| effect_view(catalog, &active, property, applied))
             .collect(),
         thresholds: thresholds(catalog)
             .filter(|(id, _)| *id == property)
@@ -291,6 +297,7 @@ fn push_view(
         })
     });
     Some(PushView {
+        link: row.name.clone(),
         what: name(row.intensity_property_id)?,
         scope: match row.scope {
             Scope::Itself => ScopeView::Itself,
@@ -313,7 +320,43 @@ fn push_view(
     })
 }
 
-fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
+// The effects that cancel one: those that count, or, in a circle where all are cut, those cut.
+fn cancellers(
+    catalog: &Catalog,
+    active: &[ActiveEffect],
+    property: Id<Property>,
+    cut: Id<Effect>,
+) -> Vec<String> {
+    let names = |status| {
+        let others = active
+            .iter()
+            .filter(move |one| one.effect != cut && one.status == status);
+        others
+            .filter_map(|one| catalog.effect(one.effect))
+            .filter(|effect| {
+                effect.modifiers.iter().any(|modifier| match *modifier {
+                    Modifier::CutEffect { effect } => effect == cut,
+                    Modifier::CutProperty { property: of } => of == property,
+                    _ => false,
+                })
+            })
+            .map(|effect| effect.name.clone())
+            .collect::<Vec<_>>()
+    };
+    let counted = names(EffectStatus::Counted);
+    if counted.is_empty() {
+        names(EffectStatus::Cut)
+    } else {
+        counted
+    }
+}
+
+fn effect_view(
+    catalog: &Catalog,
+    active: &[ActiveEffect],
+    property: Id<Property>,
+    applied: &Applied,
+) -> Option<EffectView> {
     let profiles = applied.sources.iter().filter_map(|source| match source {
         EffectSource::Profile(id) => Some(profile_name(catalog, *id)),
         EffectSource::Own => None,
@@ -330,6 +373,10 @@ fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
             EffectStatus::Cut => EffectStatusView::Cut,
             EffectStatus::Weaker => EffectStatusView::Weaker,
             EffectStatus::TagsMissing => EffectStatusView::TagsMissing,
+        },
+        cut_by: match applied.status {
+            EffectStatus::Cut => cancellers(catalog, active, property, applied.effect),
+            _ => Vec::new(),
         },
     })
 }

@@ -59,6 +59,16 @@ export function pushLine(push: PushView): PushLine {
   };
 }
 
+/** The pushes of a value: two that would read the same also say which link they are. */
+export function pushLines(pushes: PushView[]): PushLine[] {
+  const lines = pushes.map(pushLine);
+  return lines.map((line, at) => {
+    const twin = lines.some((other, place) => place !== at && other.title === line.title);
+    const link = pushes[at]?.link ?? "";
+    return twin ? { ...line, title: labels.namedLink(line.title, link) } : line;
+  });
+}
+
 export function effectLine(effect: EffectView): string {
   const does = [
     effect.add === "0" ? null : signed(effect.add),
@@ -68,7 +78,11 @@ export function effectLine(effect: EffectView): string {
     ...effect.profiles.map((profile) => labels.fromProfile(profile)),
     ...(effect.own ? [labels.putOn] : []),
   ];
-  const status = effect.status === "counted" ? "" : ` · ${labels.effectStatus[effect.status]}`;
+  const why =
+    effect.cut_by.length > 0
+      ? labels.cutBy(effect.cut_by)
+      : effect.status !== "counted" && labels.effectStatus[effect.status];
+  const status = why ? ` · ${why}` : "";
   const what = does.length > 0 ? ` : ${does.join(labels.and)}` : "";
   return `${effect.name}${what} (${from.join(", ")})${status}`;
 }

@@ -9,6 +9,7 @@ import {
   effectSum,
   factText,
   pushLine,
+  pushLines,
   spot,
   steps,
   targetSum,
@@ -16,6 +17,7 @@ import {
 } from "./movement";
 
 const military: PushView = {
+  link: "guerre",
   what: "Militarisme",
   scope: "contents",
   sources: [{ entity: { id: "1", name: "Quartier" }, value: "90", weight: "4" }],
@@ -81,6 +83,7 @@ describe("effectLine", () => {
     add: "4",
     percent: "10",
     status: "counted",
+    cut_by: [],
   };
 
   it("says what an effect does and who gives it", () => {
@@ -164,6 +167,7 @@ describe("effectSum", () => {
     add: "4",
     percent: "10",
     status: "counted",
+    cut_by: [],
   };
 
   it("writes the sum of the effects that count", () => {
@@ -213,5 +217,37 @@ describe("the name of a level", () => {
     ];
 
     expect(spot(falling, 75, 100, [false])).toEqual({ right: true, above: false });
+  });
+});
+
+describe("two pushes that would read the same", () => {
+  it("say which link each is, and leave the others alone", () => {
+    const fear = { ...military, what: "Horreur" };
+
+    const titles = pushLines([military, { ...military, link: "tambours" }, fear]).map(
+      (line) => line.title,
+    );
+
+    expect(titles).toEqual([
+      "Militarisme · Quartier (lien « guerre »)",
+      "Militarisme · Quartier (lien « tambours »)",
+      "Horreur · Quartier",
+    ]);
+  });
+});
+
+describe("a cancelled effect", () => {
+  it("names what cancels it", () => {
+    const line = effectLine({
+      name: "Garde solaire",
+      profiles: [],
+      own: true,
+      add: "3",
+      percent: "0",
+      status: "cut",
+      cut_by: ["Eau bénite"],
+    });
+
+    expect(line).toContain("· annulé par « Eau bénite »");
   });
 });
