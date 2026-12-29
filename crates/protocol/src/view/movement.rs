@@ -4,11 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use sim::catalog::Catalog;
-use sim::catalog::records::Effect;
-use sim::catalog::records::{Condition, Modifier, Property, Scope, Target, Test};
+use sim::catalog::records::{Condition, Property, Scope, Target, Test};
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{ActiveEffect, Applied, EffectSource, EffectStatus, EntityError, Push, Region};
+use sim::region::{Applied, EffectSource, EffectStatus, EntityError, Push, Region};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 use sim::world::World;
@@ -224,7 +223,6 @@ pub(super) fn movement(
         .iter()
         .filter_map(|push| push_view(region, catalog, entity, push));
     let effects = ahead.found.effects.iter();
-    let active = region.effects(catalog, entity)?;
     let total = ahead.pushes.iter().map(|push| push.amount);
     let total = total.fold(Value::ZERO, Value::plus);
     Ok(MovementView {
@@ -235,7 +233,7 @@ pub(super) fn movement(
         pushes: pushes.collect(),
         total: total.to_string(),
         effects: effects
-            .filter_map(|applied| effect_view(catalog, &active, property, applied))
+            .filter_map(|applied| effect_view(catalog, applied))
             .collect(),
         thresholds: thresholds(catalog)
             .filter(|(id, _)| *id == property)
@@ -320,43 +318,7 @@ fn push_view(
     })
 }
 
-// The effects that cancel one: those that count, or, in a circle where all are cut, those cut.
-fn cancellers(
-    catalog: &Catalog,
-    active: &[ActiveEffect],
-    property: Id<Property>,
-    cut: Id<Effect>,
-) -> Vec<String> {
-    let names = |status| {
-        let others = active
-            .iter()
-            .filter(move |one| one.effect != cut && one.status == status);
-        others
-            .filter_map(|one| catalog.effect(one.effect))
-            .filter(|effect| {
-                effect.modifiers.iter().any(|modifier| match *modifier {
-                    Modifier::CutEffect { effect } => effect == cut,
-                    Modifier::CutProperty { property: of } => of == property,
-                    _ => false,
-                })
-            })
-            .map(|effect| effect.name.clone())
-            .collect::<Vec<_>>()
-    };
-    let counted = names(EffectStatus::Counted);
-    if counted.is_empty() {
-        names(EffectStatus::Cut)
-    } else {
-        counted
-    }
-}
-
-fn effect_view(
-    catalog: &Catalog,
-    active: &[ActiveEffect],
-    property: Id<Property>,
-    applied: &Applied,
-) -> Option<EffectView> {
+fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
     let profiles = applied.sources.iter().filter_map(|source| match source {
         EffectSource::Profile(id) => Some(profile_name(catalog, *id)),
         EffectSource::Own => None,
@@ -374,10 +336,12 @@ fn effect_view(
             EffectStatus::Weaker => EffectStatusView::Weaker,
             EffectStatus::TagsMissing => EffectStatusView::TagsMissing,
         },
-        cut_by: match applied.status {
-            EffectStatus::Cut => cancellers(catalog, active, property, applied.effect),
-            _ => Vec::new(),
-        },
+        cut_by: applied
+            .cut_by
+            .iter()
+            .filter(|&&by| by != applied.effect)
+            .filter_map(|&by| Some(catalog.effect(by)?.name.clone()))
+            .collect(),
     })
 }
 

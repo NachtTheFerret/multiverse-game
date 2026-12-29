@@ -76,6 +76,23 @@ family = "ward"
 add = { calm = 3 }
 
 [[effect]]
+name = "numbness"
+family = "numbness"
+cut_values = ["calm"]
+
+[[effect]]
+name = "salt"
+family = "salt"
+add = { calm = 1 }
+cut = ["iron"]
+
+[[effect]]
+name = "iron"
+family = "iron"
+add = { calm = 1 }
+cut = ["salt"]
+
+[[effect]]
 name = "holy water"
 family = "water"
 cut = ["ward"]
@@ -109,6 +126,14 @@ values = { calm = 6 }
 name = "cy"
 profile = "person"
 effects = ["ward", "holy water"]
+[[entity]]
+name = "di"
+profile = "person"
+effects = ["ward", "numbness"]
+[[entity]]
+name = "ed"
+profile = "person"
+effects = ["salt", "iron"]
 [[entity]]
 name = "bob"
 profile = "person"
@@ -215,6 +240,38 @@ fn names_the_effect_that_cancels_another() {
     };
     assert_eq!(ward.status, EffectStatusView::Cut);
     assert_eq!(ward.cut_by, ["holy water"]);
+}
+
+#[test]
+fn names_the_effect_that_cuts_the_value_under_another() {
+    let (world, catalog, history) = after(0);
+
+    let di = view(&world, &catalog, &history, "di");
+
+    let effects = &value(&di, "calm").movement.effects;
+    let ward = effects
+        .iter()
+        .find(|one| one.name == "ward")
+        .expect("put on");
+    assert_eq!(ward.cut_by, ["numbness"]);
+}
+
+#[test]
+fn names_each_of_two_effects_that_cancel_each_other() {
+    let (world, catalog, history) = after(0);
+
+    let ed = view(&world, &catalog, &history, "ed");
+
+    let effects = &value(&ed, "calm").movement.effects;
+    let by = |name| {
+        &effects
+            .iter()
+            .find(|one| one.name == name)
+            .expect("put on")
+            .cut_by
+    };
+    assert_eq!(by("salt"), &["iron"]);
+    assert_eq!(by("iron"), &["salt"]);
 }
 
 #[test]

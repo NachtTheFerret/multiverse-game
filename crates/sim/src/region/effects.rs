@@ -52,6 +52,8 @@ pub struct ActiveEffect {
     pub since: GameTime,
     /// Whether it counts.
     pub status: EffectStatus,
+    /// The effects that cancelled it.
+    pub cut_by: Vec<Id<Effect>>,
 }
 
 /// What one effect does to one property, at its degree.
@@ -73,6 +75,8 @@ pub struct Applied {
     pub speed: Value,
     /// Whether it counts.
     pub status: EffectStatus,
+    /// The effects that cancelled it, or cut the property under it.
+    pub cut_by: Vec<Id<Effect>>,
 }
 
 impl Region {
@@ -98,6 +102,7 @@ impl Region {
                 degree,
                 since,
                 status: EffectStatus::Counted,
+                cut_by: Vec::new(),
             });
             if degree > had.degree {
                 had.degree = degree;
@@ -187,7 +192,8 @@ fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet
     // Those nobody cancels speak first, and what they cancel no longer speaks: this goes down
     // a chain of any length. What is left is circles and whatever hangs below them: it speaks together.
     let mut left: Vec<_> = found.iter().filter(speaks).collect();
-    let mut cancelled = BTreeSet::new();
+    // What is cancelled, and by whom.
+    let mut cancelled = BTreeMap::<_, Vec<_>>::new();
     while !left.is_empty() {
         let named: BTreeSet<_> = left.iter().flat_map(|active| cuts(active)).collect();
         let (mut now, rest): (Vec<_>, Vec<_>) = left
@@ -197,12 +203,20 @@ fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet
         if now.is_empty() {
             now = std::mem::take(&mut left);
         }
-        cancelled.extend(now.into_iter().flat_map(cuts));
-        left.retain(|active| !cancelled.contains(&active.effect));
+        for one in now {
+            for cut in cuts(one) {
+                cancelled.entry(cut).or_default().push(one.effect);
+            }
+        }
+        left.retain(|active| !cancelled.contains_key(&active.effect));
     }
     for active in found.iter_mut() {
-        if active.status == EffectStatus::Counted && cancelled.contains(&active.effect) {
+        if active.status != EffectStatus::Counted {
+            continue;
+        }
+        if let Some(by) = cancelled.get(&active.effect) {
             active.status = EffectStatus::Cut;
+            active.cut_by.clone_from(by);
         }
     }
     // The strongest of each family; at equal strength the latest, then the highest identifier.
@@ -286,7 +300,8 @@ pub(super) fn modify(
     moment: Value,
 ) -> (Value, Vec<Applied>) {
     let mut applied = Vec::new();
-    let mut property_cut = false;
+    // Those that cut the property itself.
+    let mut property_cut = Vec::new();
     for active in effects {
         let Some(effect) = catalog.effect(active.effect) else {
             continue;
@@ -327,7 +342,9 @@ pub(super) fn modify(
                     speed = speed.plus(at_degree(amount, degree));
                 }
                 Modifier::CutProperty { property: of } if of == property.id => {
-                    property_cut |= active.status == EffectStatus::Counted;
+                    if active.status == EffectStatus::Counted {
+                        property_cut.push(active.effect);
+                    }
                 }
                 _ => continue,
             }
@@ -343,15 +360,17 @@ pub(super) fn modify(
                 max,
                 speed,
                 status: active.status,
+                cut_by: active.cut_by.clone(),
             });
         }
     }
-    if property_cut {
+    if !property_cut.is_empty() {
         for one in &mut applied {
             let changes =
                 [one.add, one.min, one.max, one.speed] != [Value::ZERO; 4] || one.percent != 0;
             if changes && one.status == EffectStatus::Counted {
                 one.status = EffectStatus::Cut;
+                one.cut_by.clone_from(&property_cut);
             }
         }
     }
