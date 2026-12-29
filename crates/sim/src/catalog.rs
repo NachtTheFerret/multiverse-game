@@ -12,8 +12,8 @@ use crate::value::Value;
 pub mod records;
 
 use records::{
-    Deed, Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind,
-    PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
+    Deed, Effect, Handling, Link, Modifier, Profile, ProfileFamily, ProfileType, Property,
+    PropertyKind, PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
 };
 
 // The farthest a bound of a bar goes, so that sums of values cannot overflow.
@@ -587,8 +587,13 @@ impl Catalog {
                 return Err(CatalogError::Rules("the speed of a trip is a number"));
             }
             let handling = rules.handling;
-            let handled = [handling.acceleration, handling.front_braking, handling.turn];
-            if handled.into_iter().flatten().any(|property| {
+            let handled = |of: Handling| [of.acceleration, of.front_braking, of.turn];
+            let modes = rules.modes.iter().flat_map(|mode| {
+                let named = [Some(mode.speed), mode.clear_of];
+                named.into_iter().chain(handled(mode.handling))
+            });
+            let mut named = handled(handling).into_iter().chain(modes).flatten();
+            if named.any(|property| {
                 let found = self.properties.get(&property);
                 found.is_none_or(|row| row.kind != PropertyKind::Number)
             }) {

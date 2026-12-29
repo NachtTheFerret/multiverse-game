@@ -1166,3 +1166,106 @@ fn is_there_at_once_between_two_places_of_a_moving_planet() {
 
     assert_eq!(played.send("skiff", "inn", 0), Ok(0));
 }
+
+// The same world, where ships can also cruise at 100 000 km/h, but not within reach of the bodies
+// that say how far off they keep it.
+fn cruising(reaches: &[(&str, u64)], more: &str) -> Played {
+    let mut world = world()
+        .replace(
+            "sorting_days = 1",
+            "sorting_days = 1\nmodes = [{ speed = \"cruise\", clear_of = \"reach\" }]",
+        )
+        .replace(
+            r#"properties = ["speed", "anger"]"#,
+            r#"properties = ["speed", "anger", "cruise"]"#,
+        )
+        .replace(
+            "values = { speed = { base = 1000 } }",
+            "values = { speed = { base = 1000 }, cruise = { base = 100000 } }",
+        );
+    for (body, reach) in reaches {
+        let named = format!("name = \"{body}\"\nprofile = \"place\"");
+        let kept = format!("{named}\nvalues = {{ reach = {reach} }}");
+        world = world.replace(&named, &kept);
+    }
+    let numbers: String = ["cruise", "reach"]
+        .iter()
+        .map(|name| {
+            format!(
+                "[[property]]\nname = \"{name}\"\nkind = \"number\"\ncarried_by = \"body\"\n\
+                 min = 0\nmax = 10000000\nspeed = 10000000\n"
+            )
+        })
+        .collect();
+    // A place carries how far off it keeps the mode.
+    let world = world.replace(
+        "name = \"place\"\nproperties = []",
+        "name = \"place\"\nproperties = [\"reach\"]",
+    );
+    let file = parse(&[&world, &numbers, more].concat()).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    Played { catalog, region }
+}
+
+#[test]
+fn leaves_at_its_ordinary_speed_then_cruises_then_comes_in() {
+    let mut played = cruising(&[("west", 1_000), ("east", 2_000)], "");
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+
+    // 1 000 km out and 2 000 km in at 1 000 km/h, 237 000 km at 100 000 km/h between them.
+    assert!(lasts.abs_diff(3 * HOUR + 8_532) <= 5, "{lasts}");
+    let start = played.x("ship", 0);
+    assert!((played.x("ship", HOUR) - start - 1_000_000).abs() <= 1_000);
+    assert!(played.x("ship", 2 * HOUR) - start > 100_000_000);
+    assert_eq!(
+        played
+            .region
+            .trip(played.id("ship"))
+            .map(|t| t.stages.len()),
+        Some(3)
+    );
+}
+
+#[test]
+fn goes_round_what_it_may_not_cruise_near_on_the_way() {
+    let mut played = cruising(&[("star", 30_000)], "");
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+
+    assert!(lasts < 4 * HOUR, "{lasts}");
+    let star = played.id("star");
+    let ship = played.id("ship");
+    for second in (0..lasts).step_by(60) {
+        let now = GameTime::from_seconds(second);
+        let at = played.region.position(ship, now).expect("known");
+        let middle = played.region.position(star, now).expect("known");
+        let square = |a: i64, b: i64| u128::from(a.abs_diff(b)).pow(2);
+        let off = (square(at.x, middle.x) + square(at.y, middle.y)).isqrt();
+        assert!(off >= 29_500_000, "{off} at {second}");
+    }
+}
+
+#[test]
+fn keeps_to_its_ordinary_speed_when_cruising_is_no_quicker() {
+    // Within reach of what it leaves all the way.
+    let mut played = cruising(&[("west", 500_000)], "");
+
+    assert_eq!(played.send("ship", "east", 0), Ok(CROSSING));
+}
+
+#[test]
+fn keeps_a_chained_trip_through_a_photo() {
+    let mut played = cruising(&[("west", 1_000), ("east", 2_000)], "");
+    played.send("ship", "east", 0).expect("a free way");
+    let mut world = World::new(1);
+    *world.region_mut(RegionId::default()) = played.region.clone();
+
+    let loaded = load(&take(&world)).expect("a photo");
+
+    let ship = played.id("ship");
+    let kept = loaded.region(RegionId::default()).expect("its region");
+    assert_eq!(kept.trip(ship), played.region.trip(ship));
+}

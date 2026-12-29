@@ -109,7 +109,7 @@ impl World {
         }
         let lasting = match means.seconds {
             Some(seconds) => seconds,
-            None => here.motion(catalog, traveller)?.plan(metres).0,
+            None => here.quickest(catalog, traveller, metres)?,
         };
         Ok((place, lasting))
     }

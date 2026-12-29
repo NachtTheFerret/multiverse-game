@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use sim::catalog::records::{
-    Effect, Handling, Link, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
+    Effect, Handling, Link, Mode, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
     ProfileType, Property, PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
@@ -260,6 +260,21 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             .iter()
             .map(|&at| value(at))
             .collect::<Result<_, _>>()?,
+        modes: entry
+            .modes
+            .iter()
+            .map(|mode| {
+                Ok(Mode {
+                    speed: book.properties.find("rules", "property", &mode.speed)?,
+                    handling: Handling {
+                        acceleration: number(&mode.acceleration)?,
+                        front_braking: number(&mode.front_braking)?,
+                        turn: number(&mode.turn)?,
+                    },
+                    clear_of: number(&mode.clear_of)?,
+                })
+            })
+            .collect::<Result<_, ContentError>>()?,
         accepted_risk: entry.accepted_risk,
         days_per_year: entry.days_per_year,
         speed_property_id: number(&entry.speed)?,

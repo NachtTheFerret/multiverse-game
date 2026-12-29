@@ -237,3 +237,19 @@ A trip keeps the lengths of its phases. Its position follows the straight line o
 way, behind by what pushing and braking cost. Two limits: where a zone moves, it is looked for at
 the date full speed would get there, and a way that has its own time (`seconds`) has no phase.
 Cruising, as a second mode with its own engine, comes next.
+
+## Modes
+
+A further way of moving is a row of settings: the numbers for its speed and handling, and the
+number by which a body keeps it away. No code names cruising, so a third way is content.
+
+```mermaid
+flowchart LR
+  out["Out of reach of the body it leaves, ordinary way"] --> mode["The mode, round the other bodies"]
+  mode --> into["Into the reach of the body it goes to, ordinary way"]
+```
+
+Each stage goes from a standstill to a standstill. The quickest of the ordinary way and these is
+taken. Limits: the void and the other means between systems take the quickest mode without
+looking at bodies; where the bodies of the two ends are is read at departure and at arrival; a
+way with its own length or time is gone the ordinary way.
