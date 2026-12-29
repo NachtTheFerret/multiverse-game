@@ -25,6 +25,9 @@ flowchart TB
 - A value rule of a profile says `has`: the profile gives the property or takes it away.
 - A property given after birth takes its starting value and limits from the profile that gives
   it, after the entity's own value and its birth profile.
+- An added profile brings its parents, and the root of its type when that type is not the one
+  of the birth profile: the defaults of a curse or an object apply with it.
+- With several profiles giving a property, the last one gives its value and limits.
 - An added profile keeps who put it (`origin_id`), an own tag keeps who wrote it (`cause_id`).
 
 ## Rejected

@@ -147,12 +147,18 @@ impl Region {
             // A home that lacks the property answers nothing.
             let model = self.model(catalog, home, property);
             let own = self.own_base(id, property).filter(|_| model.is_some());
-            let (profiles, said) = match model {
-                Some(model) if own.is_none() => {
-                    ask(catalog, home.birth_profile_id, model, property)
+            let mut profiles = Vec::new();
+            let mut said = None;
+            if let Some(model) = model.filter(|_| own.is_none()) {
+                // As for the entity: its birth first, then the profile that gave the property.
+                let birth = home.birth_profile_id;
+                (profiles, said) = ask(catalog, birth, birth, property);
+                if said.is_none() && model != birth {
+                    let (more, value) = ask(catalog, birth, model, property);
+                    profiles.extend(more);
+                    said = value;
                 }
-                _ => (Vec::new(), None),
-            };
+            }
             steps.push(Step::Home {
                 entity: id,
                 own,

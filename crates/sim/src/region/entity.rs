@@ -37,6 +37,8 @@ pub struct AddedProfile {
     pub degree: u8,
     /// Who put it, when an entity did: who bit, who cursed.
     pub origin_id: Option<Id<Entity>>,
+    /// The order in which the entity gained it, which tells apart those gained at one moment.
+    pub rank: u32,
 }
 
 /// An effect put on one entity. Putting it again starts it over.

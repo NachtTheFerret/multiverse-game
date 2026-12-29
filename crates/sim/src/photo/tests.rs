@@ -169,7 +169,7 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
             18,
-            "c99d0bf762660ea5d7f577f0ab5ea316d42bcc1c5b9570c3577f78bffb0e0a34"
+            "8c7f8899c03b0f5cc6d3976971655ec6cd95b4682fd37646fc05a1bb56496447"
         )
     );
 }

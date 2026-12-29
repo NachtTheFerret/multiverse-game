@@ -355,8 +355,12 @@ fn saying(counter: u64, kind: u64, family: Option<u64>, rule: PropertyRule) -> P
 const RELIC: u64 = 9;
 const ATHEIST: u64 = 10;
 const ZEALOT: u64 = 11;
+const IDOL: u64 = 12;
+const HEATHEN: u64 = 13;
+const BANE: u64 = 14;
 
-// A house has no piety; a relic gives it one. Atheist and zealot are of one family.
+// A house has no piety; a relic or an idol gives it one. Atheist and zealot are of one family.
+// A heathen is born without piety.
 fn wider() -> Catalog {
     let relic = PropertyRule {
         has: Some(true),
@@ -368,6 +372,11 @@ fn wider() -> Catalog {
         has: Some(false),
         ..PropertyRule::default()
     };
+    let idol = PropertyRule {
+        has: Some(true),
+        base: Some(points(20)),
+        ..PropertyRule::default()
+    };
     let kind = |counter, name: &str, properties: &[u64]| ProfileType {
         id: id(counter),
         name: name.to_owned(),
@@ -375,7 +384,11 @@ fn wider() -> Catalog {
     };
     Catalog::new(Rows {
         properties: catalog(None).properties().cloned().collect(),
-        types: vec![kind(1, "any", &[PIETY]), kind(2, "building", &[])],
+        types: vec![
+            kind(1, "any", &[PIETY]),
+            kind(2, "building", &[]),
+            kind(3, "curse", &[]),
+        ],
         families: vec![ProfileFamily {
             id: id(1),
             type_id: id(1),
@@ -392,6 +405,26 @@ fn wider() -> Catalog {
             saying(RELIC, 1, None, relic),
             saying(ATHEIST, 1, Some(1), atheist),
             saying(ZEALOT, 1, Some(1), PropertyRule::default()),
+            saying(IDOL, 1, None, idol),
+            saying(
+                BANE,
+                3,
+                None,
+                PropertyRule {
+                    has: Some(true),
+                    base: Some(points(5)),
+                    ..PropertyRule::default()
+                },
+            ),
+            saying(
+                HEATHEN,
+                1,
+                None,
+                PropertyRule {
+                    has: Some(false),
+                    ..PropertyRule::default()
+                },
+            ),
         ],
         ..Rows::default()
     })
@@ -434,4 +467,68 @@ fn keeps_a_profile_of_another_family_beside_the_new_one() {
     gain(&mut region, &catalog, aria, ZEALOT, 2);
 
     assert_eq!(region.gained(aria).len(), 2);
+}
+
+#[test]
+fn takes_the_value_of_the_last_profile_that_gave_the_property() {
+    let (catalog, mut region) = (wider(), region());
+    let house = born(&mut region, &catalog, HOUSE);
+
+    // At the same moment, and the last one has the lower number.
+    gain(&mut region, &catalog, house, IDOL, 1);
+    gain(&mut region, &catalog, house, RELIC, 1);
+    let first = piety(&region, &catalog, house).value;
+    let other = born(&mut region, &catalog, HOUSE);
+    gain(&mut region, &catalog, other, RELIC, 1);
+    gain(&mut region, &catalog, other, IDOL, 1);
+
+    assert_eq!(
+        (first, piety(&region, &catalog, other).value),
+        (points(70), points(20))
+    );
+}
+
+#[test]
+fn gives_the_last_word_between_profiles_of_two_families() {
+    let (catalog, mut region) = (wider(), region());
+    let aria = born(&mut region, &catalog, ELF);
+
+    gain(&mut region, &catalog, aria, RELIC, 1);
+    gain(&mut region, &catalog, aria, ATHEIST, 2);
+
+    let lost = region.resolve(&catalog, aria, id(PIETY));
+    assert_eq!(lost, Err(EntityError::NotItsProperty(id(PIETY))));
+}
+
+#[test]
+fn has_no_property_that_its_birth_profile_takes_away() {
+    let (catalog, mut region) = (wider(), region());
+    let born_without = born(&mut region, &catalog, HEATHEN);
+
+    let refused = region.resolve(&catalog, born_without, id(PIETY));
+
+    assert_eq!(refused, Err(EntityError::NotItsProperty(id(PIETY))));
+}
+
+#[test]
+fn reads_the_birth_of_a_home_that_lost_a_property_and_got_it_back() {
+    let (catalog, mut region) = (wider(), region());
+    let town = born(&mut region, &catalog, ELF);
+    let aria = born(&mut region, &catalog, ROOT);
+    region.set_home(aria, Some(town)).expect("a sound home");
+
+    gain(&mut region, &catalog, town, ATHEIST, 1);
+    gain(&mut region, &catalog, town, IDOL, 2);
+
+    assert_eq!(piety(&region, &catalog, aria).value, points(10));
+}
+
+#[test]
+fn applies_the_root_of_another_type_when_its_profile_is_put() {
+    let (catalog, mut region) = (wider(), region());
+    let house = born(&mut region, &catalog, HOUSE);
+
+    gain(&mut region, &catalog, house, BANE, 1);
+
+    assert_eq!(piety(&region, &catalog, house).value, points(5));
 }

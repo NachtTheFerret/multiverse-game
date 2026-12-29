@@ -740,4 +740,15 @@ fn notes_who_gave_a_profile_and_a_tag() {
         origin.is_some_and(|origin| actors.contains(&origin)),
         "{origin:?}"
     );
+    let watched = world.catalog.tags().find(|tag| tag.name == "watched");
+    let written = world
+        .region
+        .own_tag(target, watched.expect("the tag").id)
+        .expect("written on the neighbour");
+    assert!(
+        written
+            .cause_id
+            .is_some_and(|cause| actors.contains(&cause)),
+        "{written:?}"
+    );
 }

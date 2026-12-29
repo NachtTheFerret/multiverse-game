@@ -1,6 +1,7 @@
 # 0010. The base: entities, profiles and exact numbers
 
-Date: 2026-12-28. Status: accepted. Diagram approved by the owner on 2026-12-28.
+Date: 2026-12-28. Status: accepted. Diagram approved by the owner on 2026-12-28. The
+properties of an entity are revised by 0014.
 
 ## Context
 

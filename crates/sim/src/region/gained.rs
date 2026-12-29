@@ -27,7 +27,7 @@ impl Region {
             .added_profiles(id)
             .filter(|(_, added)| added.until.is_none())
             .collect();
-        gained.sort_by_key(|&(profile, added)| (added.since, profile));
+        gained.sort_by_key(|&(_, added)| (added.since, added.rank));
         gained
     }
 
@@ -44,7 +44,8 @@ impl Region {
         for (added, _) in self.gained(entity.id) {
             let mut profiles = brought(catalog, birth, added);
             match profiles.find_map(|profile| profile.values.get(&property)?.has) {
-                Some(true) => model = model.or(Some(added)),
+                Some(true) if model != Some(birth) => model = Some(added),
+                Some(true) => {}
                 Some(false) => model = None,
                 None => {}
             }

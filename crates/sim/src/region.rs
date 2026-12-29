@@ -160,6 +160,11 @@ impl Region {
         self.entities.get(&id).ok_or(EntityError::UnknownEntity(id))
     }
 
+    /// What the entity itself wrote about a tag, if it did.
+    pub fn own_tag(&self, id: Id<Entity>, tag: Id<Tag>) -> Option<&OwnTag> {
+        self.tags.get(&(id, tag))
+    }
+
     /// The profiles added to an entity after its birth, by identifier.
     pub fn added_profiles(
         &self,
@@ -254,7 +259,12 @@ impl Region {
         let since = had
             .filter(|had| had.until.is_none())
             .map_or(now, |had| had.since);
+        // One that still applies keeps its place.
+        let kept = had.filter(|had| had.until.is_none()).map(|had| had.rank);
+        let next = self.added_profiles(id).map(|(_, had)| had.rank).max();
+        let rank = kept.unwrap_or_else(|| next.map_or(0, |last| last + 1));
         let added = AddedProfile {
+            rank,
             since,
             until: None,
             degree,

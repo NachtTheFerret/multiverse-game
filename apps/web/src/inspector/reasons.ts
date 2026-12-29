@@ -4,7 +4,7 @@ import { labels } from "../labels";
 /** A line of a source; `value` is set on the one that answered, to stand out. */
 export type ReasonLine = { text: string; value?: string };
 
-/** One of the four sources of a value, as the panel shows it. */
+/** One of the sources of a value, as the panel shows it. */
 export type ReasonBox = {
   title: string;
   lines: ReasonLine[];
@@ -25,7 +25,7 @@ function broughtLine(answers: AnswerView[], property: string): string {
   return answer ? `${answer.profile} : ${answer.value}` : labels.silent(property);
 }
 
-/** The four sources in the order they are asked; the last one asked gave the value. */
+/** The sources in the order they are asked; the last one asked gave the value. */
 export function reasonBoxes(value: ValueView, name: string, birthProfile: string): ReasonBox[] {
   const last = value.steps.at(-1)?.source;
   const own = value.steps.find((step) => step.source === "own");
