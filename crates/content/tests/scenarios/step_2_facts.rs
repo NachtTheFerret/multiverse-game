@@ -109,14 +109,14 @@ fn keeps_both_of_two_acts_that_undo_each_other_the_same_day() {
         "soothes",
         FURIOUS,
         100,
-        "{ on = \"place\", change = \"anger\", by = -30, lasting = true }",
+        "{ on = \"place\", change = \"anger\", by = -20, lasting = true }",
     );
     let mut world = World::new(&format!("{SQUARE}{burns}{soothes}"));
 
     world.pass_days(2);
 
     assert_eq!(days(&world), [2, 2]);
-    assert_eq!(world.read("district", "anger"), "0");
+    assert_eq!(world.read("district", "anger"), "10");
 }
 
 #[test]
@@ -138,21 +138,23 @@ fn bites_at_thirty_percent_and_remembers_who_did() {
     assert_eq!(added.expect("bitten").1.origin_id, Some(world.id("ana")));
 }
 
-#[test]
-fn does_all_of_an_act_or_none_of_it_and_keeps_the_fact() {
-    // A district has no karma: the second deed cannot be done.
-    let rite = act(
-        "rite",
-        FURIOUS,
-        100,
-        "{ change = \"vigour\", by = 5 }, { on = \"place\", change = \"karma\", by = 5 }",
-    );
+// The value of "vigour" and the days of the facts, after a rite of these deeds.
+fn rite(deeds: &str) -> (String, Vec<u64>) {
+    let rite = act("rite", FURIOUS, 100, deeds);
     let mut world = World::new(&format!("{SQUARE}{rite}"));
-
     world.pass_days(2);
+    (world.read("ana", "vigour"), days(&world))
+}
 
-    assert_eq!(world.read("ana", "vigour"), "10");
-    assert_eq!(days(&world), [2]);
+#[test]
+fn does_all_of_an_effect_or_none_of_it_and_keeps_the_fact() {
+    let strength = "{ change = \"vigour\", by = 5 }";
+    assert_eq!(rite(strength), ("15".into(), vec![2]));
+
+    // A district has no karma: the second deed cannot be done, so neither is the first.
+    let impossible = format!("{strength}, {{ on = \"place\", change = \"karma\", by = 5 }}");
+
+    assert_eq!(rite(&impossible), ("10".into(), vec![2]));
 }
 
 #[test]
@@ -161,7 +163,7 @@ fn holds_its_bounds_when_a_whole_district_riots() {
         "riot",
         FURIOUS,
         5,
-        "{ on = \"present\", change = \"anger\", by = 100, lasting = true }, { on = \"actor\", change = \"karma\", by = -100 }",
+        "{ on = \"present\", change = \"anger\", by = 100, lasting = true }, { on = \"actor\", change = \"karma\", by = -100, lasting = true }",
     );
     let mut crowd = String::new();
     for number in 0..30 {
@@ -175,7 +177,7 @@ fn holds_its_bounds_when_a_whole_district_riots() {
 
     for who in ["ana", "bo", "rioter 0", "rioter 29"] {
         assert_eq!(world.read(who, "anger"), "100");
-        assert!(world.number(who, "karma") >= -100.0);
+        assert_eq!(world.read(who, "karma"), "-100");
     }
     // Ana alone on day 2; the 31 others answer the next day.
     assert_eq!(days(&world).iter().filter(|&&day| day == 2).count(), 1);
@@ -207,5 +209,5 @@ fn draws_the_same_luck_again_from_the_same_seed() {
 
     assert_eq!(first, drawn(1));
     assert_ne!(first, drawn(2));
-    assert!(!first.is_empty() && first.len() < 30);
+    assert!(!first.is_empty() && first.len() < 15);
 }
