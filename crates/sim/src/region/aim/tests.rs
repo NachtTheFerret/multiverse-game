@@ -26,6 +26,7 @@ fn catalog() -> Catalog {
         default_speed: Value::ZERO,
         reference: points(10),
         pacing: Default::default(),
+        splits_groups: false,
     };
     let rules = Rules {
         bar: Rules::default_bar(),

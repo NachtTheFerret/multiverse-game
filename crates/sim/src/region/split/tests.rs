@@ -35,10 +35,15 @@ fn bar(counter: u64) -> Property {
         default_speed: points(4),
         reference: points(10),
         pacing: Default::default(),
+        splits_groups: true,
     }
 }
 
 fn catalog_with(change: impl FnOnce(&mut Rules)) -> Catalog {
+    catalog_of(vec![bar(ANGER), bar(FEAR)], change)
+}
+
+fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Catalog {
     let mut rules = Rules {
         bar: Rules::default_bar(),
         days_per_year: 364,
@@ -83,7 +88,7 @@ fn catalog_with(change: impl FnOnce(&mut Rules)) -> Catalog {
         actions: Vec::new(),
     };
     Catalog::new(Rows {
-        properties: vec![bar(ANGER), bar(FEAR)],
+        properties,
         types: vec![ProfileType {
             id: id(1),
             name: "any".to_owned(),
@@ -154,6 +159,44 @@ fn splits_a_group_whose_camps_are_far_apart() {
     );
     assert_eq!(counts(&region, group, ANGER), [(0, 30), (2, 40)]);
     assert_eq!(counts(&region, second(&region), ANGER), [(-2, 30)]);
+}
+
+#[test]
+fn keeps_whole_a_group_divided_over_a_bar_that_splits_none() {
+    let mut property = bar(ANGER);
+    property.splits_groups = false;
+    let catalog = catalog_of(vec![property, bar(FEAR)], |_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+
+    region.split_groups(&catalog, day(30));
+
+    assert_eq!(groups(&region).len(), 1);
+    let camps = region.camps(&catalog, group, id(ANGER));
+    assert!(camps.is_some_and(|camps| !camps.splits && !camps.divided()));
+}
+
+#[test]
+fn splits_on_the_first_bar_that_splits_groups_and_not_on_one_before_it() {
+    let mut property = bar(ANGER);
+    property.splits_groups = false;
+    let catalog = catalog_of(vec![property, bar(FEAR)], |_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    region
+        .spread(
+            &catalog,
+            group,
+            id(FEAR),
+            &BTreeMap::from([(-2, 40), (2, 30)]),
+        )
+        .expect("a group on a bar");
+
+    region.split_groups(&catalog, day(30));
+
+    assert_eq!(
+        groups(&region),
+        [("Crowd".to_owned(), 60), ("Crowd (2)".to_owned(), 40)]
+    );
+    assert_eq!(counts(&region, second(&region), FEAR), [(-2, 40)]);
 }
 
 #[test]

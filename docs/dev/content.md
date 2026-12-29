@@ -7,7 +7,7 @@ Numbers are whole points.
 
 | Table | Fields |
 | --- | --- |
-| `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent), `rise_pace`, `fall_pace` |
+| `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent), `rise_pace`, `fall_pace`, `splits_groups` (bars only, false if absent) |
 | `[[tag]]` | `name` |
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |

@@ -52,6 +52,9 @@ pub struct Property {
     /// What of the one who lives with a bar makes it move faster or slower.
     #[serde(default)]
     pub pacing: Pacing,
+    /// Whether two camps on it split a group. Kept for the differences that divide for good.
+    #[serde(default)]
+    pub splits_groups: bool,
 }
 
 /// Which way a property of an entity changes the speed of one of its bars.

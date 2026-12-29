@@ -27,6 +27,7 @@ fn catalog() -> Catalog {
         default_speed: points(4),
         reference: points(10),
         pacing: Default::default(),
+        splits_groups: false,
     };
     let kind = |number: u64, properties: &[u64]| ProfileType {
         id: id(number),

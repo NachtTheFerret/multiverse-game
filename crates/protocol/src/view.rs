@@ -114,6 +114,8 @@ pub struct SplitView {
     pub bound: String,
     /// Whether their place already has as many groups as the world allows.
     pub full: bool,
+    /// Whether two camps on this bar split a group at all.
+    pub splits: bool,
 }
 
 /// The members of one temperament.
@@ -322,6 +324,7 @@ fn group_view(region: &Region, catalog: &Catalog, id: Id<Entity>) -> Option<Grou
                 needed: camps.needed,
                 bound: camps.bound.to_string(),
                 full: camps.full,
+                splits: camps.splits,
             });
         Some(GroupBarView {
             split,

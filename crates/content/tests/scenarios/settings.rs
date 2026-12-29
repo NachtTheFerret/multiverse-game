@@ -34,6 +34,7 @@ carried_by = "mind"
 min = -100
 max = 100
 speed = 4
+splits_groups = true
 [[property]]
 name = "karma"
 kind = "slow_bar"
@@ -562,6 +563,7 @@ fn cases() -> Vec<Case> {
         case("entity", "profile", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n", "name = \"one\"\nprofile = \"person\"", "name = \"one\"\nprofile = \"veteran\""),
         case("rules", "tally_days", "headcount = 5\nspread = { anger = { \"3\" = 2 } }\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", at_least = 40, share = 40 }]\nwait_days = 3\n[[effect]]\nname = \"riot\"\nactions = [{ change = \"anger\", by = -30 }]\n", "resistance = 125", "resistance = 125\ntally_days = 1"),
         case("rules", "effect_packets", "headcount = 1000\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 5 }]\nwait_days = 1\n[[effect]]\nname = \"riot\"\nactions = [{ put_effect = \"shaken\" }]\n[[effect]]\nname = \"shaken\"\ndays = 10\nadd = { will = 5 }\n", "resistance = 125", "resistance = 125\neffect_packets = 1"),
+        case("property", "splits_groups", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "splits_groups = true", "splits_groups = false"),
         case("rules", "sorting_days", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\nsorting_days = 0"),
         case("rules", "split_share", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\nsplit_share = 35"),
         case("rules", "split_segment", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\nsplit_segment = 2"),

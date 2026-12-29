@@ -49,6 +49,7 @@ fn rows() -> Rows {
             default_speed: Value::ZERO,
             reference: Value::from_points(10).expect("small"),
             pacing: Default::default(),
+            splits_groups: false,
         }],
         types: vec![
             kind(1, "person", BTreeSet::from([id(1)])),

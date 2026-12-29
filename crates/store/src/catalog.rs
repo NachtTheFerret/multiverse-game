@@ -83,6 +83,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             default_speed: value("default_speed")?,
             reference: value("reference")?,
             pacing: row.try_get::<Json<Pacing>, _>("pacing")?.0,
+            splits_groups: row.try_get("splits_groups")?,
         });
     }
     for row in sqlx::query("SELECT id, name FROM tag ORDER BY id")

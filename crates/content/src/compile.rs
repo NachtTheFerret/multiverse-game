@@ -94,6 +94,7 @@ fn property(id: Id<Property>, entry: &PropertyEntry) -> Result<Property, Content
         reference: value(entry.reference)?,
         // Named once every property has an identifier.
         pacing: Pacing::default(),
+        splits_groups: entry.splits_groups,
     })
 }
 

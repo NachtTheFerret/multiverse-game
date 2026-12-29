@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -180,7 +180,11 @@ bound: string,
 /**
  * Whether their place already has as many groups as the world allows.
  */
-full: boolean, };
+full: boolean, 
+/**
+ * Whether two camps on this bar split a group at all.
+ */
+splits: boolean, };
 
 export type PartialEffectView = { 
 /**
