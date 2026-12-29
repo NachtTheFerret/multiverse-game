@@ -84,8 +84,10 @@ impl Region {
         entity: &Entity,
         link: &Link,
     ) -> Result<Vec<Id<Entity>>, EntityError> {
-        let has =
-            |other: &Entity| catalog.concerns(other.birth_profile_id, link.intensity_property_id);
+        let has = |other: &Entity| {
+            self.model(catalog, other, link.intensity_property_id)
+                .is_some()
+        };
         let others = || self.entities().filter(|other| other.id != entity.id);
         Ok(match link.scope {
             Scope::Itself => has(entity).then_some(entity.id).into_iter().collect(),
@@ -152,7 +154,7 @@ impl Region {
     ) -> Result<i64, EntityError> {
         let property = link
             .sensitivity_property_id
-            .filter(|&property| catalog.concerns(entity.birth_profile_id, property));
+            .filter(|&property| self.model(catalog, entity, property).is_some());
         let Some(property) = property else {
             return Ok(ONE);
         };

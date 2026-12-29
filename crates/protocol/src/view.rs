@@ -110,6 +110,11 @@ pub enum StepView {
         /// What each said.
         answers: Vec<AnswerView>,
     },
+    /// The added profile that brought the property, and its parents.
+    Brought {
+        /// What each said.
+        answers: Vec<AnswerView>,
+    },
     /// A group or place it lives in.
     Home {
         /// What it said.
@@ -217,6 +222,9 @@ fn step_view(region: &Region, catalog: &Catalog, step: &Step) -> Option<StepView
             value: shown(*value),
         },
         Step::Birth(answers) => StepView::Birth {
+            answers: answers.iter().map(answer).collect(),
+        },
+        Step::Brought(answers) => StepView::Brought {
             answers: answers.iter().map(answer).collect(),
         },
         Step::Home {

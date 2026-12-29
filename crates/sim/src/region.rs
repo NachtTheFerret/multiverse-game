@@ -16,6 +16,7 @@ mod beat;
 mod effects;
 pub mod entity;
 mod events;
+mod gained;
 mod push;
 mod resolve;
 mod tags;
@@ -54,9 +55,6 @@ pub enum EntityError {
     /// The catalogue holds no such effect.
     #[error("there is no effect {0:?}")]
     UnknownEffect(Id<Effect>),
-    /// A profile made for another kind of thing.
-    #[error("profile {0:?} is made for another type")]
-    OtherType(Id<Profile>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -162,6 +160,11 @@ impl Region {
         self.entities.get(&id).ok_or(EntityError::UnknownEntity(id))
     }
 
+    /// What the entity itself wrote about a tag, if it did.
+    pub fn own_tag(&self, id: Id<Entity>, tag: Id<Tag>) -> Option<&OwnTag> {
+        self.tags.get(&(id, tag))
+    }
+
     /// The profiles added to an entity after its birth, by identifier.
     pub fn added_profiles(
         &self,
@@ -221,8 +224,7 @@ impl Region {
         Ok(())
     }
 
-    /// Adds a profile of the entity's own type, in full. Adding one it already has changes
-    /// nothing.
+    /// Adds a profile of any type, in full. Adding one it already has changes nothing.
     pub fn add_profile(
         &mut self,
         catalog: &Catalog,
@@ -238,7 +240,8 @@ impl Region {
     }
 
     /// Adds a profile at a degree from 0 to 100: its effects count for that much. One the
-    /// entity already has takes the new degree.
+    /// entity already has takes the new degree. It ends the added profile of the same family,
+    /// if there is one: the birth profile stays.
     pub fn add_profile_at(
         &mut self,
         catalog: &Catalog,
@@ -247,12 +250,8 @@ impl Region {
         degree: u8,
         now: GameTime,
     ) -> Result<(), EntityError> {
-        let birth = self.entity(id)?.birth_profile_id;
-        let kind = |id| catalog.profile(id).map(|profile| profile.type_id);
+        self.entity(id)?;
         known_profile(catalog, profile)?;
-        if kind(profile) != kind(birth) {
-            return Err(EntityError::OtherType(profile));
-        }
         if degree > FULL_DEGREE {
             return Err(EntityError::Degree(degree));
         }
@@ -260,11 +259,26 @@ impl Region {
         let since = had
             .filter(|had| had.until.is_none())
             .map_or(now, |had| had.since);
+        // One that still applies keeps its place.
+        let kept = had.filter(|had| had.until.is_none()).map(|had| had.rank);
+        let next = self.added_profiles(id).map(|(_, had)| had.rank).max();
+        let rank = kept.unwrap_or_else(|| next.map_or(0, |last| last + 1));
         let added = AddedProfile {
+            rank,
             since,
             until: None,
             degree,
+            origin_id: None,
         };
+        let family = |id| catalog.profile(id).and_then(|profile| profile.family_id);
+        if let Some(wanted) = family(profile) {
+            let of_entity = (id, Id::from_bits(0))..=(id, Id::from_bits(u64::MAX));
+            for (&(_, other), had) in self.profiles.range_mut(of_entity) {
+                if other != profile && had.until.is_none() && family(other) == Some(wanted) {
+                    had.until = Some(now);
+                }
+            }
+        }
         self.profiles.insert((id, profile), added);
         self.saved = false;
         Ok(())
@@ -315,7 +329,12 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.entity(id)?;
         catalog.tag(tag).ok_or(EntityError::UnknownTag(tag))?;
-        self.tags.insert((id, tag), OwnTag { change, visibility });
+        let written = OwnTag {
+            change,
+            visibility,
+            cause_id: None,
+        };
+        self.tags.insert((id, tag), written);
         self.saved = false;
         Ok(())
     }
@@ -328,14 +347,13 @@ impl Region {
         property: Id<Property>,
         base: Value,
     ) -> Result<(), EntityError> {
-        let birth = self.entity(id)?.birth_profile_id;
+        let entity = self.entity(id)?;
         let row = catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        if !catalog.concerns(birth, property) {
-            return Err(EntityError::NotItsProperty(property));
-        }
-        let limits = catalog.limits(birth, row);
+        let model = self.model(catalog, entity, property);
+        let model = model.ok_or(EntityError::NotItsProperty(property))?;
+        let limits = catalog.limits(model, row);
         if base < limits.min || base > limits.max {
             return Err(EntityError::OutOfLimits {
                 value: base,

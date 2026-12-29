@@ -195,6 +195,7 @@ fn cases() -> Vec<Case> {
         case("profile", "tags", "", "values = { will = { base = 15 } }", "values = { will = { base = 15 } }\ntags = [{ tag = \"marked\" }]"),
         case("profile", "effects", &worn("add = { will = 1 }").replace("effects = [\"worn\"]\n", ""), "values = { will = { base = 15 } }", "values = { will = { base = 15 } }\neffects = [\"worn\"]"),
         case("profile", "trigger", &format!("{drill}[[trigger]]\nname = \"never\"\nwhen = [{{ property = \"will\", at_least = 999 }}]\nwait_days = 3\n"), "trigger = \"ready\"", "trigger = \"never\""),
+        case("values", "has", "", "values = { will = { base = 15 } }", "values = { will = { base = 15 }, karma = { has = false } }"),
         case("values", "base", "", "will = { base = 15 }", "will = { base = 16 }"),
         case("values", "min", &worn("add = { will = -50 }"), "will = { base = 15 }", "will = { base = 15, min = 3 }"),
         case("values", "max", &worn("add = { will = 50 }"), "will = { base = 15 }", "will = { base = 15, max = 15 }"),
