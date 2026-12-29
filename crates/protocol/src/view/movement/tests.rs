@@ -384,4 +384,9 @@ fn shows_what_getting_used_to_a_push_takes_off_it() {
 
     let war = &anger.pushes[0];
     assert_eq!((war.amount.as_str(), war.worn.as_str()), ("20", "-60"));
+    // The total and the target count what is felt, not the fresh push.
+    assert_eq!(
+        (anger.total.as_str(), anger.target.as_str()),
+        ("26.6", "26.6")
+    );
 }

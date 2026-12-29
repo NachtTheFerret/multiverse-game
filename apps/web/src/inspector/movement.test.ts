@@ -50,6 +50,7 @@ describe("pushLine", () => {
       "90, niveau 4 × force du lien 20 · aggravation +15",
       "90, niveau 4 × force du lien 20 · habitude +4",
     ]);
+    expect(pushLine({ ...military, worn: "-0.01" }).detail).toBe("90, niveau 4 × force du lien 20");
   });
 
   it("averages a crowd and names who weighs what", () => {

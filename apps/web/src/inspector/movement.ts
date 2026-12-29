@@ -54,7 +54,8 @@ export function pushLine(push: PushView): PushLine {
   return {
     title,
     amount: signed(push.amount),
-    detail: worn === 0 ? sum : `${sum} · ${habit}`,
+    // A change too small to be written is not mentioned.
+    detail: signed(push.worn) === signed("0") ? sum : `${sum} · ${habit}`,
     sources: crowd
       ? push.sources
           .slice(0, NAMED)
