@@ -180,6 +180,10 @@ from = "Militarisme"
 to = "Colère"
 coefficient = 20
 scope = "contents"
+# One gets used to it: after some months, 40 % of it is felt.
+days = 60
+lasting = 40
+recover_days = 180
 
 [[link]]
 name = "La piété apaise"
@@ -194,3 +198,6 @@ from = "Colère"
 to = "Colère"
 coefficient = 3
 scope = "contacts"
+# Angry neighbours wear one down: twice as much in the long run.
+days = 90
+lasting = 200

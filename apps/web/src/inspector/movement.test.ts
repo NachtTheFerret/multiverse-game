@@ -26,6 +26,7 @@ const military: PushView = {
   strength: "20",
   sensitivity: null,
   amount: "80",
+  worn: "0",
 };
 
 describe("pushLine", () => {
@@ -37,6 +38,19 @@ describe("pushLine", () => {
       sources: [],
       others: 0,
     });
+  });
+
+  it("says what getting used to it takes off, or what it adds as it gets worse", () => {
+    const used = pushLine({ ...military, amount: "56", worn: "-24" });
+    const worse = pushLine({ ...military, amount: "95", worn: "15" });
+    const soothing = pushLine({ ...military, amount: "-6", worn: "4" });
+
+    expect([used.detail, worse.detail, soothing.detail]).toEqual([
+      "90, niveau 4 × force du lien 20 · habitude −24",
+      "90, niveau 4 × force du lien 20 · aggravation +15",
+      "90, niveau 4 × force du lien 20 · habitude +4",
+    ]);
+    expect(pushLine({ ...military, worn: "-0.01" }).detail).toBe("90, niveau 4 × force du lien 20");
   });
 
   it("averages a crowd and names who weighs what", () => {

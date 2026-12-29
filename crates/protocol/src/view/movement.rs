@@ -124,8 +124,10 @@ pub struct PushView {
     pub strength: String,
     /// How much the entity cares, when the link asks.
     pub sensitivity: Option<SensitivityView>,
-    /// The points pushed.
+    /// The points that count: the push, and what getting used to it changes.
     pub amount: String,
+    /// What getting used to it adds, or takes away; "0" for a push that does not change.
+    pub worn: String,
 }
 
 /// Why an effect counts or not.
@@ -223,7 +225,7 @@ pub(super) fn movement(
         .iter()
         .filter_map(|push| push_view(region, catalog, entity, push));
     let effects = ahead.found.effects.iter();
-    let total = ahead.pushes.iter().map(|push| push.amount);
+    let total = ahead.pushes.iter().map(|push| push.amount.plus(push.worn));
     let total = total.fold(Value::ZERO, Value::plus);
     Ok(MovementView {
         rest: ahead.found.rest.to_string(),
@@ -314,7 +316,8 @@ fn push_view(
                 factor: thousandths(push.sensitivity),
             })
         }),
-        amount: push.amount.to_string(),
+        amount: push.amount.plus(push.worn).to_string(),
+        worn: push.worn.to_string(),
     })
 }
 

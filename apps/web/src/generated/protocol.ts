@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -272,9 +272,13 @@ strength: string,
  */
 sensitivity: SensitivityView | null, 
 /**
- * The points pushed.
+ * The points that count: the push, and what getting used to it changes.
  */
-amount: string, };
+amount: string, 
+/**
+ * What getting used to it adds, or takes away; "0" for a push that does not change.
+ */
+worn: string, };
 
 export type ScopeView = "itself" | "contents" | "contacts" | "container";
 

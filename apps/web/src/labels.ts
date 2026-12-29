@@ -80,6 +80,9 @@ export const labels = {
   level: (value: string, level: string) => `${value}, niveau ${level}`,
   averageLevel: (level: string) => `niveau moyen ${level}`,
   strength: (value: string) => `force du lien ${value}`,
+  // What getting used to a push changes of it.
+  usedTo: (worn: string) => `habitude ${worn}`,
+  worse: (worn: string) => `aggravation ${worn}`,
   sensitivity: (factor: string, name: string, value: string) =>
     `sensibilité ${factor} (${name} ${value})`,
   source: (name: string, level: string) => `${name} : niveau ${level}`,

@@ -143,7 +143,11 @@ values = { anger = 48, calm = 10 }
 "#;
 
 fn world() -> (World, Catalog) {
-    let file = content::parse(CONTENT).expect("well written");
+    world_of(CONTENT)
+}
+
+fn world_of(content: &str) -> (World, Catalog) {
+    let file = content::parse(content).expect("well written");
     let catalog = content::compile::compile(&file, &mut Default::default()).expect("sound");
     let mut world = World::new(1);
     let now = world.now();
@@ -364,4 +368,25 @@ fn marks_the_curves_of_an_entity_with_what_it_did_alone() {
 
     assert!(ann.marks.is_empty(), "{:?}", ann.marks);
     assert_eq!(bob.marks, ann.facts);
+}
+
+#[test]
+fn shows_what_getting_used_to_a_push_takes_off_it() {
+    let worn = CONTENT.replace(
+        "name = \"war heats\"",
+        "name = \"war heats\"\ndays = 1\nlasting = 25",
+    );
+    let (mut world, catalog) = world_of(&worn);
+    world.pass_day(&catalog).expect("a sound world");
+
+    let ann = view(&world, &catalog, &History::default(), "ann");
+    let anger = &value(&ann, "anger").movement;
+
+    let war = &anger.pushes[0];
+    assert_eq!((war.amount.as_str(), war.worn.as_str()), ("20", "-60"));
+    // The total and the target count what is felt, not the fresh push.
+    assert_eq!(
+        (anger.total.as_str(), anger.target.as_str()),
+        ("26.6", "26.6")
+    );
 }
