@@ -348,3 +348,15 @@ fn keeps_the_limits_of_all_when_a_few_cut_the_property() {
 
     assert!(anger(&region, &catalog, group) >= before.plus(points(-1)));
 }
+
+#[test]
+fn gathers_those_given_it_a_few_at_a_time() {
+    let (mut region, catalog, group) = crowd(200);
+
+    // The same day and every other day.
+    for at in 0..40 {
+        put(&mut region, &catalog, group, BITTER, 1, at / 2 * 2);
+    }
+
+    assert_eq!(packets(&region, group, BITTER).iter().sum::<u32>(), 40);
+}
