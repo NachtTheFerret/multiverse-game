@@ -28,6 +28,7 @@ fn catalog() -> Catalog {
         default_speed: points(1_000),
         reference: points(10),
         pacing: Default::default(),
+        splits_groups: false,
     };
     Catalog::new(Rows {
         properties: vec![property(1), property(2), property(3)],

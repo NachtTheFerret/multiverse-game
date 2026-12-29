@@ -39,6 +39,7 @@ fn bar(counter: u64) -> Property {
         default_speed: points(4),
         reference: points(10),
         pacing: Default::default(),
+        splits_groups: true,
     }
 }
 

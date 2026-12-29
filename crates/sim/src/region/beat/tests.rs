@@ -83,6 +83,7 @@ fn forgets_a_calm_swing_and_leaves_the_region_to_save() {
             default_speed: points(5),
             reference: points(10),
             pacing: Default::default(),
+            splits_groups: false,
         }],
         types: vec![ProfileType {
             id: crate::id::Id::new(RegionId::default(), 1),

@@ -70,6 +70,9 @@ left aside: a passing effect does not divide a group for good. The camps are cou
 segment next to the middle one, as the approved mockup shows. Those below the middle that day leave;
 those in the middle stay. The thresholds are world rules.
 
+Only a bar that says it splits groups does (`splits_groups`, no by default), so that a passing
+difference stays a share of the group. The owner asked for this after the splits were built.
+
 ## Groups that make one
 
 Same kin (birth profile, home, place, parent group), same profiles, tags and own values, and no
@@ -82,6 +85,6 @@ entity rather than removed, because facts name it.
   property being read, as with homes. Whether this is all that "what pushes the parent" means is
   to be confirmed (#139).
 
-- Photo version 24, then 27 with the packets 28 with the splits and 29 with the merges: a base saved before is recreated.
+- Photo version 24, then 27 with the packets, 28 with the splits, 29 with the merges and 30 with the bars that split: a base saved before is recreated.
 - Who has two traits at once is not known, except after a split.
 - Reactions of a group will be an average of its parts: half who love and half who hate give none.

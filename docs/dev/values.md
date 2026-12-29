@@ -198,7 +198,7 @@ Counting the group again (a new headcount) drops the effects held in part.
 ### A group that splits
 
 Every `sorting_days` days (30, zero never), at the end of the beat, a group splits in two when
-its members stand in two camps on a bar: at least `split_share` percent of it (25) past the
+its members stand in two camps on a bar that splits groups (`splits_groups`, no by default): at least `split_share` percent of it (25) past the
 segment `split_segment` (1) from the middle, below, and as many above. The first such bar, in the
 order of the content, splits it; nothing else is looked at until the next check. No group splits
 at a place where `groups_per_place` (20) already live.

@@ -71,6 +71,7 @@ export const labels = {
   split: "Scission",
   splitDue: (below: number, above: number, bound: string) =>
     `Oui, au prochain contrôle : ${below.toLocaleString("fr-FR")} sous −${bound} et ${above.toLocaleString("fr-FR")} au-dessus de +${bound}.`,
+  splitNever: "Non : cette barre ne coupe pas les groupes.",
   splitFull: "Non : il y a déjà trop de groupes ici.",
   splitNobodyBelow: (bound: string) => `Non : personne n'est sous −${bound}.`,
   splitNobodyAbove: (bound: string) => `Non : personne n'est au-dessus de +${bound}.`,

@@ -90,6 +90,7 @@ fn catalog() -> Catalog {
             default_speed: points(4),
             reference: points(10),
             pacing: Default::default(),
+            splits_groups: false,
         }],
         types: vec![ProfileType {
             id: id(1),

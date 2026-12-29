@@ -47,12 +47,14 @@ pub struct Camps {
     pub bound: Value,
     /// Whether their place already has as many groups as the world allows.
     pub full: bool,
+    /// Whether two camps on this bar split a group at all.
+    pub splits: bool,
 }
 
 impl Camps {
     /// Whether the group splits over this bar at the next check.
     pub fn divided(&self) -> bool {
-        !self.full && self.below >= self.needed && self.above >= self.needed
+        self.splits && !self.full && self.below >= self.needed && self.above >= self.needed
     }
 }
 
@@ -88,7 +90,8 @@ impl Region {
         property: Id<Property>,
     ) -> Option<Camps> {
         let rules = catalog.rules().filter(|rules| rules.sorting_days > 0)?;
-        let bar = catalog.property(property)?.kind != PropertyKind::Number;
+        let found = catalog.property(property)?;
+        let bar = found.kind != PropertyKind::Number;
         let headcount = self.group(id).filter(|_| bar)?.headcount;
         let (mut below, mut above) = (0, 0);
         for (_, part) in self.parts(id, property) {
@@ -115,10 +118,11 @@ impl Region {
             needed: needed.max(1),
             bound,
             full: there.count() >= usize::from(rules.groups_per_place),
+            splits: found.splits_groups,
         })
     }
 
-    // The first bar a group is divided over.
+    // The first bar that splits groups on which this one is divided.
     fn camp(&self, catalog: &Catalog, rules: &Rules, id: Id<Entity>) -> Option<Camp> {
         let bar = catalog
             .properties()

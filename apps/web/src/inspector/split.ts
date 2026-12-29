@@ -6,6 +6,9 @@ import { shown } from "#src/shown";
 export function splitSays(split: SplitView): string {
   const bound = shown(split.bound);
   const { below, above, needed } = split;
+  if (!split.splits) {
+    return labels.splitNever;
+  }
   if (below >= needed && above >= needed) {
     return split.full ? labels.splitFull : labels.splitDue(below, above, bound);
   }

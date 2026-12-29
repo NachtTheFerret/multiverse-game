@@ -80,6 +80,9 @@ pub struct PropertyEntry {
     /// What changes its speed as it comes back. Bars only.
     #[serde(default)]
     pub fall_pace: Option<PaceEntry>,
+    /// Whether two camps on it split a group. Bars only.
+    #[serde(default)]
+    pub splits_groups: bool,
 }
 
 /// What changes the speed of a bar.

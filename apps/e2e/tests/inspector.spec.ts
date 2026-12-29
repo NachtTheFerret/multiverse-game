@@ -109,5 +109,5 @@ test("shows how the members of a group differ on a bar", async ({ page }) => {
   const why = page.getByRole("complementary");
   await expect(why.getByRole("heading", { name: /^Tempéraments/ })).toBeVisible();
   await expect(why.getByRole("heading", { name: "Scission" })).toBeVisible();
-  await expect(why.getByText(/^Non : .*sous −45/)).toBeVisible();
+  await expect(why.getByText("Non : cette barre ne coupe pas les groupes.")).toBeVisible();
 });
