@@ -37,6 +37,7 @@ mod resolve;
 mod split;
 mod swing;
 mod tags;
+mod transfer;
 mod trip;
 mod wear;
 mod zone;
@@ -155,6 +156,9 @@ pub struct Region {
     profiles: BTreeMap<(Id<Entity>, Id<Profile>), AddedProfile>,
     tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
+    // What a home gave to who has been parted from it, for as long as it is away.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    remembered: BTreeMap<(Id<Entity>, Id<Property>), Value>,
     // The entities that stand for many. Left out when empty, as the parts are, so that a world
     // without a group is written as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -237,6 +241,7 @@ impl Region {
             profiles: BTreeMap::new(),
             tags: BTreeMap::new(),
             values: BTreeMap::new(),
+            remembered: BTreeMap::new(),
             groups: BTreeMap::new(),
             parts: BTreeMap::new(),
             turnouts: BTreeMap::new(),
@@ -343,6 +348,7 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.check_within(Within::Home, id, home)?;
         self.entity_mut(id)?.lives_in_id = home;
+        self.remembered.retain(|key, _| key.0 != id);
         self.saved = false;
         Ok(())
     }
@@ -538,7 +544,11 @@ impl Region {
             let going = going.filter(|_| matches!(within, Within::Location));
             next = match going {
                 Some(trip) => Some(trip.to_id),
-                None => within.of(self.entity(current)?),
+                // A home in another system is where the chain stops.
+                None => match (self.entities.get(&current), within) {
+                    (None, Within::Home) => None,
+                    _ => within.of(self.entity(current)?),
+                },
             };
         }
         Ok(())

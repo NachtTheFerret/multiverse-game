@@ -108,6 +108,10 @@ impl Region {
         }
         let (size, other_size) = (self.members(one), self.members(other));
         for property in catalog.properties() {
+            let left = |id| self.remembered.get(&(id, property.id));
+            if left(one) != left(other) {
+                return Ok(false);
+            }
             let own = |id| self.values.get(&(id, property.id));
             if own(one).and_then(|own| own.base) != own(other).and_then(|own| own.base) {
                 return Ok(false);
@@ -383,6 +387,7 @@ impl Region {
     fn end_group(&mut self, id: Id<Entity>, now: GameTime) {
         self.groups.remove(&id);
         self.values.retain(|key, _| key.0 != id);
+        self.remembered.retain(|key, _| key.0 != id);
         self.parts.retain(|key, _| key.0 != id);
         self.profiles.retain(|key, _| key.0 != id);
         self.tags.retain(|key, _| key.0 != id);

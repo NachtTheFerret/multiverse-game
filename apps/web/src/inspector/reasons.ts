@@ -35,11 +35,14 @@ export function reasonBoxes(value: ValueView, name: string, birthProfile: string
     (step): step is Extract<StepView, { source: "home" }> => step.source === "home",
   );
   const fallback = value.steps.find((step) => step.source === "default");
+  const remembered = value.steps.find((step) => step.source === "remembered");
   // The default is only reached once every home was asked.
-  const askedHomes = homes.length > 0 || fallback !== undefined;
+  const askedHomes = homes.length > 0 || fallback !== undefined || remembered !== undefined;
 
   const box = (source: StepView["source"], title: string, lines: string[] | null): ReasonBox => {
-    const state = lines === null ? "skipped" : last === source ? "answered" : "asked";
+    // What a home left behind gave is shown with the homes.
+    const from = last === "remembered" ? "home" : last;
+    const state = lines === null ? "skipped" : from === source ? "answered" : "asked";
     const texts = lines ?? [labels.notAsked];
     return {
       title,
@@ -60,6 +63,8 @@ export function reasonBoxes(value: ValueView, name: string, birthProfile: string
     if (!answer) return `${place.home.name} : ${labels.nothing}`;
     return `${place.home.name} (profil ${answer.profile}) : ${answer.value}`;
   });
+
+  if (remembered) homeLines.push(`${labels.remembered} : ${remembered.value}`);
 
   return [
     box("own", labels.ownStep(name), own ? [own.value ?? labels.none] : null),

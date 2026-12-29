@@ -268,7 +268,11 @@ answers: Array<AnswerView>, } | { "source": "home",
 /**
  * What it said.
  */
-place: HomeView, } | { "source": "default", 
+place: HomeView, } | { "source": "remembered", 
+/**
+ * It.
+ */
+value: string, } | { "source": "default", 
 /**
  * What the root profile said.
  */

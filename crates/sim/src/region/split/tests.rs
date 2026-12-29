@@ -392,3 +392,15 @@ fn sends_an_effect_with_the_temperaments_that_hold_it() {
     assert_eq!(held(second(&region)).parts, BTreeMap::from([(-2, 20)]));
     assert_eq!(held(second(&region)).members, 20);
 }
+
+#[test]
+fn takes_along_what_a_group_remembers_of_a_home_left_behind() {
+    let catalog = catalog_with(|_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    region.remembered.insert((group, id(FEAR)), points(40));
+
+    region.split_groups(&catalog, day(30));
+
+    let kept = region.remembered.get(&(second(&region), id(FEAR)));
+    assert_eq!(kept, Some(&points(40)));
+}

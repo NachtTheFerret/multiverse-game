@@ -17,7 +17,8 @@ The first source that answers wins:
 2. its birth profile, then the parents of that profile, without the root of the type;
 3. for a property given after birth, the added profile that gives it, then its parents;
 4. the group or place it lives in (its own value, then its profiles without their root), then
-   what that one lives in, and so on; a level that lacks the property answers nothing;
+   what that one lives in, and so on; a level that lacks the property answers nothing. A home left
+   in another system is not read: what it gave on departure is remembered and answers for it;
 5. the root profile of its type, else zero.
 
 The current value is the resting one unless the entity has its own, and is read within the

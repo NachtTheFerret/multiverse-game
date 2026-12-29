@@ -248,6 +248,7 @@ impl Region {
     // What the members keep when they leave: who they are and what they got used to.
     fn copy_to(&mut self, from: Id<Entity>, to: Id<Entity>) {
         copy_rows(&mut self.values, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.remembered, from, |key| key.0, |&(_, of)| (to, of));
         copy_rows(&mut self.profiles, from, |key| key.0, |&(_, of)| (to, of));
         copy_rows(&mut self.tags, from, |key| key.0, |&(_, of)| (to, of));
         copy_rows(&mut self.causes, from, |key| key.0, |&(_, of)| (to, of));
