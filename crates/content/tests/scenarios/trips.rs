@@ -339,3 +339,41 @@ fn refuses_what_cannot_set_out_and_moving_what_is_under_way() {
         Err(EntityError::Travelling(ship))
     );
 }
+
+#[test]
+fn follows_the_group_that_stays_when_its_destination_merges() {
+    let one = |name: &str, more: &str| {
+        format!("[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"east\"\n{more}")
+    };
+    let fleets = ["first", "second"].map(|name| one(name, "headcount = 10\n"));
+    let scout = |name: &str, to: &str| {
+        format!(
+            "[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"west\"\ngoing = \"{to}\"\n"
+        )
+    };
+    let scouts = [scout("one", "first"), scout("two", "second")];
+    let mut played = Played::with(&[fleets.concat(), scouts.concat()].concat());
+
+    played.beat(1);
+    played.beat(30);
+
+    let there = [played.place_of("one"), played.place_of("two")];
+    assert_eq!(there[0], there[1]);
+    let stays = there[0].expect("arrived");
+    assert_eq!(played.region.entity(stays).expect("known").ended_at, None);
+}
+
+// With an orbit, only its place says where the station is: that must not loop either.
+#[test]
+fn refuses_to_put_a_station_aboard_the_ship_heading_to_it() {
+    let mut played = Played::with(
+        "[[entity]]\nname = \"station\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 130000 }\n",
+    );
+    let (station, ship) = (played.id("station"), played.id("ship"));
+    played.send("ship", "station", 0).expect("a free way");
+
+    assert_eq!(
+        played.region.set_location(station, Some(ship)),
+        Err(EntityError::InsideItself(station))
+    );
+}

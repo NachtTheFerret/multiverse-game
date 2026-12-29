@@ -95,7 +95,8 @@ impl Region {
     }
 
     // The destination moves on while one is on the way: the first second by which a straight
-    // line at that speed reaches where it then is, found by doubling, then halving.
+    // line at that speed reaches where it then is (the first one, for a slower destination), found
+    // by doubling, then halving.
     fn lasting(
         &self,
         from: Position,
