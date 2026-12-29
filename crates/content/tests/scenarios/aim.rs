@@ -113,18 +113,87 @@ fn names_nobody_when_only_the_person_pushes() {
     assert_eq!(fact.aim, None);
 }
 
-#[test]
-fn names_whoever_made_the_place_push() {
+// Bob acts on the district once; then whom Ana's outburst names.
+fn after_bob(change: &str) -> (Option<String>, World) {
     let rows = [
         link("militarism", "contents", 10),
         person("bob", "vigour = 50"),
-        "[[effect]]\nname = \"agitate\"\nactions = [{ on = \"place\", change = \"militarism\", by = 90, lasting = true }]\n\
-         [[profile]]\nname = \"agitation\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"agitate\"]\n\
-         [[trigger]]\nname = \"keen\"\nwhen = [{ property = \"vigour\", at_least = 40 }]\nwait_days = 1000\n"
-            .to_owned(),
+        format!(
+            "[[effect]]\nname = \"agitate\"\nactions = [{{ on = \"place\", change = \"militarism\", {change} }}]\n\
+             [[profile]]\nname = \"agitation\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"agitate\"]\n\
+             [[trigger]]\nname = \"keen\"\nwhen = [{{ property = \"vigour\", at_least = 40 }}]\nwait_days = 1000\n"
+        ),
     ]
     .concat();
-    let mut world = World::new(&format!("{ANGER}{rows}"));
+    let mut world = World::new(&militarist_district(&rows));
+    world.pass_days(60);
+    let ana = world.id("ana");
+    let fact = world.region.facts().find(|fact| fact.actor_id == ana);
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    let named = ["district", "bob"]
+        .into_iter()
+        .find(|&name| world.id(name) == aim.entity_id);
+    (named.map(str::to_owned), world)
+}
+
+#[test]
+fn names_whoever_made_the_place_push() {
+    let (named, _) = after_bob("by = 10, lasting = true");
+
+    assert_eq!(named.as_deref(), Some("bob"));
+}
+
+#[test]
+fn leaves_the_place_named_when_the_last_to_touch_it_calmed_it_or_only_for_a_while() {
+    for change in ["by = -10, lasting = true", "by = 10"] {
+        let (named, _) = after_bob(change);
+
+        assert_eq!(named.as_deref(), Some("district"), "{change}");
+    }
+}
+
+#[test]
+fn names_what_pushes_a_value_down_to_a_low_bound_with_the_link_it_used() {
+    let rows = link("militarism", "contents", -10);
+    let low = militarist_district(&rows).replace("at_least = 15", "at_most = -15");
+    let mut world = World::new(&low);
+    world.pass_days(60);
+
+    let aim = world.region.facts().next().expect("an outburst").aim;
+
+    let aim = aim.expect("a target");
+    assert_eq!(aim.entity_id, world.id("district"));
+    let used = world.catalog.links().next().expect("one link").id;
+    assert_eq!(aim.link_id, used);
+}
+
+#[test]
+fn names_the_place_for_an_anger_of_its_own_that_sets_one_off() {
+    let rows = link("militarism", "self", 10);
+    let of_place = militarist_district(&rows).replace(
+        "{ property = \"anger\", at_least = 15 }",
+        "{ on = \"place\", property = \"anger\", at_least = 15 }",
+    );
+    let mut world = World::new(&of_place);
+    world.pass_days(60);
+
+    let ana = world.id("ana");
+    let fact = world.region.facts().find(|fact| fact.actor_id == ana);
+
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    assert_eq!(aim.entity_id, world.id("district"));
+}
+
+#[test]
+fn takes_the_first_link_and_the_first_neighbour_at_the_same_strength() {
+    let twice = [
+        link("piety", "contacts", 10),
+        link("piety", "contacts", 10).replace("name = \"piety contacts\"", "name = \"again\""),
+        person("bob", "piety = 60"),
+        person("cy", "piety = 60"),
+    ]
+    .concat();
+    let mut world = World::new(&format!("{ANGER}{twice}"));
     world.pass_days(60);
 
     let ana = world.id("ana");
@@ -132,4 +201,6 @@ fn names_whoever_made_the_place_push() {
 
     let aim = fact.expect("an outburst").aim.expect("a target");
     assert_eq!(aim.entity_id, world.id("bob"));
+    let first = world.catalog.links().next().expect("a link").id;
+    assert_eq!(aim.link_id, first);
 }
