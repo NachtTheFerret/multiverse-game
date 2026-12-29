@@ -53,6 +53,8 @@ fn settings(folder: &Path) -> Settings {
                 Value::Array(rows) => {
                     for row in rows.iter().filter_map(Value::as_table) {
                         let name = row.get("name").and_then(Value::as_str).unwrap_or("?");
+                        // A row may be nothing but its name: a tag.
+                        found.insert(format!("{kind} « {name} »"), "présent".to_owned());
                         for (field, value) in row.iter().filter(|(field, _)| *field != "name") {
                             found.insert(format!("{kind} « {name} », {field}"), value.to_string());
                         }

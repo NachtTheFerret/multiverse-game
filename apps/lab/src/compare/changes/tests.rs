@@ -15,7 +15,7 @@ fn names_each_setting_changed_added_or_removed() {
     );
     let after = folder(
         "after",
-        "[rules]\nresistance = 125\nslowest = 1\n[[link]]\nname = \"heat\"\ncoefficient = 10\n",
+        "[rules]\nresistance = 125\nslowest = 1\n[[tag]]\nname = \"new\"\n[[link]]\nname = \"heat\"\ncoefficient = 10\n",
     );
 
     let lines = changes(&before, &after);
@@ -28,6 +28,7 @@ fn names_each_setting_changed_added_or_removed() {
             "link « heat », coefficient : 20 → 10",
             "rules, revive : 17 → retiré",
             "rules, slowest : ajouté, 1",
+            "tag « new » : ajouté, présent",
         ]
     );
     assert!(same.is_empty());

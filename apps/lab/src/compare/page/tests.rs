@@ -38,10 +38,14 @@ fn shows_before_and_after_with_the_main_cause() {
     assert!(page.contains("Shout : 18,0 → <b>0,5</b>"), "{page}");
     assert!(page.contains("<li>link &lt;x&gt; : 20 → 10</li>"), "{page}");
     assert!(
-        page.contains("change nettement : Anger · Ana (39 → 19)"),
+        page.contains("change nettement : Anger d'Ana (39 → 19), Shout d'Ana (18,0 → 0,5 par an)"),
         "{page}"
     );
     assert_eq!(page.matches("<polyline").count(), 2);
+    // Day 1 at zero, the last one at the value: 39 and 19 of 100.
+    assert!(page.contains("points=\"36,160 490,101\""), "{page}");
+    assert!(page.contains("points=\"36,160 490,131\""), "{page}");
+    assert!(page.contains("jour 2</text>"), "{page}");
     assert!(page.contains("War &lt;here&gt;"), "{page}");
 }
 

@@ -17,7 +17,9 @@ fn measures_every_year_of_every_seed() {
         calm.years.iter().map(|&(_, days)| days).collect::<Vec<_>>(),
         [728, 728]
     );
-    assert!(calm.main_cause().is_some());
+    let cause = calm.main_cause().expect("a cause");
+    assert!(cause.ends_with(')') && cause.contains(" (+"), "{cause}");
+    assert_eq!(calm.first_year.len(), 364);
     assert!(calm.lowest <= calm.average(1).expect("a first year"));
     assert_eq!(calm.average(3), None);
     assert!(!measures.acts.is_empty());

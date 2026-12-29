@@ -21,8 +21,8 @@ pub fn page(asked: &Asked<'_>, changed: &[String], before: &Measures, after: &Me
     );
     settings(&mut page, asked, changed);
     let shown = shown_values(before, after);
-    over_time(&mut page, asked, &shown, before, after);
     first_year(&mut page, &shown, before, after);
+    over_time(&mut page, asked, &shown, before, after);
     look_at(&mut page, asked, &shown, before, after);
     page.push_str("</html>\n");
     page
@@ -136,8 +136,16 @@ fn points(thousandths: i64) -> i64 {
     (thousandths + 500).div_euclid(1_000)
 }
 
-fn acts(asked: &Asked<'_>, name: &str, before: &Measures, after: &Measures) -> String {
+// How often an entity does an act in a year, on each side, as written.
+fn a_year(asked: &Asked<'_>, key: &(String, String), measures: &Measures) -> String {
     let years = u64::from(asked.years) * u64::from(asked.seeds);
+    let times = measures.acts.get(key).copied().unwrap_or(0);
+    // In tenths, rounded, so that an act every other year still shows.
+    let tenths = (times * 10 + years / 2).checked_div(years).unwrap_or(0);
+    format!("{},{}", tenths / 10, tenths % 10)
+}
+
+fn acts(asked: &Asked<'_>, name: &str, before: &Measures, after: &Measures) -> String {
     let keys: BTreeSet<_> = before
         .acts
         .keys()
@@ -147,17 +155,11 @@ fn acts(asked: &Asked<'_>, name: &str, before: &Measures, after: &Measures) -> S
     let lines: Vec<_> = keys
         .into_iter()
         .map(|key| {
-            let a_year = |measures: &Measures| {
-                let times = measures.acts.get(key).copied().unwrap_or(0);
-                // In tenths, rounded, so that an act every other year still shows.
-                let tenths = (times * 10 + years / 2).checked_div(years).unwrap_or(0);
-                format!("{},{}", tenths / 10, tenths % 10)
-            };
             format!(
                 "{} : {} → <b>{}</b>",
                 escape(&key.1),
-                a_year(before),
-                a_year(after)
+                a_year(asked, key, before),
+                a_year(asked, key, after)
             )
         })
         .collect();
@@ -193,29 +195,48 @@ fn chart(page: &mut String, key: &Place, lines: [(&str, Option<&Series>); 2]) {
     let low = points(drawn().min().unwrap_or(0)).min(0);
     let high = points(drawn().max().unwrap_or(0)).max(100);
     let span = (high - low).max(1);
+    let [(_, old), (_, new)] = lines;
+    let merged = old
+        .zip(new)
+        .is_some_and(|(old, new)| old.first_year == new.first_year);
     let height = |value: i64| 10 + (high - value) * 150 / span;
     let _ = write!(
         page,
-        "<figure style=\"display:inline-block;margin:0 16px 16px 0\">\
-<figcaption><b>{} · {}</b></figcaption><svg width=\"520\" height=\"180\">",
-        escape(&key.1),
-        escape(&key.0),
+        "<figure style=\"display:inline-block;margin:0 12px 16px 0\">\
+<figcaption><b>{}</b>{}</figcaption><svg width=\"500\" height=\"190\">",
+        title(key),
+        if merged {
+            " (les deux courbes sont confondues)"
+        } else {
+            ""
+        },
     );
-    for mark in BTreeSet::from([low, 0, high]) {
+    let days = lines
+        .iter()
+        .filter_map(|(_, series)| *series)
+        .map(|series| series.first_year.len())
+        .max()
+        .unwrap_or(1);
+    let _ = write!(
+        page,
+        "<text x=\"36\" y=\"184\" font-size=\"11\">jour 1</text>\
+<text x=\"490\" y=\"184\" font-size=\"11\" text-anchor=\"end\">jour {days}</text>"
+    );
+    for mark in BTreeSet::from([low, 0, (low + high) / 2, high]) {
         let y = height(mark);
         let _ = write!(
             page,
-            "<line x1=\"36\" x2=\"510\" y1=\"{y}\" y2=\"{y}\" stroke=\"#e3e7ec\"/>\
+            "<line x1=\"36\" x2=\"490\" y1=\"{y}\" y2=\"{y}\" stroke=\"#e3e7ec\"/>\
 <text x=\"2\" y=\"{}\" font-size=\"11\">{mark}</text>",
             y + 4
         );
     }
     for (colour, series) in lines {
         let Some(series) = series else { continue };
-        let days = i64::try_from(series.first_year.len().max(2) - 1).expect("a year of days");
+        let last = i64::try_from(series.first_year.len().max(2) - 1).expect("a year of days");
         let mut path = String::new();
         for (day, &value) in (0..).zip(&series.first_year) {
-            let _ = write!(path, "{},{} ", 36 + day * 474 / days, height(points(value)));
+            let _ = write!(path, "{},{} ", 36 + day * 454 / last, height(points(value)));
         }
         let _ = write!(
             page,
@@ -224,6 +245,13 @@ fn chart(page: &mut String, key: &Place, lines: [(&str, Option<&Series>); 2]) {
         );
     }
     page.push_str("</svg></figure>\n");
+}
+
+// « Anger d'Ana », « Anger de Bo ».
+fn title(key: &Place) -> String {
+    let vowel = key.0.starts_with(['A', 'E', 'É', 'I', 'O', 'U', 'Y']);
+    let of = if vowel { "d'" } else { "de " };
+    format!("{} {of}{}", escape(&key.1), escape(&key.0))
 }
 
 // What moved by this much in the last year, on average, is said to change.
@@ -243,11 +271,19 @@ fn look_at(
         let (Some(old), Some(new)) = (average(before), average(after)) else {
             continue;
         };
-        let named = format!("{} · {}", escape(&key.1), escape(&key.0));
+        let named = title(key);
         if (new - old).abs() >= NOTICED {
             changed.push(format!("{named} ({} → {})", points(old), points(new)));
         } else {
             same.push(named);
+        }
+    }
+    let keys: BTreeSet<_> = before.acts.keys().chain(after.acts.keys()).collect();
+    for key in keys {
+        let (old, new) = (a_year(asked, key, before), a_year(asked, key, after));
+        if old != new {
+            let named = title(&(key.0.clone(), key.1.clone()));
+            changed.push(format!("{named} ({old} → {new} par an)"));
         }
     }
     let list = |names: Vec<String>| {
