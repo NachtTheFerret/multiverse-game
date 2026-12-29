@@ -197,6 +197,7 @@ days = 2
 percent = { vigour = -150 }
 "#;
 
+/// A region with the catalogue it was made from.
 pub struct World {
     pub catalog: Catalog,
     pub region: Region,
@@ -217,6 +218,7 @@ impl World {
         }
     }
 
+    /// The entity of that name.
     pub fn id(&self, name: &str) -> Id<Entity> {
         let found = self
             .region
@@ -229,6 +231,7 @@ impl World {
         GameTime::from_seconds(self.day * SECONDS_PER_DAY)
     }
 
+    /// Computes the next day.
     pub fn pass_a_day(&mut self) {
         self.day += 1;
         let now = self.now();
@@ -237,12 +240,14 @@ impl World {
             .expect("a sound region");
     }
 
+    /// Computes that many days.
     pub fn pass_days(&mut self, count: u32) {
         for _ in 0..count {
             self.pass_a_day();
         }
     }
 
+    /// A value, or why it cannot be read.
     pub fn try_read(&self, entity: &str, property: &str) -> Result<String, EntityError> {
         let property = self.catalog.properties().find(|p| p.name == property);
         let property = property.expect("a property").id;
@@ -252,14 +257,17 @@ impl World {
         Ok(found.value.to_string())
     }
 
+    /// A value the entity has.
     pub fn read(&self, entity: &str, property: &str) -> String {
         self.try_read(entity, property).expect("its property")
     }
 
+    /// A value, to compare.
     pub fn number(&self, entity: &str, property: &str) -> f64 {
         self.read(entity, property).parse().expect("a number")
     }
 
+    /// A value after each of the next days.
     pub fn days_of(&mut self, count: usize, entity: &str, property: &str) -> Vec<String> {
         (0..count)
             .map(|_| {
@@ -269,6 +277,7 @@ impl World {
             .collect()
     }
 
+    /// Puts an effect on an entity today.
     pub fn put(&mut self, entity: &str, effect: &str) {
         let effect = self.catalog.effects().find(|e| e.name == effect);
         let effect = effect.expect("an effect").id;
@@ -278,6 +287,7 @@ impl World {
             .expect("accepted");
     }
 
+    /// Adds a profile to an entity today.
     pub fn gain(&mut self, entity: &str, profile: &str) -> Result<(), EntityError> {
         let profile = self.catalog.profiles().find(|p| p.name == profile);
         let profile = profile.expect("a profile").id;
@@ -285,11 +295,13 @@ impl World {
         self.region.add_profile(&self.catalog, id, profile, now)
     }
 
+    /// Moves where an entity lives.
     pub fn move_home(&mut self, entity: &str, home: &str) {
         let (id, home) = (self.id(entity), self.id(home));
         self.region.set_home(id, Some(home)).expect("accepted");
     }
 
+    /// The names of its tags, sorted.
     pub fn tags(&self, entity: &str) -> Vec<&str> {
         let found = self.region.tags(&self.catalog, self.id(entity));
         let mut names: Vec<_> = found
@@ -301,7 +313,24 @@ impl World {
         names
     }
 
-    /// What each link pushes on the anger of an entity, by link name.
+    /// Who one link reads for a property of an entity, the heaviest first.
+    pub fn sources_of(&self, entity: &str, property: &str, link: &str) -> Vec<&str> {
+        let property = self.catalog.properties().find(|p| p.name == property);
+        let property = property.expect("a property").id;
+        let link = self.catalog.links().find(|l| l.name == link);
+        let link = link.expect("a link").id;
+        let pushes = self.region.pushes(&self.catalog, self.id(entity), property);
+        let push = pushes.expect("known").into_iter().find(|p| p.link == link);
+        let sources = push.expect("it pushes").sources.into_iter();
+        sources
+            .map(|source| {
+                let found = self.region.entity(source.id).expect("known");
+                found.name.as_deref().expect("named")
+            })
+            .collect()
+    }
+
+    /// What each link pushes on a property of an entity, by link name.
     pub fn pushes_on(&self, entity: &str, property: &str) -> Vec<(&str, String)> {
         let property = self.catalog.properties().find(|p| p.name == property);
         let property = property.expect("a property").id;

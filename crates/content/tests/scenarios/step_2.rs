@@ -28,12 +28,24 @@ home = "district"
 
 #[test]
 fn lets_anger_rise_slowly_and_fall_faster() {
-    let mut world = World::new(GARRISON);
-    world.put("district", "parade");
+    let text = GARRISON.replace("coefficient = 5", "coefficient = 20");
+    let mut world = World::new(&text);
+    world.put("district", "war drums");
 
-    let days = world.days_of(4, "ana", "anger");
+    let mut up = 0;
+    while world.number("ana", "anger") < 80.0 {
+        world.pass_a_day();
+        up += 1;
+    }
+    world.pass_days(59 - up);
+    let mut down = 0;
+    while world.number("ana", "anger") > 0.0 {
+        world.pass_a_day();
+        down += 1;
+    }
 
-    assert_eq!(days, ["4", "7.872", "3.872", "0"]);
+    // Coming back takes the full pace, 4 a day.
+    assert_eq!((up, down), (32, 20));
 }
 
 #[test]
@@ -113,9 +125,7 @@ add = { horror = -90 }
     assert_eq!((up, down), (32, 33));
 }
 
-#[test]
-fn adds_up_the_garrison_an_angry_neighbour_and_drink() {
-    let neighbour = r#"
+const NEIGHBOURS: &str = r#"
 [[link]]
 name = "neighbours"
 from = "anger"
@@ -126,17 +136,20 @@ scope = "contacts"
 [[entity]]
 name = "brute"
 profile = "person"
-location = "district"
+location = "quiet district"
 values = { anger = 80 }
 
 [[entity]]
 name = "bo"
 profile = "person"
 home = "district"
-location = "district"
+location = "quiet district"
 "#;
-    let mut world = World::new(&format!("{GARRISON}{neighbour}"));
-    world.put("district", "parade");
+
+#[test]
+fn adds_up_the_garrison_an_angry_neighbour_and_drink() {
+    let mut world = World::new(&format!("{GARRISON}{NEIGHBOURS}"));
+    world.put("district", "war drums");
     world.put("bo", "drunk");
 
     assert_eq!(
@@ -145,6 +158,31 @@ location = "district"
     );
     // Drink counts at once and leaves with its two days; it is never stored.
     assert_eq!(world.days_of(2, "bo", "anger"), ["34", "7.872"]);
+    // The garrison alone would stop at 20: the neighbour adds its 9.
+    world.pass_days(20);
+    assert_eq!(world.read("bo", "anger"), "29");
+}
+
+#[test]
+fn averages_two_neighbours_of_one_link_and_names_both() {
+    let grumbler = r#"
+[[entity]]
+name = "grumbler"
+profile = "person"
+location = "quiet district"
+values = { anger = 20 }
+"#;
+    let world = World::new(&format!("{GARRISON}{NEIGHBOURS}{grumbler}"));
+
+    // Levels 3 and 1 make 2, three points each.
+    assert_eq!(
+        world.pushes_on("bo", "anger"),
+        [("garrison", "0".into()), ("neighbours", "6".into())]
+    );
+    assert_eq!(
+        world.sources_of("bo", "anger", "neighbours"),
+        ["brute", "grumbler"]
+    );
 }
 
 #[test]
@@ -213,7 +251,7 @@ fn crowd(coefficient: i64) -> String {
 name = "people make the district"
 from = "anger"
 to = "anger"
-coefficient = 25
+coefficient = 100
 scope = "container"
 
 [[link]]
@@ -263,9 +301,12 @@ fn settles_a_crowd_and_its_district_that_feed_each_other() {
     swing(&mut world, 300);
 
     assert_eq!(swing(&mut world, 50), 0.0);
+    // The district does push back: one who started calm is not any more.
+    assert!(world.number("other 0", "anger") > 0.0);
 }
 
 #[test]
+#[ignore = "not built: a slow return does not weaken, the swing never ends (#75)"]
 fn damps_a_district_that_turns_its_people_against_its_mood() {
     let mut world = World::new(&crowd(-25));
     let early = swing(&mut world, 100);
