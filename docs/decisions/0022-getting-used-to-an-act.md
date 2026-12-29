@@ -22,7 +22,7 @@ flowchart TB
 
 - The count is kept by entity, act and property changed: two properties of one act may wear apart.
 - The photo goes to version 21.
-- The trial content has no act that wears yet: its figures are set with the balancing.
+- The trial content has no act that wears yet: its figures are set with the balancing (#120).
 
 ## Rejected
 
@@ -30,6 +30,6 @@ flowchart TB
 
 ## Consequences
 
-- One small row for each entity and act it gets used to.
+- One small row for each entity, act and property it gets used to.
 - A group will have one count per act, with groups.
 - The screen does not say yet how much was felt (#118).

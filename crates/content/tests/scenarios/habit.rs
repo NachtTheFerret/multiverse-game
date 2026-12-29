@@ -79,6 +79,27 @@ fn is_forgotten_sooner_by_those_who_recover_sooner() {
 }
 
 #[test]
+fn refuses_wear_said_by_halves_or_out_of_bounds() {
+    for wears in [
+        "times = 0, lasting = 10, recover_days = 60",
+        "times = 5, lasting = 101, recover_days = 60",
+        "times = 5, lasting = 10, recover_days = 0",
+        "times = 5, lasting = 10, recover_days = 60, days_with = \"shorter\"",
+        "times = 5, lasting = 10, recover_days = 60, days_property = \"vigour\"",
+    ] {
+        let rows = vigils(&format!(", wears = {{ {wears} }}"));
+        let file = content::parse(&format!("{}{rows}", World::rows())).expect("well written");
+
+        let refused = content::compile::compile(&file, &mut Default::default());
+
+        assert!(refused.is_err(), "{wears}");
+    }
+    // The same rows with sound figures are accepted.
+    let file = content::parse(&format!("{}{}", World::rows(), vigils(WORN))).expect("well written");
+    assert!(content::compile::compile(&file, &mut Default::default()).is_ok());
+}
+
+#[test]
 fn refuses_getting_used_to_what_is_not_a_change() {
     let text = vigils("").replace(
         "change = \"piety\", by = 10, lasting = true",
