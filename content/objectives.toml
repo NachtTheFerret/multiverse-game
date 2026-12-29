@@ -1,0 +1,20 @@
+# What a world should hold to, checked by `just compare` on each side.
+
+[[objective]]
+name = "Monde lent : au moins 30 jours pour passer de 10 à 70"
+measure = "days_to_extreme"
+from = 10
+to = 70
+at_least = 30
+
+[[objective]]
+name = "Pas de crises en boucle : 3 par personne et par an au plus"
+measure = "acts_a_year"
+acts = ["Coup de colère"]
+at_most = 3.0
+
+[[objective]]
+name = "Rien de bloqué à l'extrême : 1 % du temps au plus à 95 ou au-delà"
+measure = "share_beyond"
+beyond = 95
+at_most_percent = 1.0

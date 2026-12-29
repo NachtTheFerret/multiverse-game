@@ -6,13 +6,20 @@ use std::fmt::Write;
 
 use super::Asked;
 use super::measure::{Measures, Place, Series};
+use super::objectives::Objective;
 
 const STYLE: &str = "body{font:14px system-ui,sans-serif;margin:24px;color:#1f2328}\
 table{border-collapse:collapse;margin-bottom:24px}\
 th,td{border:1px solid #d0d7de;padding:6px 12px;text-align:left}th{background:#f6f8fa}";
 
 /// The page that shows what differs between the two.
-pub fn page(asked: &Asked<'_>, changed: &[String], before: &Measures, after: &Measures) -> String {
+pub fn page(
+    asked: &Asked<'_>,
+    changed: &[String],
+    objectives: &[Objective],
+    before: &Measures,
+    after: &Measures,
+) -> String {
     let mut page = format!(
         "<!doctype html>\n<html lang=\"fr\"><meta charset=\"utf-8\">\
 <title>Comparaison avant / après</title><style>{STYLE}</style>\n\
@@ -20,6 +27,7 @@ pub fn page(asked: &Asked<'_>, changed: &[String], before: &Measures, after: &Me
         asked.years, asked.seeds,
     );
     settings(&mut page, asked, changed);
+    held(&mut page, asked, objectives, before, after);
     let shown = shown_values(before, after);
     first_year(&mut page, &shown, before, after);
     over_time(&mut page, asked, &shown, before, after);
@@ -42,6 +50,39 @@ fn settings(page: &mut String, asked: &Asked<'_>, changed: &[String]) {
         page.push_str("<li>Aucun réglage ne diffère.</li>\n");
     }
     page.push_str("</ul>\n");
+}
+
+fn held(
+    page: &mut String,
+    asked: &Asked<'_>,
+    objectives: &[Objective],
+    before: &Measures,
+    after: &Measures,
+) {
+    if objectives.is_empty() {
+        return;
+    }
+    page.push_str(
+        "<h2>Objectifs</h2>\n<table><tr><th>Objectif</th><th>Avant</th><th>Après</th></tr>\n",
+    );
+    let years = u64::from(asked.years) * u64::from(asked.seeds);
+    for (at, objective) in objectives.iter().enumerate() {
+        let _ = write!(page, "<tr><td>{}</td>", escape(&objective.name));
+        for measures in [before, after] {
+            let (found, met) = objective.judge(at, years, measures);
+            let (colour, word) = if met {
+                ("#1a7f37", "✓ tenu")
+            } else {
+                ("#cf222e", "✗ raté")
+            };
+            let _ = write!(
+                page,
+                "<td>{found} <span style=\"color:{colour}\">{word}</span></td>"
+            );
+        }
+        page.push_str("</tr>\n");
+    }
+    page.push_str("</table>\n");
 }
 
 // A value that never moves and is the same on both sides says nothing.

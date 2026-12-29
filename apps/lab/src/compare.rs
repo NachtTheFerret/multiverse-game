@@ -3,6 +3,7 @@
 
 mod changes;
 pub mod measure;
+mod objectives;
 mod page;
 
 use std::fs;
@@ -12,9 +13,11 @@ use content::compile::IdBook;
 use thiserror::Error;
 
 use measure::Measures;
+use objectives::Objective;
 
 const YEARS: u32 = 10;
 const SEEDS: u32 = 3;
+const OBJECTIVES: &str = "content/objectives.toml";
 
 /// Why two settings could not be compared.
 #[derive(Debug, Error)]
@@ -25,6 +28,14 @@ pub enum CompareError {
     /// A day could not be computed.
     #[error(transparent)]
     Day(#[from] sim::region::EntityError),
+    /// The file of objectives is refused.
+    #[error("cannot read the objectives of {path}: {why}")]
+    Objectives {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        why: String,
+    },
     /// The report could not be written.
     #[error("cannot write {path}: {source}")]
     Write {
@@ -46,6 +57,8 @@ pub struct Asked<'a> {
     pub years: u32,
     /// How many worlds of each, each with its own chance.
     pub seeds: u32,
+    /// The file of objectives.
+    pub objectives: &'a Path,
 }
 
 impl<'a> Asked<'a> {
@@ -66,20 +79,25 @@ impl<'a> Asked<'a> {
             after: Path::new(after),
             years: number(0, YEARS)?,
             seeds: number(1, SEEDS)?,
+            objectives: Path::new(OBJECTIVES),
         })
     }
 }
 
 // Both sides are compiled with one book, so that chance falls the same on them.
-fn both(asked: &Asked<'_>) -> Result<(Measures, Measures), CompareError> {
+fn both(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(Measures, Measures), CompareError> {
     let mut book = IdBook::default();
-    let mut measure = |folder| measure::measure(folder, &mut book, asked.years, asked.seeds);
+    let mut measure = |folder| {
+        let lived = (asked.years, asked.seeds);
+        measure::measure(folder, &mut book, lived, objectives)
+    };
     Ok((measure(asked.before)?, measure(asked.after)?))
 }
 
 /// Lives the worlds, writes the report to `report` and says where.
 pub fn run(asked: &Asked<'_>, report: &Path) -> Result<String, CompareError> {
-    let (before, after) = both(asked)?;
+    let objectives = objectives::read(asked.objectives)?;
+    let (before, after) = both(asked, &objectives)?;
     let failed = |source| CompareError::Write {
         path: report.to_owned(),
         source,
@@ -88,8 +106,27 @@ pub fn run(asked: &Asked<'_>, report: &Path) -> Result<String, CompareError> {
         fs::create_dir_all(folder).map_err(failed)?;
     }
     let changed = changes::changes(asked.before, asked.after);
-    fs::write(report, page::page(asked, &changed, &before, &after)).map_err(failed)?;
-    Ok(format!("report written to {}", report.display()))
+    fs::write(
+        report,
+        page::page(asked, &changed, &objectives, &before, &after),
+    )
+    .map_err(failed)?;
+    let mut said = format!("report written to {}", report.display());
+    let years = u64::from(asked.years) * u64::from(asked.seeds);
+    for (at, objective) in objectives.iter().enumerate() {
+        let (old, was) = objective.judge(at, years, &before);
+        let (new, is) = objective.judge(at, years, &after);
+        let word = |met| if met { "met" } else { "missed" };
+        let line = format!(
+            "{}: {old} {} -> {new} {}",
+            objective.name,
+            word(was),
+            word(is)
+        );
+        said.push('\n');
+        said.push_str(&line);
+    }
+    Ok(said)
 }
 
 #[cfg(test)]

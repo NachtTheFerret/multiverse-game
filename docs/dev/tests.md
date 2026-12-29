@@ -26,6 +26,9 @@ To see what a change of settings does, copy `content/trial`, change a figure and
 Both sides live with the same chance. The report, `target/lab/compare.html`, lists the settings that
 differ, then the average of each value in years 1, 10 and the last one, its lowest and highest, the
 link that pushed it the most and how often each entity acted. It draws the first year of the first
-world, and ends with the values that changed by five points or more in the last year and the
-acts whose yearly count changed.
+world, shows which objectives of `content/objectives.toml` each side holds to, and ends with the
+values that changed by five points or more in the last year and the acts whose yearly count
+changed.
 Write a new entity at the end of `world.toml`, or the two sides draw their chance differently.
+On each pull request, CI compares the trial content of the base with that of the branch over ten
+years and keeps the report as the `comparison` file of the run. A missed objective fails nothing.
