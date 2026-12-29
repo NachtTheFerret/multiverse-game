@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { EffectView, PushView } from "#src/generated/protocol";
+import { labels } from "../labels";
 
 import {
+  bound,
   curve,
   days,
   effectLine,
@@ -121,6 +123,21 @@ describe("factText", () => {
     expect(factText({ day: 3, act: "Coup", actor: { id: "2", name: "Bo" }, because })).toBe(
       "Bo, colère d'au moins 70",
     );
+  });
+});
+
+describe("bound", () => {
+  it("says where a risk starts apart from a bound", () => {
+    const risk = { property: "Colère", act: "Coup", risk: true, value: "50" };
+
+    expect([bound({ ...risk, at_least: true }), bound({ ...risk, at_least: false })]).toEqual([
+      "colère au-delà de 50",
+      "colère en deçà de 50",
+    ]);
+  });
+
+  it("names the line of a risk on a curve", () => {
+    expect(labels.boundOf("Coup", "50", true)).toBe("risque « Coup » dès 50");
   });
 });
 

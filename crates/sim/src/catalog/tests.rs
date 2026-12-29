@@ -1,4 +1,5 @@
 use super::*;
+use crate::catalog::records::Sway;
 use crate::catalog::records::{
     Action, Condition, Deed, Effect, Link, More, PaceOf, Pacing, Rules, Scope, Stretch, TagMode,
     Target, Test, Trigger, Wear,
@@ -704,5 +705,84 @@ fn refuses_wear_it_cannot_follow() {
             "link `pull`: it gets worse than the rules of the world allow",
             "link `pull`: a theme has a name",
         ]
+    );
+}
+
+type Spoil = fn(&mut u16, &mut u8, &mut Value, &mut Option<(Id<Property>, Sway)>);
+
+// One trigger on the piety, at a risk the change then spoils.
+fn risky(change: impl FnOnce(&mut Test)) -> Rows {
+    let mut test = Test::Risk {
+        property: id(1),
+        from: points(50),
+        to: points(100),
+        most: 5_000,
+        curve: 2,
+        with: None,
+    };
+    change(&mut test);
+    let mut rows = rows();
+    rows.triggers.push(Trigger {
+        id: id(1),
+        name: "brim".to_owned(),
+        conditions: vec![Condition {
+            on: Target::Actor,
+            test,
+        }],
+        chance: 10_000,
+        cooldown: 0,
+    });
+    rows
+}
+
+#[test]
+fn refuses_a_risk_it_cannot_follow() {
+    let spoilt = |change: Spoil| {
+        risky(|test| {
+            if let Test::Risk {
+                to,
+                most,
+                curve,
+                with,
+                ..
+            } = test
+            {
+                change(most, curve, to, with);
+            }
+        })
+    };
+    let out_of_shape = "a risk goes from one value to another, up to 100 %, on a curve of 1 to 3";
+
+    assert!(Catalog::new(risky(|_| {})).is_ok());
+    assert_eq!(
+        [
+            spoilt(|_, _, to, _| *to = points(50)),
+            spoilt(|most, _, _, _| *most = 10_001),
+            spoilt(|_, curve, _, _| *curve = 0),
+            spoilt(|_, curve, _, _| *curve = 4),
+        ]
+        .map(refusal),
+        [out_of_shape; 4].map(|reason| format!("trigger `brim`: {reason}"))
+    );
+    assert_eq!(
+        refusal(spoilt(|_, _, _, with| *with = Some((id(1), Sway::Less)))),
+        "trigger `brim`: a risk is swayed by a number"
+    );
+}
+
+#[test]
+fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
+    let with = |ratio| {
+        let mut rows = rows();
+        rows.rules = Some(Rules {
+            risk_ratio: ratio,
+            ..sound_rules()
+        });
+        refusal(rows)
+    };
+
+    assert_eq!(
+        [[0, 400], [101, 400], [25, 99]].map(with),
+        ["the rules of the world: the bounds on a risk hold 100 %"; 3]
     );
 }

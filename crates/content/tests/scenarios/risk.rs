@@ -5,6 +5,11 @@ use crate::world::World;
 
 // Ana, the district pushing her anger.
 fn district(risk: &str, vigour: i64) -> World {
+    district_with(risk, "less_with", vigour, "")
+}
+
+// The same, the vigour swaying the risk either way, under one more rule of the world.
+fn district_with(risk: &str, sway: &str, vigour: i64, rule: &str) -> World {
     let scenario = format!(
         r#"
 [[link]]
@@ -36,7 +41,7 @@ effects = ["spent"]
 
 [[trigger]]
 name = "brim"
-when = [{{ property = "anger", {risk}, less_with = "vigour" }}]
+when = [{{ property = "anger", {risk}, {sway} = "vigour" }}]
 wait_days = 0
 
 [[entity]]
@@ -51,7 +56,8 @@ home = "district"
 values = {{ vigour = {vigour} }}
 "#
     );
-    World::new(&scenario)
+    let rules = format!("resistance = 125\n{rule}");
+    World::with_rules(&scenario, &[("resistance = 125", &rules)])
 }
 
 fn happened(world: &World) -> bool {
@@ -81,4 +87,45 @@ fn never_comes_before_the_value_where_the_risk_starts() {
     world.pass_days(700);
 
     assert!(!happened(&world));
+}
+
+#[test]
+fn comes_sooner_to_those_who_have_more_of_what_feeds_it() {
+    let risk = LIKELY.replace("percent = 40", "percent = 10");
+    let fed = |vigour| {
+        let mut world = district_with(&risk, "more_with", vigour, "");
+        world.days_until(happened)
+    };
+
+    assert!(fed(40) < fed(5), "{} {}", fed(40), fed(5));
+}
+
+#[test]
+fn sways_a_risk_no_further_than_the_world_allows() {
+    let held = |vigour| {
+        let rules = "risk_ratio = [100, 100]";
+        district_with(LIKELY, "less_with", vigour, rules).days_until(happened)
+    };
+
+    assert_eq!(held(5), held(40));
+}
+
+#[test]
+fn refuses_a_risk_said_by_halves_or_mixed_with_a_bound() {
+    for condition in [
+        "risk_from = 30, percent = 40",
+        "risk_from = 30, risk_to = 100",
+        "percent = 40",
+        "risk_from = 30, risk_to = 100, percent = 40, at_least = 5",
+        "risk_from = 30, risk_to = 100, percent = 40, more_with = \"vigour\", less_with = \"vigour\"",
+    ] {
+        let text = format!(
+            "[[trigger]]\nname = \"brim\"\nwhen = [{{ property = \"anger\", {condition} }}]\nwait_days = 0\n"
+        );
+        let file = content::parse(&text).expect("well written");
+
+        let refused = content::compile::compile(&file, &mut Default::default());
+
+        assert!(refused.is_err(), "{condition}");
+    }
 }

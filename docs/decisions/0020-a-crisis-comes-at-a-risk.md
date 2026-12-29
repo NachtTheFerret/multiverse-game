@@ -30,6 +30,6 @@ flowchart TB
 ## Consequences
 
 - The bound stays for what must happen for sure.
-- The screen draws where the risk starts, not the chance of the day.
-- Groups are not built: their share of members who break will come with them.
-- Who the crisis is aimed at is a change of its own.
+- The screen draws where the risk starts, not the chance of the day (#113).
+- Groups are not built: their share of members who break will come with them (#112).
+- Who the crisis is aimed at is a change of its own (#111).
