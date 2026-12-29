@@ -90,38 +90,13 @@ impl Region {
         if who.members == 0 {
             return Ok(());
         }
-        // The stretch of days whose members end together: the duration shared out among the
-        // packets the world allows. What never ends needs only one.
-        let packets = catalog.rules().map_or(1, |rules| rules.effect_packets);
-        let stretch = row.duration.map(|duration| {
-            let each = duration.div_ceil(u64::from(packets.max(1)));
-            let days = each.div_ceil(SECONDS_PER_DAY).max(1) * SECONDS_PER_DAY;
-            days.min(duration.max(1))
-        });
+        let stretch = stretch(catalog, row);
         let window = |at: GameTime| stretch.map(|stretch| at.seconds() / stretch);
-        // A packet ends a duration after its stretch begins, however late in it its members
-        // came: so no more packets than allowed are ever alive.
-        let end = |since: GameTime| {
-            let (duration, stretch) = row.duration.zip(stretch)?;
-            let start = GameTime::from_seconds(since.seconds() / stretch * stretch);
-            Some(start.after(duration))
-        };
+        let end = |since: GameTime| end(catalog, row, since);
 
         let had = self.effects.remove(&(id, effect));
         let mut kept = had.map_or_else(Vec::new, |had| {
-            if had.packets.is_empty() {
-                vec![Packet {
-                    members: headcount,
-                    since: had.since,
-                    until: had
-                        .until
-                        .map(|until| end(had.since).map_or(until, |end| end.min(until))),
-                    of: None,
-                    parts: BTreeMap::new(),
-                }]
-            } else {
-                had.packets
-            }
+            self.packets_of(catalog, row, had, headcount)
         });
         // Once some are told by a temperament, all are, those given it now as well: a segment
         // then never holds more of them than it has members.
@@ -170,6 +145,29 @@ impl Region {
         self.effects.insert((id, effect), put);
         self.saved = false;
         Ok(())
+    }
+
+    // The members who have an effect, in packets: one for all when the whole group has it.
+    pub(super) fn packets_of(
+        &self,
+        catalog: &Catalog,
+        row: &Effect,
+        put: EntityEffect,
+        headcount: u32,
+    ) -> Vec<Packet> {
+        if !put.packets.is_empty() {
+            return put.packets;
+        }
+        let until = put
+            .until
+            .map(|until| end(catalog, row, put.since).map_or(until, |end| end.min(until)));
+        vec![Packet {
+            members: headcount,
+            since: put.since,
+            until,
+            of: None,
+            parts: BTreeMap::new(),
+        }]
     }
 
     // The effects of a group as the members of one segment of a bar have them: an effect held
@@ -254,6 +252,52 @@ impl Region {
         let share: u64 = put.packets.iter().map(share).sum();
         u32::try_from(share).map_or(ALL_MEMBERS, |share| share.min(ALL_MEMBERS))
     }
+}
+
+// The stretch of days whose members end together: the duration shared out among the packets the
+// world allows. What never ends needs only one.
+fn stretch(catalog: &Catalog, row: &Effect) -> Option<u64> {
+    let packets = catalog.rules().map_or(1, |rules| rules.effect_packets);
+    row.duration.map(|duration| {
+        let each = duration.div_ceil(u64::from(packets.max(1)));
+        let days = each.div_ceil(SECONDS_PER_DAY).max(1) * SECONDS_PER_DAY;
+        days.min(duration.max(1))
+    })
+}
+
+// A packet ends a duration after its stretch begins, however late in it its members came: so no
+// more packets than allowed are ever alive.
+fn end(catalog: &Catalog, row: &Effect, since: GameTime) -> Option<GameTime> {
+    let (duration, stretch) = row.duration.zip(stretch(catalog, row))?;
+    let start = GameTime::from_seconds(since.seconds() / stretch * stretch);
+    Some(start.after(duration))
+}
+
+// Tells packets apart by the segments of a bar, as the members who have them are spread on it.
+pub(super) fn told_by(packets: &mut [Packet], of: Id<Property>, sizes: &BTreeMap<i8, u32>) {
+    tell_apart(packets, of, sizes);
+}
+
+// The packets of two groups that become one: those of one stretch of days make one. All are told
+// apart by the same bar, or none.
+pub(super) fn joined(catalog: &Catalog, row: &Effect, mut packets: Vec<Packet>) -> Vec<Packet> {
+    packets.sort_by_key(|packet| packet.since);
+    let stretch = stretch(catalog, row);
+    let window = |at: GameTime| stretch.map(|stretch| at.seconds() / stretch);
+    let mut out: Vec<Packet> = Vec::new();
+    for packet in packets {
+        match out.last_mut() {
+            Some(last) if window(last.since) == window(packet.since) && last.of == packet.of => {
+                last.members += packet.members;
+                last.until = last.until.min(packet.until);
+                for (segment, count) in packet.parts {
+                    *last.parts.entry(segment).or_default() += count;
+                }
+            }
+            _ => out.push(packet),
+        }
+    }
+    out
 }
 
 // Those of a group given an effect: how many, and of which temperaments on a bar if not drawn

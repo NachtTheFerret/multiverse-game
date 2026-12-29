@@ -22,6 +22,7 @@ mod fit;
 mod gained;
 mod group;
 mod habit;
+mod merge;
 mod outlook;
 mod pace;
 mod packet;
@@ -227,8 +228,15 @@ impl Region {
         self.detail
     }
 
-    /// The entities, by identifier.
+    /// The entities that still exist, by identifier.
     pub fn entities(&self) -> impl Iterator<Item = &Entity> {
+        self.entities
+            .values()
+            .filter(|entity| entity.ended_at.is_none())
+    }
+
+    /// Every entity the region ever held, those that ended included: their names stay taken.
+    pub fn all_entities(&self) -> impl Iterator<Item = &Entity> {
         self.entities.values()
     }
 

@@ -375,6 +375,9 @@ pub struct RulesEntry {
     /// The most groups at one place.
     #[serde(default = "Rules::default_groups_per_place")]
     pub groups_per_place: u16,
+    /// The most two groups that make one differ, in points of percent.
+    #[serde(default = "Rules::default_merge_gap")]
+    pub merge_gap: u8,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,

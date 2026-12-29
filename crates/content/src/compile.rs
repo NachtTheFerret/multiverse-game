@@ -278,6 +278,7 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         split_share: entry.split_share,
         split_segment: entry.split_segment,
         groups_per_place: entry.groups_per_place,
+        merge_gap: entry.merge_gap,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
         day_factors: entry.day_factors.clone(),

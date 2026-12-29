@@ -32,7 +32,7 @@ impl Region {
         let arrived = catalog
             .rules()
             .map_or(0, |rules| i64::from(rules.arrived) * 1_000);
-        for entity in self.entities.values() {
+        for entity in self.entities() {
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
                     continue;
@@ -135,6 +135,7 @@ impl Region {
         }
         // Before the triggers are watched: who does an act is counted on the groups as they are.
         self.split_groups(catalog, now);
+        self.merge_groups(catalog, now)?;
         self.watch(catalog, now, seed)
     }
 }

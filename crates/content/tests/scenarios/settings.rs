@@ -566,6 +566,7 @@ fn cases() -> Vec<Case> {
         case("rules", "split_share", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\nsplit_share = 35"),
         case("rules", "split_segment", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\nsplit_segment = 2"),
         case("rules", "groups_per_place", "headcount = 100\nspread = { anger = { \"-2\" = 30, \"2\" = 40 } }\n", "resistance = 125", "resistance = 125\ngroups_per_place = 1"),
+        case("rules", "merge_gap", "headcount = 20\nspread = { anger = { \"2\" = 4 } }\n[[entity]]\nname = \"twin\"\nprofile = \"person\"\nhome = \"district\"\nlocation = \"district\"\nheadcount = 20\nspread = { anger = { \"2\" = 6 } }\n", "resistance = 125", "resistance = 125\nmerge_gap = 2"),
         case("when", "share", "headcount = 5\nspread = { anger = { \"3\" = 2 } }\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", at_least = 40, share = 40 }]\nwait_days = 3\n[[effect]]\nname = \"riot\"\nactions = [{ change = \"anger\", by = -30 }]\n", "share = 40", "share = 50"),
         case("entity", "headcount", "headcount = 5\n", "headcount = 5", "headcount = 6"),
         case("entity", "parent", "headcount = 5\nparent = \"mob\"\n[[entity]]\nname = \"mob\"\nprofile = \"person\"\nheadcount = 5\n[[entity]]\nname = \"crew\"\nprofile = \"person\"\nheadcount = 5\n", "parent = \"mob\"", "parent = \"crew\""),
