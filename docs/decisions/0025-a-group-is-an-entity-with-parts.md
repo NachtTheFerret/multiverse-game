@@ -20,7 +20,7 @@ flowchart TB
   J --> L
   L --> S["Thresholds and acts on a part"]
   L --> D{"Once a game month"}
-  D -- "opposed camps" --> X["Split"]
+  D -- "opposed camps on a bar that splits groups" --> X["Split"]
   D -- "almost alike" --> F["Merge"]
 ```
 

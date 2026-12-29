@@ -176,6 +176,30 @@ fn keeps_whole_a_group_divided_over_a_bar_that_splits_none() {
 }
 
 #[test]
+fn splits_on_the_first_bar_that_splits_groups_and_not_on_one_before_it() {
+    let mut property = bar(ANGER);
+    property.splits_groups = false;
+    let catalog = catalog_of(vec![property, bar(FEAR)], |_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    region
+        .spread(
+            &catalog,
+            group,
+            id(FEAR),
+            &BTreeMap::from([(-2, 40), (2, 30)]),
+        )
+        .expect("a group on a bar");
+
+    region.split_groups(&catalog, day(30));
+
+    assert_eq!(
+        groups(&region),
+        [("Crowd".to_owned(), 60), ("Crowd (2)".to_owned(), 40)]
+    );
+    assert_eq!(counts(&region, second(&region), FEAR), [(-2, 40)]);
+}
+
+#[test]
 fn keeps_a_group_with_a_camp_too_small() {
     let catalog = catalog_with(|_| {});
     let (mut region, _) = crowd(&catalog, 24, 60);
