@@ -52,6 +52,10 @@ impl Region {
                 self.orbits.insert(id, orbit);
             }
             None => {
+                // Its position is counted from where it is again: that must not come back to it.
+                if let Some(place) = self.entity(id)?.located_in_id {
+                    self.check_anchor(id, place)?;
+                }
                 self.orbits.remove(&id);
             }
         }
@@ -118,7 +122,8 @@ fn offset(orbit: &Orbit, at: GameTime) -> Position {
     }
 }
 
-// The sine of an angle, in 2^30ths, read between two steps of the table.
+// The sine of an angle, in 2^30ths, read on the straight line between two steps of the table:
+// at most 0.3 millionth inside the circle, 44 km at 150 million.
 fn sine(angle: u32) -> i64 {
     let into = angle % QUARTER_TURN;
     // The second and fourth quarters read the table backwards.

@@ -48,6 +48,13 @@ flowchart TB
   contact["Contact: those at the same place, scaled by the place"] --> causes
 ```
 
+## Orbits
+
+- Positions are in one plane per system, in whole metres, from a written table of sines: a replay
+  gives the same metres on any machine.
+- An orbit replaces where a thing is as what its position is counted from; without one, a thing
+  is where its `location` is. Positions never come back to themselves.
+
 ## Rejected
 
 - A fixed percentage written on each type of place, read by a rule of its own: a second way to set
