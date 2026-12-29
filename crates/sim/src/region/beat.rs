@@ -31,6 +31,10 @@ impl Region {
             .rules()
             .map_or(0, |rules| i64::from(rules.arrived) * 1_000);
         for entity in self.entities.values() {
+            // A group moves part by part, not as one person: its parts stay where they are.
+            if self.groups.contains_key(&entity.id) {
+                continue;
+            }
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
                     continue;

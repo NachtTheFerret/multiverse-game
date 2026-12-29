@@ -77,3 +77,70 @@ fn gives_an_entity_its_own_values() {
     let found = region.resolve(&catalog, zed.expect("Zed").id, piety.expect("piety").id);
     assert_eq!(found.map(|f| f.value.to_string()), Ok("-15".to_owned()));
 }
+
+// The trial world with a crowd and a part of it, written before the crowd it belongs to.
+fn with_a_group(written: &str) -> (Result<usize, ContentError>, Region, Catalog) {
+    let (mut file, catalog) = trial();
+    file.append(parse(written).expect("well written"));
+    let mut region = empty();
+    let added = populate(&file, &catalog, &mut region, GameTime::START);
+    (added, region, catalog)
+}
+
+#[test]
+fn places_a_group_and_spreads_its_members() {
+    let written = "[[entity]]\nname = \"Novices\"\nprofile = \"Humain\"\nheadcount = 20\n\
+        parent = \"Fidèles\"\n\
+        [[entity]]\nname = \"Fidèles\"\nprofile = \"Humain\"\nheadcount = 100\n\
+        home = \"Quartier du temple\"\nspread = { \"Colère\" = { \"-1\" = 30, \"2\" = 10 } }\n";
+
+    let (added, region, catalog) = with_a_group(written);
+
+    added.expect("sound groups");
+    let named = |name| {
+        let found = region.entities().find(|e| e.name.as_deref() == Some(name));
+        found.expect("written").id
+    };
+    let anger = catalog.properties().find(|p| p.name == "Colère");
+    let read = region.distribution(&catalog, named("Fidèles"), anger.expect("anger").id);
+    assert_eq!(read, Ok(vec![0, 0, 0, 30, 60, 0, 10, 0, 0]));
+    assert_eq!(region.total_headcount(named("Fidèles")), Ok(120));
+}
+
+#[test]
+fn refuses_what_only_a_group_says_on_one_person() {
+    for said in [
+        "parent = \"Aria\"",
+        "spread = { \"Colère\" = { \"1\" = 1 } }",
+    ] {
+        let written = format!("[[entity]]\nname = \"Zed\"\nprofile = \"Humain\"\n{said}\n");
+
+        let (refused, region, _) = with_a_group(&written);
+
+        assert!(
+            matches!(&refused, Err(ContentError::NotAGroup(name)) if name == "Zed"),
+            "{refused:?}"
+        );
+        assert_eq!(region.entities().count(), 0);
+    }
+}
+
+#[test]
+fn refuses_a_segment_that_is_not_a_number_or_is_written_twice() {
+    for (written, wrong) in [
+        ("{ \"calm\" = 1 }", "calm"),
+        ("{ \"+1\" = 1, \"1\" = 2 }", "1"),
+    ] {
+        let text = format!(
+            "[[entity]]\nname = \"Zed\"\nprofile = \"Humain\"\nheadcount = 5\n\
+             spread = {{ \"Colère\" = {written} }}\n"
+        );
+
+        let (refused, ..) = with_a_group(&text);
+
+        assert!(
+            matches!(&refused, Err(ContentError::Segment { segment, .. }) if segment == wrong),
+            "{refused:?}"
+        );
+    }
+}

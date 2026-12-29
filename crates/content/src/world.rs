@@ -84,11 +84,62 @@ pub fn populate(
                 .map_err(|source| refused(entry, source))?;
         }
     }
+    group(&mut draft, catalog, &new, &ids)?;
     let added = new.len();
     if added > 0 {
         *region = draft;
     }
     Ok(added)
+}
+
+// Makes the groups among the new entities. Every group exists before any is put in another,
+// and members are spread last, around the rest that homes and own values give.
+fn group(
+    draft: &mut Region,
+    catalog: &Catalog,
+    new: &[(&EntityEntry, Id<Entity>)],
+    ids: &BTreeMap<String, Id<Entity>>,
+) -> Result<(), ContentError> {
+    for &(entry, id) in new {
+        match entry.headcount {
+            Some(headcount) => draft
+                .make_group(id, headcount)
+                .map_err(|source| refused(entry, source))?,
+            None if entry.parent.is_some() || !entry.spread.is_empty() => {
+                return Err(ContentError::NotAGroup(entry.name.clone()));
+            }
+            None => {}
+        }
+    }
+    for &(entry, id) in new {
+        if let Some(name) = &entry.parent {
+            let parent = ids.get(name).copied();
+            let parent = parent.ok_or_else(|| unknown(entry, "entity", name))?;
+            draft
+                .set_parent_group(id, Some(parent))
+                .map_err(|source| refused(entry, source))?;
+        }
+        for (property, written) in &entry.spread {
+            let row = catalog.properties().find(|p| &p.name == property);
+            let row = row.ok_or_else(|| unknown(entry, "property", property))?;
+            let mut segments = BTreeMap::new();
+            for (segment, &count) in written {
+                let refused = || ContentError::Segment {
+                    name: entry.name.clone(),
+                    segment: segment.clone(),
+                };
+                let parsed: i8 = segment.parse().map_err(|_| refused())?;
+                // `1` and `+1` are one segment: the second would take the place of the first.
+                if segments.insert(parsed, count).is_some() {
+                    return Err(refused());
+                }
+            }
+            draft
+                .spread(catalog, id, row.id, &segments)
+                .map_err(|source| refused(entry, source))?;
+        }
+    }
+    Ok(())
 }
 
 fn unknown(entry: &EntityEntry, table: &'static str, name: &str) -> ContentError {

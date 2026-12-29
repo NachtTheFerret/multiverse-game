@@ -119,6 +119,10 @@ impl Region {
         let mut reading = Reading::new(self, catalog);
         // Actor by actor: what one is like is read for all the triggers at once.
         for actor in self.entities.values() {
+            // Many people do not act as one.
+            if self.groups.contains_key(&actor.id) {
+                continue;
+            }
             for &(act, trigger) in &acts {
                 let waits = self.waits.get(&(act, actor.id));
                 if waits.is_some_and(|&until| now < until) {
@@ -247,6 +251,10 @@ impl Region {
             }
         };
         for target in targets {
+            // Nothing is written yet on many people at once: their parts would not follow.
+            if self.groups.contains_key(&target) {
+                continue;
+            }
             // Among those present, what does not concern one is not done to it.
             if action.on == Target::Present && !self.concerns(catalog, target, action.deed)? {
                 continue;

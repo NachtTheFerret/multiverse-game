@@ -560,6 +560,9 @@ fn cases() -> Vec<Case> {
         case("link", "scope", LINK, "scope = \"contents\"", "scope = \"self\""),
         case("link", "replaces_copy", "[[link]]\nname = \"echo\"\nfrom = \"militarism\"\nto = \"militarism\"\ncoefficient = 5\nscope = \"contents\"\n[[entity]]\nname = \"town\"\nprofile = \"place\"\nvalues = { militarism = 40 }\n[[entity]]\nname = \"street\"\nprofile = \"place\"\nhome = \"town\"\n", "from = \"militarism\"\nto = \"militarism\"", "replaces_copy = true\nfrom = \"militarism\"\nto = \"militarism\""),
         case("entity", "profile", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n", "name = \"one\"\nprofile = \"person\"", "name = \"one\"\nprofile = \"veteran\""),
+        case("entity", "headcount", "headcount = 5\n", "headcount = 5", "headcount = 6"),
+        case("entity", "parent", "headcount = 5\nparent = \"mob\"\n[[entity]]\nname = \"mob\"\nprofile = \"person\"\nheadcount = 5\n[[entity]]\nname = \"crew\"\nprofile = \"person\"\nheadcount = 5\n", "parent = \"mob\"", "parent = \"crew\""),
+        case("entity", "spread", "headcount = 5\nspread = { anger = { \"1\" = 2 } }\n", "\"1\" = 2", "\"1\" = 3"),
         case("entity", "home", &format!("{LINK}[[entity]]\nname = \"far\"\nprofile = \"place\"\n"), "home = \"district\"", "home = \"far\""),
         case("entity", "location", &act("{ on = \"place\", change = \"will\", by = 5 }"), "location = \"district\"\n", ""),
         case("entity", "profiles", "[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n", "location = \"district\"", "location = \"district\"\nprofiles = [{ name = \"calm\" }]"),
@@ -601,6 +604,15 @@ fn look(seen: &mut String, region: &Region, catalog: &Catalog, day: u64) {
         for property in catalog.properties() {
             if let Ok(found) = region.resolve(catalog, entity.id, property.id) {
                 write!(seen, " {}={}", property.name, found.value).expect("written");
+            }
+        }
+        if region.group(entity.id).is_some() {
+            let total = region.total_headcount(entity.id).expect("a group");
+            write!(seen, " members={total}").expect("written");
+            for property in catalog.properties() {
+                if let Ok(counts) = region.distribution(catalog, entity.id, property.id) {
+                    write!(seen, " {}={counts:?}", property.name).expect("written");
+                }
             }
         }
         for tag in region.tags(catalog, entity.id).expect("known") {
@@ -672,6 +684,9 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("effect", "days"),
     // The rows of an entity say where it starts: it is not written over once alive.
     ("entity", "profile"),
+    ("entity", "headcount"),
+    ("entity", "parent"),
+    ("entity", "spread"),
     ("entity", "home"),
     ("entity", "location"),
     ("entity", "profiles"),

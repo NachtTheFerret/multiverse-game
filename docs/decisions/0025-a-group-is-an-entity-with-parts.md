@@ -1,0 +1,37 @@
+# 0025. A group is an entity with parts
+
+- Status: accepted (approved by the owner on 2026-12-29)
+
+## Context
+
+Crowds must live in the world at a cost that does not follow their size, keep how their members
+differ, and be able to split and merge later.
+
+## Decision
+
+```mermaid
+flowchart TB
+  G["A group: 2000 members, profile Human, living in the district"]
+  Sub["A group may hold another, each member counted once"] -.- G
+  G --> P["Each bar: at most 9 parts, one per segment of temperament (count, value now)"]
+  C["The same causes as for one person"] --> J
+  P --> J["Each day each part takes a step towards its rest plus the pushes"]
+  L["What is read: how many members in each segment"]
+  J --> L
+  L --> S["Thresholds and acts on a part"]
+  L --> D{"Once a game month"}
+  D -- "opposed camps" --> X["Split"]
+  D -- "almost alike" --> F["Merge"]
+```
+
+A group is an entity born from the profile of its members, with a row that holds its headcount and
+its parent group. It so takes properties, resting values, homes, tags and effects as a person does.
+A part rests the middle of its segment away from the rest of the group; without a rest of its own
+every part would drift to one target. A bar all members are alike on has no part. Nothing about
+groups is written in the photo of a world without one.
+
+## Consequences
+
+- Photo version 24: a base saved before is recreated.
+- Who has two traits at once is not known, except after a split.
+- Reactions of a group will be an average of its parts: half who love and half who hate give none.
