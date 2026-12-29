@@ -2,7 +2,7 @@ import type { FactView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
-import { curve, days, spot, steps, valueOn } from "./movement";
+import { curve, days, roomy, spot, steps, valueOn } from "./movement";
 
 type Props = { value: ValueView; marks: FactView[]; today: number };
 
@@ -12,6 +12,9 @@ const LEFT = 36;
 const RIGHT = 8;
 const TOP = 20;
 const BOTTOM = 22;
+// The room a letter of a mark takes, and the gap kept after its name.
+const LETTER = 6;
+const GAP = 6;
 
 /** A value day after day, with where it is heading, the bounds watched and what they set off. */
 export function ValueChart({ value, marks, today }: Props) {
@@ -48,6 +51,11 @@ export function ValueChart({ value, marks, today }: Props) {
   const set = marks.filter(
     (fact) => fact.day >= first && fact.because.some(({ property }) => property === value.name),
   );
+  const markName = (fact: FactView) => labels.mark(value.name.toLocaleLowerCase(), fact.day);
+  const written = roomy(
+    set.map((fact) => x(fact.day)),
+    set.map((fact) => markName(fact).length * LETTER + GAP),
+  );
 
   return (
     <figure>
@@ -66,7 +74,7 @@ export function ValueChart({ value, marks, today }: Props) {
           </g>
         ))}
         {days(first, today).map((day) => (
-          <text key={day} x={x(day)} y={HEIGHT - 6} textAnchor="middle">
+          <text key={day} x={x(day)} y={HEIGHT - 6} textAnchor={day === today ? "end" : "middle"}>
             {labels.shortDay(day)}
           </text>
         ))}
@@ -76,12 +84,14 @@ export function ValueChart({ value, marks, today }: Props) {
             {line(Number(threshold.value), "bound")}
           </g>
         ))}
-        {set.map((fact) => (
+        {set.map((fact, at) => (
           <g key={`${fact.day} ${fact.act}`} className="fact">
             <line x1={x(fact.day)} x2={x(fact.day)} y1={TOP} y2={HEIGHT - BOTTOM} />
-            <text x={x(fact.day)} y={TOP - 6} textAnchor="end">
-              {labels.mark(value.name.toLocaleLowerCase(), fact.day)}
-            </text>
+            {written[at] && (
+              <text x={x(fact.day)} y={TOP - 6} textAnchor="end">
+                {markName(fact)}
+              </text>
+            )}
           </g>
         ))}
         <polyline points={points.map((point) => `${x(point.day)},${y(point.value)}`).join(" ")} />

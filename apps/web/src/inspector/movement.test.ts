@@ -10,6 +10,7 @@ import {
   factText,
   pushLine,
   pushLines,
+  roomy,
   spot,
   steps,
   targetSum,
@@ -129,6 +130,17 @@ describe("the marks of a curve", () => {
   it("writes a day out of five, and the first and last", () => {
     expect(days(1, 35)).toEqual([1, 5, 10, 15, 20, 25, 30, 35]);
     expect(days(1, 1)).toEqual([1]);
+  });
+
+  it("leaves out a day that would be written over the first or the last", () => {
+    expect(days(139, 538)).toEqual([139, 200, 250, 300, 350, 400, 450, 500, 538]);
+  });
+
+  it("names a mark only where its name has room, the latest first", () => {
+    expect(roomy([40, 100, 130, 200], [50, 50, 50, 50])).toEqual([false, false, true, true]);
+    expect(roomy([60, 80, 140], [50, 50, 50])).toEqual([false, true, true]);
+    expect(roomy([140, 80, 60], [50, 50, 50])).toEqual([true, true, false]);
+    expect(roomy([], [])).toEqual([]);
   });
 
   it("writes four steps up from zero, and those below that are needed", () => {
