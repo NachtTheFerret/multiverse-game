@@ -160,11 +160,6 @@ days = 60
 add = { militarism = 100 }
 
 [[effect]]
-name = "massacre"
-days = 3
-add = { horror = -90 }
-
-[[effect]]
 name = "drunk"
 days = 2
 add = { anger = 30 }

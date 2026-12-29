@@ -77,22 +77,40 @@ values = { taste = -80 }
     assert_eq!(angers, ["30", "0", "-30"]);
 }
 
+// Coming back to zero is as hard as leaving it. The one day of difference comes from the pace of
+// a day being set by where the value starts it.
 #[test]
-fn clears_karma_more_slowly_than_it_stained_it() {
+fn clears_karma_about_as_slowly_as_it_stained_it() {
     let horror = r#"
 [[link]]
 name = "atrocities"
 from = "horror"
 to = "karma"
-coefficient = 5
+coefficient = 20
 scope = "contents"
+
+[[effect]]
+name = "long massacre"
+days = 60
+add = { horror = -90 }
 "#;
     let mut world = World::new(&format!("{GARRISON}{horror}"));
-    world.put("district", "massacre");
+    world.put("district", "long massacre");
 
-    let days = world.days_of(5, "ana", "karma");
+    let mut up = 0;
+    while world.number("ana", "karma") > -80.0 {
+        world.pass_a_day();
+        up += 1;
+    }
+    world.pass_days(59 - up);
+    assert_eq!(world.read("ana", "karma"), "-80");
+    let mut down = 0;
+    while world.number("ana", "karma") < 0.0 {
+        world.pass_a_day();
+        down += 1;
+    }
 
-    assert_eq!(days, ["-4", "-7.872", "-4.124", "-0.256", "0"]);
+    assert_eq!((up, down), (32, 33));
 }
 
 #[test]
