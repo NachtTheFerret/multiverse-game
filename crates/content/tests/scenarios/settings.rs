@@ -329,12 +329,12 @@ fn aim_cases() -> Vec<Case> {
         )
     };
     let text = [
-        "[[link]]\nname = \"stirred\"\nfrom = \"militarism\"\nto = \"anger\"\ncoefficient = 10\nscope = \"contents\"\n"
+        "[[link]]\nname = \"stirred\"\nfrom = \"anger\"\nto = \"anger\"\ncoefficient = 10\nscope = \"contents\"\n"
             .to_owned(),
         deed(
             "stir",
             20,
-            "{ on = \"place\", change = \"militarism\", by = 30, lasting = true }",
+            "{ on = \"place\", change = \"anger\", by = 30, lasting = true }",
             "",
         ),
         deed("brood", 1, "{ change = \"karma\", by = 1 }", "aims = true\n"),
@@ -351,7 +351,7 @@ fn aim_cases() -> Vec<Case> {
             "author_days",
             &text,
             "resistance = 125",
-            "resistance = 125\nauthor_days = 1",
+            "resistance = 125\nauthor_days = 0",
         ),
     ]
 }

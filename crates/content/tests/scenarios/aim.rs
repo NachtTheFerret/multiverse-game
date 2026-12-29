@@ -126,7 +126,8 @@ fn after_bob(change: &str) -> (Option<String>, World) {
         ),
     ]
     .concat();
-    let mut world = World::new(&militarist_district(&rows));
+    let mut world =
+        World::new(&militarist_district(&rows).replacen("militarism = 90", "militarism = 70", 1));
     world.pass_days(60);
     let ana = world.id("ana");
     let fact = world.region.facts().find(|fact| fact.actor_id == ana);
@@ -277,6 +278,87 @@ fn stops_blaming_the_author_once_their_days_are_over() {
     let text = format!("{ANGER}{rows}");
     let changes = [("resistance = 125", "resistance = 125\nauthor_days = 1")];
     let mut world = World::with_rules(&text, &changes);
+    world.pass_days(60);
+
+    let ana = world.id("ana");
+    let fact = world.region.facts().find(|fact| fact.actor_id == ana);
+
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    assert_eq!(aim.entity_id, world.id("district"));
+}
+
+// Bob acts first, then Cid once two days later; then whom Ana's outburst names.
+fn after_bob_then_cid(change: &str) -> &'static str {
+    let act = |who: &str, piety: &str, change: &str| {
+        format!(
+            "[[effect]]\nname = \"{who} acts\"\nactions = [{{ on = \"place\", change = \"militarism\", {change} }}]\n\
+             [[profile]]\nname = \"{who} at it\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"{who}\"\neffects = [\"{who} acts\"]\n\
+             [[trigger]]\nname = \"{who}\"\nwhen = [{{ property = \"taste\", {piety} }}]\nwait_days = 1000\n"
+        )
+    };
+    let rows = [
+        link("militarism", "contents", 10),
+        person("bob", "taste = 50"),
+        // Cid's taste is pulled down by a link, so that theirs comes after.
+        person("cid", "taste = 0, karma = 40"),
+        "[[link]]\nname = \"wait\"\nfrom = \"karma\"\nto = \"taste\"\ncoefficient = -20\nscope = \"self\"\n"
+            .to_owned(),
+        act("bob", "at_least = 40", "by = 20, lasting = true"),
+        act("cid", "at_most = -5", change),
+    ]
+    .concat();
+    let text = militarist_district(&rows)
+        .replacen("militarism = 90", "militarism = 30", 1)
+        // Ana breaks again and again: the last time comes after both.
+        .replacen("wait_days = 1000", "wait_days = 5", 1);
+    let mut world = World::new(&text);
+    world.pass_days(60);
+    let cid = world.id("cid");
+    assert!(world.region.facts().any(|fact| fact.actor_id == cid));
+    let ana = world.id("ana");
+    let fact = world
+        .region
+        .facts()
+        .filter(|fact| fact.actor_id == ana)
+        .last();
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    ["district", "bob", "cid"]
+        .into_iter()
+        .find(|&name| world.id(name) == aim.entity_id)
+        .expect("one of them")
+}
+
+#[test]
+fn keeps_the_author_of_a_large_move_past_a_small_one() {
+    for change in [
+        "by = 1, lasting = true",
+        "by = -1, lasting = true",
+        "by = -20",
+    ] {
+        assert_eq!(after_bob_then_cid(change), "bob", "{change}");
+    }
+}
+
+#[test]
+fn replaces_the_author_with_that_of_a_later_large_move() {
+    assert_eq!(after_bob_then_cid("by = 20, lasting = true"), "cid");
+    assert_eq!(after_bob_then_cid("by = -20, lasting = true"), "district");
+}
+
+#[test]
+fn counts_what_really_moved_not_what_the_act_says() {
+    // The place is already at the top: asking for 20 more moves nothing.
+    let rows = [
+        link("militarism", "contents", 10),
+        person("bob", "vigour = 50"),
+        "[[effect]]\nname = \"agitate\"\nactions = [{ on = \"place\", change = \"militarism\", by = 20, lasting = true }]\n\
+         [[profile]]\nname = \"agitation\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"agitate\"]\n\
+         [[trigger]]\nname = \"keen\"\nwhen = [{ property = \"vigour\", at_least = 40 }]\nwait_days = 1000\n"
+            .to_owned(),
+    ]
+    .concat();
+    let full = militarist_district(&rows).replacen("militarism = 90", "militarism = 100", 1);
+    let mut world = World::new(&full);
     world.pass_days(60);
 
     let ana = world.id("ana");

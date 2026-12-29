@@ -107,6 +107,9 @@ pub struct Region {
     waits: BTreeMap<(Id<Profile>, Id<Entity>), GameTime>,
     // The last fact that moved a property of an entity.
     causes: BTreeMap<(Id<Entity>, Id<Property>), Id<Fact>>,
+    // The last to have moved each value of a place by much.
+    #[serde(default)]
+    movers: BTreeMap<(Id<Entity>, Id<Property>), aim::Mover>,
     // How each value that moved turns back and forth.
     swings: BTreeMap<(Id<Entity>, Id<Property>), swing::Swing>,
     // How much of each push that wears or worsens each entity has got used to.
@@ -156,6 +159,7 @@ impl Region {
             pending: Vec::new(),
             waits: BTreeMap::new(),
             causes: BTreeMap::new(),
+            movers: BTreeMap::new(),
             swings: BTreeMap::new(),
             habits: BTreeMap::new(),
             act_habits: BTreeMap::new(),
