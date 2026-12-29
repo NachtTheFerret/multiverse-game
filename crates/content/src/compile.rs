@@ -145,6 +145,9 @@ fn effect(entry: &EffectEntry, book: &mut IdBook) -> Result<Effect, ContentError
             effect: book.effects.find(name, "effect", of)?,
         });
     }
+    // The order in the files says nothing.
+    modifiers.sort();
+    modifiers.dedup();
     Ok(Effect {
         id: book.effects.give(name),
         name: entry.name.clone(),

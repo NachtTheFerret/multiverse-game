@@ -64,6 +64,12 @@ pub struct Applied {
     pub add: Value,
     /// The percentage it adds, in ten-thousandths.
     pub percent: i64,
+    /// The points it moves the lowest value by.
+    pub min: Value,
+    /// The points it moves the highest value by.
+    pub max: Value,
+    /// The points it adds to the daily pace.
+    pub speed: Value,
     /// Whether it counts.
     pub status: EffectStatus,
 }
@@ -145,18 +151,52 @@ fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect
             active.status = EffectStatus::TagsMissing;
         }
     }
-    let cut: BTreeSet<Id<Effect>> = found
+    // A weaker effect of a family cancels nothing. Which one is weaker is only known after the
+    // cuts, so they are made again without those found weaker the first time.
+    let fitting = found.to_vec();
+    cut_and_rank(catalog, found, &BTreeSet::new());
+    let weaker: BTreeSet<_> = found
         .iter()
-        .filter(|active| active.status == EffectStatus::Counted)
-        .filter_map(row)
-        .flat_map(|effect| &effect.modifiers)
-        .filter_map(|modifier| match *modifier {
+        .filter(|active| active.status == EffectStatus::Weaker)
+        .map(|active| active.effect)
+        .collect();
+    if !weaker.is_empty() {
+        found.copy_from_slice(&fitting);
+        cut_and_rank(catalog, found, &weaker);
+    }
+}
+
+fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet<Id<Effect>>) {
+    let row = |active: &ActiveEffect| catalog.effect(active.effect);
+    let cuts = |active: &ActiveEffect| {
+        let modifiers = row(active).map(|effect| &effect.modifiers);
+        let modifiers = modifiers.into_iter().flatten();
+        modifiers.filter_map(|modifier| match *modifier {
             Modifier::CutEffect { effect } => Some(effect),
             _ => None,
         })
+    };
+    let speaks = |active: &&ActiveEffect| {
+        active.status == EffectStatus::Counted && !silent.contains(&active.effect)
+    };
+    let named: BTreeSet<_> = found.iter().filter(speaks).flat_map(cuts).collect();
+    // Those nobody cancels speak first: what they cancel cancels nothing. The rest speak
+    // together, so that two effects that cancel each other both fall.
+    let first: BTreeSet<_> = found
+        .iter()
+        .filter(speaks)
+        .filter(|active| !named.contains(&active.effect))
+        .flat_map(cuts)
+        .collect();
+    let then: BTreeSet<_> = found
+        .iter()
+        .filter(speaks)
+        .filter(|active| !first.contains(&active.effect))
+        .flat_map(cuts)
         .collect();
     for active in found.iter_mut() {
-        if active.status == EffectStatus::Counted && cut.contains(&active.effect) {
+        let cancelled = first.contains(&active.effect) || then.contains(&active.effect);
+        if active.status == EffectStatus::Counted && cancelled {
             active.status = EffectStatus::Cut;
         }
     }
@@ -248,6 +288,7 @@ pub(super) fn modify(
         };
         let degree = active.degree;
         let (mut add, mut percent, mut touches) = (Value::ZERO, 0, false);
+        let [mut min, mut max, mut speed] = [Value::ZERO; 3];
         for modifier in &effect.modifiers {
             match *modifier {
                 Modifier::Add {
@@ -262,6 +303,24 @@ pub(super) fn modify(
                 } if of == property.id => {
                     percent += i64::from(ratio) * i64::from(degree) / i64::from(FULL_DEGREE);
                 }
+                Modifier::AddMin {
+                    property: of,
+                    amount,
+                } if of == property.id => {
+                    min = min.plus(at_degree(amount, degree));
+                }
+                Modifier::AddMax {
+                    property: of,
+                    amount,
+                } if of == property.id => {
+                    max = max.plus(at_degree(amount, degree));
+                }
+                Modifier::AddSpeed {
+                    property: of,
+                    amount,
+                } if of == property.id => {
+                    speed = speed.plus(at_degree(amount, degree));
+                }
                 Modifier::CutProperty { property: of } if of == property.id => {
                     property_cut |= active.status == EffectStatus::Counted;
                 }
@@ -275,13 +334,17 @@ pub(super) fn modify(
                 source: active.source,
                 add,
                 percent,
+                min,
+                max,
+                speed,
                 status: active.status,
             });
         }
     }
     if property_cut {
         for one in &mut applied {
-            let changes = one.add != Value::ZERO || one.percent != 0;
+            let changes =
+                [one.add, one.min, one.max, one.speed] != [Value::ZERO; 4] || one.percent != 0;
             if changes && one.status == EffectStatus::Counted {
                 one.status = EffectStatus::Cut;
             }

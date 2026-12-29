@@ -13,6 +13,8 @@ pub mod records;
 use records::{Effect, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Tag};
 
 const BAR_LIMIT: i64 = 100_000;
+// A thousand billion points: far past any sense, and no sum of them overflows.
+const LARGEST_MODIFIER: u64 = 1_000_000_000_000_000;
 
 /// Why a catalogue was refused. The names are those written by the author.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -55,6 +57,9 @@ pub enum CatalogError {
         /// The bar.
         property: String,
     },
+    /// An amount so large that values could overflow.
+    #[error("effect `{0}`: this amount is too large")]
+    TooLarge(String),
     /// An effect that lasts no time.
     #[error("effect `{0}` lasts no time")]
     NoTime(String),
@@ -353,6 +358,14 @@ impl Catalog {
                 return Err(unknown("tag"));
             }
             for modifier in &effect.modifiers {
+                if let Modifier::Add { amount, .. }
+                | Modifier::AddMin { amount, .. }
+                | Modifier::AddMax { amount, .. }
+                | Modifier::AddSpeed { amount, .. } = *modifier
+                    && amount.thousandths().unsigned_abs() > LARGEST_MODIFIER
+                {
+                    return Err(CatalogError::TooLarge(effect.name.clone()));
+                }
                 let property = match *modifier {
                     Modifier::Add { property, .. }
                     | Modifier::AddMin { property, .. }
