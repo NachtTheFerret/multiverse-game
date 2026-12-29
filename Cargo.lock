@@ -766,6 +766,7 @@ dependencies = [
  "content",
  "sim",
  "thiserror",
+ "toml",
 ]
 
 [[package]]
