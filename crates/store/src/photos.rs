@@ -77,7 +77,8 @@ pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Sav
     let at = world.now().seconds().cast_signed();
     for (region, part) in &parts {
         sqlx::query(
-            "INSERT INTO backup (pass, at, region_id, file, digest) VALUES ($1, $2, $3, $4, $5)",
+            "INSERT INTO backup (pass, at, region_id, file, digest, catalog_version) \
+             VALUES ($1, $2, $3, $4, $5, (SELECT max(version) FROM catalog_version))",
         )
         .bind(pass)
         .bind(at)

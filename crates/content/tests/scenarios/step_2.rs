@@ -377,3 +377,19 @@ fn stays_sensitive_after_a_war_that_stops_and_starts_again() {
     // The full pace, as the very first time.
     assert_eq!(days, 32);
 }
+
+#[test]
+fn keeps_a_moving_value_where_it_is_and_walks_it_to_the_new_target() {
+    let text = GARRISON.replace("coefficient = 5", "coefficient = 20");
+    let mut world = World::new(&text);
+    world.put("district", "war drums");
+    world.pass_days(10);
+    let before = world.number("ana", "anger");
+
+    // The settings change under the living world: a link four times weaker.
+    world.catalog = World::new(GARRISON).catalog;
+
+    assert_eq!(world.number("ana", "anger"), before);
+    world.pass_days(20);
+    assert_eq!(world.read("ana", "anger"), "20");
+}

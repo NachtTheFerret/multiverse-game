@@ -55,9 +55,9 @@ pub enum StoreError {
     /// A photo that cannot be loaded.
     #[error(transparent)]
     Photo(#[from] sim::photo::PhotoError),
-    /// The files change rows that are already stored.
-    #[error("an import never changes what is stored; these differ: {}", .0.join(", "))]
-    Changed(Vec<String>),
+    /// The new settings would take away what the living world uses.
+    #[error("nothing was written, the world still uses what would go: {}", .0.join("; "))]
+    InUse(Vec<String>),
 }
 
 /// Connects and brings the tables up to date.

@@ -34,10 +34,11 @@ Numbers are whole points.
 
 ## Importing
 
-`just import` adds what the database does not hold yet. The folder must hold the whole content,
-as its files are checked on their own first. A stored row never changes: files that
-change one are refused whole, and nothing is added. A stored type may gain properties, never
-lose one.
+`just import` adds what the database does not hold yet and changes what reads otherwise. The
+folder must hold the whole content, as its files are checked on their own first. A row the files
+no longer hold is kept and named; `just import content/trial --remove` takes it away. Nothing is
+written if the living world still uses what would go. Each set of settings is kept
+([0015](../decisions/0015-settings-of-a-living-world.md)). Stop the server first.
 
 After an update that changes the catalogue, run `just import` before `just serve`: the server
 refuses a stored catalogue that no longer holds. To start again from the files, delete the

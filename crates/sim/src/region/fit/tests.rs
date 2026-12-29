@@ -1,0 +1,156 @@
+use std::collections::BTreeSet;
+
+use super::*;
+use crate::catalog::Rows;
+use crate::catalog::records::{
+    Carrier, Effect, ProfileType, Property, PropertyKind, Tag, TagMode, Visibility,
+};
+use crate::id::RegionId;
+use crate::region::entity::{OwnValue, TagChange};
+use crate::time::GameTime;
+use crate::value::Value;
+
+fn id<T>(counter: u64) -> Id<T> {
+    Id::new(RegionId::default(), counter)
+}
+
+fn profile(number: u64, name: &str, kind: u64, parent: Option<u64>) -> Profile {
+    Profile {
+        id: id(number),
+        name: name.to_owned(),
+        type_id: id(kind),
+        family_id: None,
+        parent_id: parent.map(id),
+        values: Default::default(),
+        tags: Vec::new(),
+        effects: Default::default(),
+        trigger_id: None,
+    }
+}
+
+// A person with one property, a child profile, an effect and a tag.
+fn rows() -> Rows {
+    let kind = |number: u64, name: &str, properties: BTreeSet<_>| ProfileType {
+        id: id(number),
+        name: name.to_owned(),
+        properties,
+    };
+    Rows {
+        properties: vec![Property {
+            id: id(1),
+            name: "calm".to_owned(),
+            kind: PropertyKind::Number,
+            carried_by: Carrier::Mind,
+            default_min: Value::ZERO,
+            default_max: Value::from_points(100).expect("small"),
+            default_speed: Value::ZERO,
+            reference: Value::from_points(10).expect("small"),
+        }],
+        types: vec![
+            kind(1, "person", BTreeSet::from([id(1)])),
+            kind(2, "thing", BTreeSet::new()),
+        ],
+        profiles: vec![
+            profile(1, "person", 1, None),
+            profile(2, "monk", 1, Some(1)),
+            profile(3, "thing", 2, None),
+        ],
+        effects: vec![Effect {
+            id: id(1),
+            name: "charm".to_owned(),
+            exclusive_family: None,
+            strength: 1,
+            duration: None,
+            tag_mode: TagMode::All,
+            tags: Default::default(),
+            modifiers: Vec::new(),
+            actions: Vec::new(),
+        }],
+        tags: vec![Tag {
+            id: id(1),
+            name: "alive".to_owned(),
+        }],
+        ..Rows::default()
+    }
+}
+
+fn catalog(rows: Rows) -> Catalog {
+    Catalog::new(rows).expect("sound")
+}
+
+// Ann is a monk with a value of her own, a charm and a tag.
+fn region(catalog: &Catalog) -> Region {
+    let now = GameTime::START;
+    let mut region = Region::new(RegionId::default(), now);
+    let ann = region
+        .create(catalog, Some("ann".to_owned()), id(2), now)
+        .expect("a known profile");
+    region.add_effect(catalog, ann, id(1), now).expect("known");
+    region
+        .set_tag(catalog, ann, id(1), TagChange::Adds, Visibility::Visible)
+        .expect("known");
+    let value = Value::from_points(12).expect("small");
+    region.values.insert(
+        (ann, id(1)),
+        OwnValue {
+            base: Some(value),
+            value,
+        },
+    );
+    region
+}
+
+#[test]
+fn accepts_settings_that_keep_all_it_uses() {
+    let before = catalog(rows());
+
+    assert!(region(&before).unfit(&before, &before).is_empty());
+}
+
+#[test]
+fn names_each_thing_still_used_that_would_be_gone() {
+    let before = catalog(rows());
+    let mut fewer = rows();
+    fewer.profiles.retain(|row| row.name != "monk");
+    fewer.effects.clear();
+    fewer.tags.clear();
+
+    let problems = region(&before).unfit(&before, &catalog(fewer));
+
+    assert_eq!(
+        problems,
+        [
+            "effect charm is still on ann",
+            "profile monk is still used by ann",
+            "tag alive is still on ann",
+        ]
+    );
+}
+
+#[test]
+fn refuses_a_carried_profile_that_changes_its_type() {
+    let before = catalog(rows());
+    let mut other = rows();
+    other.profiles[1] = profile(2, "monk", 2, Some(3));
+
+    let problems = region(&before).unfit(&before, &catalog(other));
+
+    assert_eq!(
+        problems,
+        [
+            "profile monk changes its type while ann uses it",
+            "property calm still has a value on ann",
+        ]
+    );
+}
+
+#[test]
+fn refuses_to_take_away_a_property_that_has_a_value() {
+    let before = catalog(rows());
+    let mut bare = rows();
+    bare.types[0].properties.clear();
+
+    let problems = region(&before).unfit(&before, &catalog(bare));
+
+    assert_eq!(problems, ["property calm still has a value on ann"]);
+}

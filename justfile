@@ -22,8 +22,8 @@ db:
     docker compose up -d --wait
 
 # Import a folder of content files into the database
-import folder="content/trial":
-    cargo run -p server -- import {{folder}}
+import folder="content/trial" *flags:
+    cargo run -p server -- import {{folder}} {{flags}}
 
 # Show the imported world on ws://127.0.0.1:4000/ws
 serve:

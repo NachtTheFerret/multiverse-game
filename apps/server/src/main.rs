@@ -16,7 +16,7 @@ use thiserror::Error;
 use crate::live::{Live, Saves};
 
 const WORLD_SEED: u64 = 42;
-const USAGE: &str = "usage: server import <folder> | server serve";
+const USAGE: &str = "usage: server import <folder> [--remove] | server serve";
 // This machine only: there is no account or password yet.
 const ADDRESS: &str = "127.0.0.1:4000";
 
@@ -45,7 +45,8 @@ enum ServerError {
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["import", folder] => import(Path::new(folder)).await,
+        ["import", folder] => import(Path::new(folder), false).await,
+        ["import", folder, "--remove"] => import(Path::new(folder), true).await,
         ["serve"] => serve().await,
         _ => {
             eprintln!("{USAGE}");
@@ -74,25 +75,40 @@ fn photo_folder() -> Result<PathBuf, ServerError> {
 }
 
 // The catalogue first, then the entities of the files that the world does not hold yet.
-async fn import(folder: &Path) -> Result<String, ServerError> {
+async fn import(folder: &Path, remove: bool) -> Result<String, ServerError> {
     let photos = photo_folder()?;
     let file = content::read_folder(folder)?;
     let pool = store::open(&database_url()?).await?;
-    let added = store::import(&pool, &file).await?;
-    let catalog = store::load_catalog(&pool).await?;
     let saved = store::load(&pool, &photos).await?;
+    let done = store::import(&pool, &file, remove, saved.as_ref()).await?;
+    let catalog = store::load_catalog(&pool).await?;
     let is_new = saved.is_none();
     let mut world = saved.unwrap_or_else(|| World::new(WORLD_SEED));
     let now = world.now();
     let region = world.region_mut(RegionId::default());
     let entities = content::world::populate(&file, &catalog, region, now)?;
-    if is_new || entities > 0 {
+    // Also when only the settings changed: a server still running on the old ones is then
+    // refused at its next save.
+    if is_new || entities > 0 || done.is_new_version() {
         store::save(&pool, &photos, &mut world).await?;
     }
-    Ok(format!(
+    let mut report = format!(
         "imported: {} new profiles, {} other new rows, {entities} new entities",
-        added.profiles, added.others
-    ))
+        done.profiles, done.others
+    );
+    for (what, rows) in [
+        ("changed", &done.changed),
+        ("removed", &done.removed),
+        (
+            "not in the files, kept (--remove takes them away)",
+            &done.kept,
+        ),
+    ] {
+        if !rows.is_empty() {
+            report += &format!("\n{what}: {}", rows.join(", "));
+        }
+    }
+    Ok(report)
 }
 
 // Refuses to start on a damaged save: showing a part of the world would mislead.

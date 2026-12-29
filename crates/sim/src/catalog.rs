@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::id::Id;
@@ -136,7 +137,7 @@ pub struct Catalog {
 }
 
 /// The rows of a catalogue, not checked yet.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Rows {
     /// The properties.
     pub properties: Vec<Property>,
