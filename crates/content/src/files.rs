@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use sim::catalog::records::{
-    Carrier, Gesture, More, PropertyKind, Rules, Scope, Stretch, TagMode, Target, Visibility,
-    Worsens,
+    Carrier, Gesture, More, PropertyKind, Response, Rules, Scope, Stretch, TagMode, Target,
+    Visibility, Worsens,
 };
 
 /// One content file, or several put together.
@@ -276,6 +276,9 @@ pub struct LinkEntry {
     /// Whether the pushed entity stops copying this value from where it lives.
     #[serde(default)]
     pub replaces_copy: bool,
+    /// `steps` (the default) or `gradual`: how a bar it reads weighs.
+    #[serde(default)]
+    pub response: Response,
     /// Days to get used to the push; without it the push never changes.
     pub days: Option<u32>,
     /// What is left of the push in the long run, in percent: 100 unless said.

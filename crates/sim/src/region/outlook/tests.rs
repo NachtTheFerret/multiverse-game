@@ -76,6 +76,7 @@ fn catalog() -> Catalog {
             coefficient: points(7),
             scope: Scope::Itself,
             replaces_copy: false,
+            response: Default::default(),
             wear: None,
         }],
         rules: Some(Rules {

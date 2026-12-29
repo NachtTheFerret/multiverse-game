@@ -12,7 +12,7 @@ Numbers are whole points.
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act) |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
-| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
+| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
 | `[rules]` | `bar` ([-100, 100]), `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
@@ -48,6 +48,11 @@ speed as the bar leaves zero or comes back, `more` being `faster` or `slower`, w
 ([0017](../decisions/0017-speed-follows-the-causes.md)).
 
 ## A push that goes on
+
+A bar that is the source of a link weighs its level, a whole number that jumps where a segment
+starts. With `response = "gradual"` it rises little by little instead: exactly one level in the
+middle of the first segment, two in the middle of the second, and a straight line between, from
+nothing at zero. A number is gradual either way.
 
 A link with `days` changes as it goes on: in the long run `lasting` percent of it is felt, under
 100 it wears out and over 100 it gets worse (at most `most_lasting`, itself 10000 at the most).

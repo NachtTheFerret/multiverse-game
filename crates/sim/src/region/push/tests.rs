@@ -58,3 +58,19 @@ fn bounds_the_push_of_absurd_settings() {
         [1_000_000_000_000_000, -1_000_000_000_000_000]
     );
 }
+
+#[test]
+fn rises_little_by_little_and_gains_a_level_in_the_middle_of_each_segment() {
+    let rules = rules();
+    let thousandths = |value| gradual_level(&rules, Value::from_thousandths(value));
+
+    // The middles of the four segments, the last one ending with the bar.
+    assert_eq!(
+        [31_000, 58_500, 80_000, 94_500].map(thousandths),
+        [1_000, 2_000, 3_000, 4_000]
+    );
+    assert_eq!(
+        [0, 15_500, 44_750, 100_000, -31_000].map(thousandths),
+        [0, 500, 1_500, 4_000, -1_000]
+    );
+}

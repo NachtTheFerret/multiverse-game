@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::effects::ActiveEffect;
 use super::entity::Entity;
 use super::{EntityError, Region};
-use crate::catalog::records::Property;
+use crate::catalog::records::{Property, Response};
 use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
 use crate::value::Value;
@@ -40,9 +40,9 @@ pub(super) struct Reading<'a> {
     // The effects on each entity, by the same rows.
     on: Vec<Vec<ActiveEffect>>,
     /// The crowd of a place, for one property.
-    pub(super) places: BTreeMap<(Id<Entity>, Id<Property>), Crowd>,
+    pub(super) places: BTreeMap<(Id<Entity>, Id<Property>, Response), Crowd>,
     /// The crowd inside an entity, for one property.
-    pub(super) guests: BTreeMap<(Id<Entity>, Id<Property>), Crowd>,
+    pub(super) guests: BTreeMap<(Id<Entity>, Id<Property>, Response), Crowd>,
 }
 
 impl<'a> Reading<'a> {
