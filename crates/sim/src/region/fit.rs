@@ -64,7 +64,8 @@ impl Region {
                 problems.insert(format!("tag {name} is still on {}", entity_name(entity)));
             }
         }
-        for &(id, property) in self.values.keys() {
+        let parts = self.parts.keys().map(|&(id, property, _)| (id, property));
+        for (id, property) in self.values.keys().copied().chain(parts) {
             let entity = self.entities.get(&id);
             // A profile already refused above says enough.
             let known = entity.is_some_and(|it| after.profile(it.birth_profile_id).is_some());

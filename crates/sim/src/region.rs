@@ -19,6 +19,7 @@ pub mod entity;
 mod events;
 mod fit;
 mod gained;
+mod group;
 mod habit;
 mod outlook;
 mod pace;
@@ -41,6 +42,7 @@ type Pending = (
 );
 
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
+pub use group::{Group, Part};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
 pub use push::{Push, Source};
@@ -65,6 +67,29 @@ pub enum EntityError {
     /// The type of the entity does not have that property.
     #[error("the type of this entity has no property {0:?}")]
     NotItsProperty(Id<Property>),
+    /// A group of nobody.
+    #[error("a group has at least one member")]
+    EmptyGroup,
+    /// Only a group has parts and subgroups.
+    #[error("{0:?} is not a group")]
+    NotAGroup(Id<Entity>),
+    /// Only a bar has segments to spread members over.
+    #[error("{0:?} is not a bar")]
+    NotABar(Id<Property>),
+    /// Nothing says where the segments of a bar start.
+    #[error("the world has no rules, so no segments")]
+    NoSegments,
+    /// The rest of the members are at the middle segment: it is not written.
+    #[error("there is no segment {0} to put members in")]
+    Segment(i8),
+    /// More members in the segments than the group counts.
+    #[error("{placed} members are placed in a group of {headcount}")]
+    TooManyPlaced {
+        /// Members in the segments written.
+        placed: u64,
+        /// Members of the group.
+        headcount: u32,
+    },
     /// The catalogue holds no such tag.
     #[error("there is no tag {0:?}")]
     UnknownTag(Id<Tag>),
@@ -96,6 +121,13 @@ pub struct Region {
     profiles: BTreeMap<(Id<Entity>, Id<Profile>), AddedProfile>,
     tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
+    // The entities that stand for many. Left out when empty, as the parts are, so that a world
+    // without a group is written as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<Id<Entity>, group::Group>,
+    // The members of a group by temperament, for each bar they are not all alike on.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    parts: BTreeMap<group::Segment, group::Part>,
     effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
     facts: BTreeMap<Id<Fact>, Fact>,
     // How often each act was done, for the years whose facts are no longer kept.
@@ -153,6 +185,8 @@ impl Region {
             profiles: BTreeMap::new(),
             tags: BTreeMap::new(),
             values: BTreeMap::new(),
+            groups: BTreeMap::new(),
+            parts: BTreeMap::new(),
             effects: BTreeMap::new(),
             facts: BTreeMap::new(),
             totals: BTreeMap::new(),

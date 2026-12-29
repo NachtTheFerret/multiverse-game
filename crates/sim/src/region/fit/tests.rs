@@ -1,3 +1,4 @@
+use crate::region::Part;
 use std::collections::BTreeSet;
 
 use super::*;
@@ -183,4 +184,24 @@ fn keeps_an_act_that_is_only_counted_now() {
         problems.contains(&"profile monk is still used by what was done long ago".to_owned()),
         "{problems:?}"
     );
+}
+
+#[test]
+fn refuses_to_take_away_a_property_that_parts_are_spread_on() {
+    let before = catalog(rows());
+    let mut region = region(&before);
+    region.values.clear();
+    let ann = region.entities().next().expect("ann").id;
+    region.make_group(ann, 10).expect("some members");
+    let part = Part {
+        count: 10,
+        value: Value::ZERO,
+    };
+    region.parts.insert((ann, id(1), 1), part);
+    let mut bare = rows();
+    bare.types[0].properties.clear();
+
+    let problems = region.unfit(&before, &catalog(bare));
+
+    assert_eq!(problems, ["property calm still has a value on ann"]);
 }

@@ -309,7 +309,7 @@ fn amount(coefficient: Value, intensity: i64, sensitivity: i64) -> Value {
 }
 
 // The level of a bar value, below zero for a value below it.
-fn level(rules: &Rules, value: Value) -> i64 {
+pub(super) fn level(rules: &Rules, value: Value) -> i64 {
     let size = value.thousandths().abs();
     let passed = rules
         .levels

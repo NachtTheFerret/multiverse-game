@@ -59,6 +59,17 @@ pub enum ContentError {
         /// What is wrong.
         reason: &'static str,
     },
+    /// An entity that is not a group says what only a group says.
+    #[error("entity `{0}`: only a group, with a `headcount`, has `parent` or `spread`")]
+    NotAGroup(String),
+    /// A segment of temperament not written as a whole number.
+    #[error("entity `{name}`: `{segment}` is not a segment")]
+    Segment {
+        /// The entity.
+        name: String,
+        /// What was written.
+        segment: String,
+    },
     /// Two entities of the files share a name.
     #[error("entity `{0}` is written twice")]
     TwiceEntity(String),

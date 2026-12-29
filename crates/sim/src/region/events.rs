@@ -119,6 +119,10 @@ impl Region {
         let mut reading = Reading::new(self, catalog);
         // Actor by actor: what one is like is read for all the triggers at once.
         for actor in self.entities.values() {
+            // Many people do not act as one.
+            if self.groups.contains_key(&actor.id) {
+                continue;
+            }
             for &(act, trigger) in &acts {
                 let waits = self.waits.get(&(act, actor.id));
                 if waits.is_some_and(|&until| now < until) {

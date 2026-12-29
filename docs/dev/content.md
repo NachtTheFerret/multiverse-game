@@ -16,7 +16,7 @@ Numbers are whole points.
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
 | `[rules]` | `bar` ([-100, 100]), `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
-| `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
+| `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property); for a group, `headcount`, `parent` (the group it is part of) and `spread` (by bar, how many rest in each segment, `"-1"` below the middle, `"1"` above) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
   away, with `has` in its `values`. A property an entity does not have is not shown, not computed,

@@ -261,6 +261,14 @@ pub struct EntityEntry {
     /// Its own resting values, in whole points, by property name.
     #[serde(default)]
     pub values: BTreeMap<String, i64>,
+    /// How many members it stands for, which makes it a group of its profile.
+    pub headcount: Option<u32>,
+    /// The name of the group it is part of. A group only.
+    pub parent: Option<String>,
+    /// Its members by temperament: for a bar, how many rest in each segment counted from the
+    /// middle one, `-1` below it and `1` above. The others rest in the middle. A group only.
+    #[serde(default)]
+    pub spread: BTreeMap<String, BTreeMap<String, u32>>,
 }
 
 /// A link. The coefficient is in whole points.

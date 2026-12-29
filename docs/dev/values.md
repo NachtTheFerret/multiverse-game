@@ -140,3 +140,15 @@ years. On the first day of each year, the older ones are added up, one total for
 year, and dropped. A fact stays whole when its act says `kept`, or while it is still the last cause
 of a value or of an act on its way. What was added up does not come back when `fact_years` grows,
 and the screens only list the facts still kept.
+
+## Groups
+
+A group is one entity that stands for `headcount` members, born from their profile: it takes its
+properties and resting values as a person would. Characters written by name are not counted in it.
+On each bar its members are not all alike on, it holds at most one part per segment of temperament
+(nine with four levels): how many, and where their bar is now. A part rests the middle of its
+segment away from where the group rests. Counts are never rounded. A group may be part of another;
+its `headcount` counts only those in none of its subgroups.
+
+A group does not move and does not act yet: what pushes it, its acts, its split and its merge come
+with the next pieces.
