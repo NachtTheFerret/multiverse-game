@@ -289,7 +289,7 @@ fn amount(coefficient: Value, intensity: i64, sensitivity: i64) -> Value {
     Value::from_thousandths(i64::try_from(bounded).expect("within the bound"))
 }
 
-// The segment of a bar value, from -4 to 4.
+// The level of a bar value, below zero for a value below it.
 fn level(rules: &Rules, value: Value) -> i64 {
     let size = value.thousandths().abs();
     let passed = rules
@@ -297,14 +297,14 @@ fn level(rules: &Rules, value: Value) -> i64 {
         .iter()
         .take_while(|start| size >= start.thousandths())
         .count();
-    let passed = i64::try_from(passed).expect("at most four levels");
+    let passed = i64::try_from(passed).expect("a few levels");
     passed * value.thousandths().signum()
 }
 
 // The reaction written for the segment a bar value is in.
 fn reaction(rules: &Rules, value: Value) -> i64 {
     let middle = rules.reactions.len() / 2;
-    let steps = usize::try_from(level(rules, value).unsigned_abs()).expect("at most four levels");
+    let steps = usize::try_from(level(rules, value).unsigned_abs()).expect("a few levels");
     if value < Value::ZERO {
         rules.reactions[middle - steps]
     } else {

@@ -59,7 +59,7 @@ bar takes additions only: a percentage on one is refused with the file. Limits a
 ## Links and movement
 
 A link pushes a property of an entity: `coefficient × intensity × sensitivity`. The intensity is
-the level of a bar (-4 to 4), or a number over its reference (at most 4). The sensitivity is
+the level of a bar (from minus to plus the number of levels), or a number over its reference (at most 4). The sensitivity is
 for a bar, what `reactions` says of its segment (zero ignores the source, a negative one turns
 the push around); for a number, the number over its reference; 1 without one. The caps and the
 reactions are settings of the world (`[rules]`).

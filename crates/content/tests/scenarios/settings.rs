@@ -329,6 +329,13 @@ fn cases() -> Vec<Case> {
     let drill = act("{ change = \"will\", by = 5 }");
     vec![
         case("rules", "resistance", LINK, "resistance = 125", "resistance = 500"),
+        case(
+            "rules",
+            "bar",
+            &worn("add_max = { anger = 50 }\nadd = { anger = 200 }"),
+            "resistance = 125",
+            "resistance = 125\nbar = [-120, 120]",
+        ),
         case("rules", "max_intensity", LINK, "max_intensity = 4", "max_intensity = 1"),
         case("rules", "max_sensitivity", &LINK.replace("coefficient = 5", "coefficient = 1\nsensitivity = \"will\""), "max_sensitivity = 2", "max_sensitivity = 1"),
         case("rules", "turn_keeps", SEESAW, "resistance = 125", "resistance = 125\nturn_keeps = 20"),
@@ -407,6 +414,8 @@ fn cases() -> Vec<Case> {
 
 // Fields that move nothing on purpose, and why.
 const EXEMPT: &[(&str, &str)] = &[
+    // Nothing in a world reads a year yet: covered by the unit test of the calendar.
+    ("rules", "days_per_year"),
     // A bound the links are checked against: a link past it is refused.
     ("rules", "most_lasting"),
     // Names only tell rows apart.

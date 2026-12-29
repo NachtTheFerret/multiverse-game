@@ -9,9 +9,11 @@ fn points(points: i64) -> Value {
 fn catalog() -> Catalog {
     Catalog::new(Rows {
         rules: Some(Rules {
-            levels: [points(16), points(46), points(71), points(89)],
+            bar: Rules::default_bar(),
+            days_per_year: 364,
+            levels: vec![points(16), points(46), points(71), points(89)],
             resistance: points(125),
-            reactions: [0; 9],
+            reactions: vec![0; 9],
             max_intensity: 4,
             max_sensitivity: 2,
             turn_keeps: 50,

@@ -163,10 +163,8 @@ dd {
   border-radius: 4px;
   position: relative;
 }
-.bar::before {
-  content: "";
+.bar s {
   position: absolute;
-  left: 50%;
   top: -3px;
   bottom: -3px;
   width: 1px;

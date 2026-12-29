@@ -71,8 +71,10 @@ pub struct ValueView {
     pub property: String,
     /// Its name.
     pub name: String,
-    /// Whether it is a bar from -100 to 100, or a plain number.
+    /// Whether it is a bar, on both sides of zero, or a plain number.
     pub is_bar: bool,
+    /// The lowest and highest any bar of this world goes, for drawing one.
+    pub bar_bounds: [String; 2],
     /// Whether it belongs to the body rather than the mind.
     pub of_body: bool,
     /// The value, in points, within the limits below.
@@ -198,6 +200,10 @@ pub fn entity_view(
             property: property.id.bits().to_string(),
             name: property.name.clone(),
             is_bar: property.kind != PropertyKind::Number,
+            bar_bounds: {
+                let (lowest, highest) = catalog.bar_bounds();
+                [lowest.to_string(), highest.to_string()]
+            },
             of_body: property.carried_by == Carrier::Body,
             value: found.value.to_string(),
             min: found.limits.min.to_string(),

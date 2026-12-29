@@ -420,3 +420,33 @@ fn still_damps_a_loop_through_a_town_when_it_wears() {
 
     assert!(late < early / 2.0, "early {early}, late {late}");
 }
+
+#[test]
+fn reacts_in_five_levels_and_on_a_wider_bar_when_the_files_say_so() {
+    let five = |text: &str| {
+        let mut world = World::with_rules(
+            text,
+            &[
+                (
+                    "levels = [16, 46, 71, 89]",
+                    "levels = [16, 40, 46, 71, 89]\nbar = [-150, 150]",
+                ),
+                ("resistance = 125", "resistance = 200"),
+                (
+                    "reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]",
+                    "reactions = [-250, -200, -150, -100, -50, 0, 50, 100, 150, 200, 250]\n\
+                     day_factors = [25, 40, 50, 67, 80, 100, 125, 150, 200, 300, 400]",
+                ),
+            ],
+        );
+        world.put("district", "war drums");
+        let pushes = world.pushes_on("ana", "anger");
+        pushes
+            .into_iter()
+            .map(|(link, amount)| (link.to_owned(), amount))
+            .collect::<Vec<_>>()
+    };
+
+    // Five times 5 at the top level, felt at one fifth more by ana: with four levels it was 20.
+    assert_eq!(five(GARRISON), [("garrison".to_owned(), "30".into())]);
+}

@@ -19,3 +19,4 @@
 | B | A long curve: only the names and days that have room are written | covered | `movement.test.ts` |
 | N | A push that wore out or got worse says by how much, and the sum still gives the target | covered | `movement.test.ts`, `view/movement/tests.rs` |
 | N | A weak cause moves a bar slower than a strong one, and will changes the pace | covered | `scenarios/speed.rs`, `region/pace/tests.rs`, `view/movement/tests.rs`, `scenarios/settings.rs` |
+| B | A wider bar and a fifth level written in the files are followed | covered | `scenarios/step_2.rs`, `catalog/tests.rs` |

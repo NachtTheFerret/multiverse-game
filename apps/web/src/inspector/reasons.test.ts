@@ -7,6 +7,7 @@ const piety = (value: string, steps: StepView[]): ValueView => ({
   property: "1",
   name: "Piété",
   is_bar: true,
+  bar_bounds: ["-100", "100"],
   of_body: false,
   value,
   min: "-100",

@@ -6,9 +6,11 @@ fn points(points: i64) -> Value {
 
 fn rules() -> Rules {
     Rules {
-        levels: [points(16), points(46), points(71), points(89)],
+        bar: Rules::default_bar(),
+        days_per_year: 364,
+        levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),
-        reactions: [-2_000, -1_500, -1_000, -500, 0, 500, 1_000, 1_500, 2_000],
+        reactions: vec![-2_000, -1_500, -1_000, -500, 0, 500, 1_000, 1_500, 2_000],
         max_intensity: 4,
         max_sensitivity: 2,
         turn_keeps: 70,

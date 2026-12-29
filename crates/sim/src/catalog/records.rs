@@ -11,7 +11,7 @@ use crate::value::Value;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PropertyKind {
-    /// From -100 to 100, such as anger.
+    /// Between the bounds of a bar, on both sides of zero, such as anger.
     Bar,
     /// A bar that moves slowly both ways, such as karma.
     SlowBar,
@@ -359,13 +359,20 @@ pub struct Wear {
 /// The settings of the whole world that values follow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
-    /// Where the levels 1 to 4 of a bar start, in order.
-    pub levels: [Value; 4],
+    /// The lowest and the highest a bar goes.
+    #[serde(default = "Rules::default_bar")]
+    pub bar: [Value; 2],
+    /// Where each level of a bar starts, on either side of zero, in order.
+    pub levels: Vec<Value>,
+    /// Days in one year of game time.
+    #[serde(default = "Rules::default_days_per_year")]
+    pub days_per_year: u16,
     /// A bar moving away from zero keeps `(resistance - size) / resistance` of its speed.
     pub resistance: Value,
-    /// How strongly one reacts for each segment of a bar, from -4 to 4, in thousandths.
+    /// How strongly one reacts for each segment of a bar, from the lowest level to the highest,
+    /// zero in the middle, in thousandths.
     /// Zero ignores the source, a negative one turns the push around.
-    pub reactions: [i64; 9],
+    pub reactions: Vec<i64>,
     /// The most a source weighs, in levels or references.
     pub max_intensity: u8,
     /// The most a number makes one react, in references.
@@ -393,13 +400,26 @@ pub struct Rules {
     /// The least and the most a property changes the speed of a bar, in percent.
     #[serde(default = "Rules::default_speed_ratio")]
     pub speed_ratio: [u16; 2],
-    /// What each segment of a bar, from -4 to 4, counts for in a number of days or a speed,
-    /// in percent.
+    /// What each segment of a bar counts for in a number of days or a speed, in percent, laid
+    /// out as `reactions`.
     #[serde(default = "Rules::default_day_factors")]
-    pub day_factors: [u16; 9],
+    pub day_factors: Vec<u16>,
 }
 
 impl Rules {
+    /// The bounds of a bar when the content says nothing.
+    pub const fn default_bar() -> [Value; 2] {
+        [
+            Value::from_thousandths(-100_000),
+            Value::from_thousandths(100_000),
+        ]
+    }
+
+    /// The length of a year when the content says nothing: 52 weeks of 7 days.
+    pub const fn default_days_per_year() -> u16 {
+        364
+    }
+
     /// The share that wakes worn pushes when the content says nothing.
     pub const fn default_revive() -> u8 {
         17
@@ -426,8 +446,8 @@ impl Rules {
     }
 
     /// What the segments of a bar count for in days when the content says nothing.
-    pub const fn default_day_factors() -> [u16; 9] {
-        [25, 50, 67, 80, 100, 125, 150, 200, 400]
+    pub fn default_day_factors() -> Vec<u16> {
+        vec![25, 50, 67, 80, 100, 125, 150, 200, 400]
     }
 }
 
