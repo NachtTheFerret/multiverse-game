@@ -35,7 +35,7 @@ Numbers are whole points.
 ## A push that goes on
 
 A link with `days` changes as it goes on: in the long run `lasting` percent of it is felt, under
-100 it wears out and over 100 it gets worse (at most `most_lasting`). Getting used to it takes
+100 it wears out and over 100 it gets worse (at most `most_lasting`, itself 10000 at the most). Getting used to it takes
 about three times `days`, forgetting it three times `recover_days` (`days` if absent). A new push
 with the same `theme` wakes a little (`revive`) what was worn. `days_property` names a property of
 the pushed entity that shortens or stretches `days`, within `days_ratio`; a bar counts through
