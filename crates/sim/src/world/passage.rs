@@ -74,6 +74,8 @@ pub struct Voyage {
     pub back: bool,
     /// The means it crosses by, when not a passage.
     pub means: Option<String>,
+    // What the crossing risked when it was entered.
+    hazard: Option<Hazard>,
     load: Region,
 }
 
@@ -150,7 +152,8 @@ impl World {
         if !there {
             return Err(EntityError::Shut(to.place));
         }
-        self.depart(catalog, (from, to), traveller, passage.seconds, None)
+        let risk = (None, passage.hazard);
+        self.depart(catalog, (from, to), traveller, passage.seconds, risk)
     }
 
     // The region and place of a traveller that may set out.
@@ -173,6 +176,8 @@ impl World {
         let place = entity
             .located_in_id
             .ok_or(EntityError::CannotTravel(traveller))?;
+        // What it leaves from is a gate to come back to.
+        self.check_gate(Gate { region, place })?;
         Ok((here, place))
     }
 
@@ -183,7 +188,7 @@ impl World {
         (from, to): (Gate, Gate),
         traveller: Id<Entity>,
         lasting: u64,
-        means: Option<String>,
+        (means, hazard): (Option<String>, Option<Hazard>),
     ) -> Result<GameTime, EntityError> {
         let now = self.now;
         let load = self
@@ -197,6 +202,7 @@ impl World {
             arrives,
             back: false,
             means,
+            hazard,
             load,
         };
         self.voyages.insert(traveller, voyage);
@@ -238,7 +244,7 @@ impl World {
             let Some(voyage) = self.voyages.remove(&id) else {
                 continue;
             };
-            let harm = self.harm(&voyage, id, seed);
+            let harm = Self::harm(catalog, &voyage, id, seed);
             let aboard: Vec<_> = voyage.load.entities().map(|entity| entity.id).collect();
             let region = self.region_mut(voyage.to.region);
             region.put_in(voyage.load, id, voyage.to.place)?;
@@ -252,12 +258,15 @@ impl World {
     }
 
     // The effect the crossing did, drawn once for it: the same seed, traveller and departure
-    // always draw the same.
-    fn harm(&self, voyage: &Voyage, traveller: Id<Entity>, seed: u64) -> Option<Id<Effect>> {
-        if voyage.means.is_some() {
-            return None;
-        }
-        let hazard = self.passage(voyage.from, voyage.to)?.hazard?;
+    // always draw the same. An effect the catalogue no longer has does nothing.
+    fn harm(
+        catalog: &Catalog,
+        voyage: &Voyage,
+        traveller: Id<Entity>,
+        seed: u64,
+    ) -> Option<Id<Effect>> {
+        let hazard = voyage.hazard?;
+        catalog.effect(hazard.effect_id)?;
         let name = [seed, traveller.bits(), 0, 0, voyage.departs.seconds()];
         (draw(name) % 100 < u64::from(hazard.chance)).then_some(hazard.effect_id)
     }

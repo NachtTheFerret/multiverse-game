@@ -94,13 +94,8 @@ impl World {
             None => duration(metres, here.speed(catalog, traveller)?),
         };
         let from = Gate { region, place };
-        self.depart(
-            catalog,
-            (from, to),
-            traveller,
-            lasting,
-            Some(name.to_owned()),
-        )
+        let means = (Some(name.to_owned()), None);
+        self.depart(catalog, (from, to), traveller, lasting, means)
     }
 }
 
