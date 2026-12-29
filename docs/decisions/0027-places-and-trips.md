@@ -95,7 +95,8 @@ flowchart TB
 - The path is fixed at departure and kept as points: a replay gives the same trip. A trip along
   a way with its own length or time crosses no zone.
 - The curve leans no more than needed; the quicker of the two sides is taken. Slowing alone
-  curves nothing: danger will (issue 170).
+  curves nothing: danger will (issue 170). Caught in one that lets no one through, a ship may
+  only draw away from its middle.
 
 ## Rejected
 

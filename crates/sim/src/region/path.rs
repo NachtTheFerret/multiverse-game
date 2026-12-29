@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trip::LONGEST;
 use super::zone::Zone;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
@@ -14,8 +15,10 @@ use crate::time::GameTime;
 // A path is measured in this many pieces, and kept as one point out of sixteen of them.
 const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
-// A curve leans to a side by sixteenths of its length, this many at most.
-const WIDEST: i64 = 64;
+// A curve leans to a side by sixteenths of its length: these, the gentlest first.
+const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
+// A zone may move while a piece is flown: it is looked at this many times along it.
+const LOOKS: i128 = 4;
 const PERCENT: u8 = 100;
 
 /// A point of a curved or slowed trip.
@@ -25,6 +28,17 @@ pub struct Leg {
     pub after: u64,
     /// Where the traveller is then.
     pub at: Position,
+}
+
+struct Piece {
+    ends: [Position; 2],
+    dates: [GameTime; 2],
+}
+
+#[derive(Default)]
+struct Crossing {
+    draws_near: bool,
+    ends_in: bool,
 }
 
 // A zone as one ship crosses it: the pace it keeps there is its own.
@@ -70,13 +84,9 @@ impl Region {
         speed: u64,
         now: GameTime,
     ) -> Result<Option<Path>, EntityError> {
-        for lean in 0..=WIDEST {
+        for lean in LEANS {
             let mut found: Option<Path> = None;
-            let sides = if lean == 0 {
-                [Some(0), None]
-            } else {
-                [Some(lean), Some(-lean)]
-            };
+            let sides = [Some(lean), (lean > 0).then_some(-lean)];
             for side in sides.into_iter().flatten() {
                 if let Some(path) = self.walk(met, [from, toward], side, speed, now)?
                     && found.as_ref().is_none_or(|f| path.seconds < f.seconds)
@@ -89,6 +99,63 @@ impl Region {
             }
         }
         Ok(None)
+    }
+
+    // How a zone meets a piece of the path, if it does: seen from the zone, which moves too.
+    fn crossing(&self, met: &Met, piece: &Piece) -> Result<Option<Crossing>, EntityError> {
+        let [start, end] = piece.dates;
+        if !met.zone.is_there_during(start, end) {
+            return Ok(None);
+        }
+        let [a, b] = piece.ends;
+        let span = i128::from(end.seconds() - start.seconds());
+        let seen = |look: i128| {
+            let along = |a: i64, b: i64| {
+                narrow(i128::from(a) + (i128::from(b) - i128::from(a)) * look / LOOKS)
+            };
+            let gone = u64::try_from(span * look / LOOKS).expect("within the piece");
+            let centre = self.position(met.centre, start.after(gone))?;
+            Ok::<_, EntityError>(Position {
+                x: along(a.x, b.x).saturating_sub(centre.x),
+                y: along(a.y, b.y).saturating_sub(centre.y),
+            })
+        };
+        let middle = Position::default();
+        let mut found: Option<Crossing> = None;
+        let mut last = seen(0)?;
+        for look in 1..=LOOKS {
+            let next = seen(look)?;
+            if touches([last, next], middle, &met.zone) {
+                let crossing = found.get_or_insert_default();
+                crossing.draws_near |= distance(next, middle) < distance(last, middle);
+                crossing.ends_in = touches([next, next], middle, &met.zone);
+            }
+            last = next;
+        }
+        Ok(found)
+    }
+
+    // Whether what waits at a place from one date to another is let be: nothing that lets no
+    // one through comes over it.
+    pub(super) fn rests(
+        &self,
+        met: &[Met],
+        at: Position,
+        [from, to]: [GameTime; 2],
+    ) -> Result<bool, EntityError> {
+        const DATES: u64 = 64;
+        let span = to.seconds().saturating_sub(from.seconds());
+        for met in met.iter().filter(|met| met.pace == 0) {
+            for date in 0..=DATES {
+                let when = from.after(span / DATES * date);
+                let when = if date == DATES { to } else { when };
+                let centre = self.position(met.centre, when)?;
+                if met.zone.is_there(when) && touches([at, at], centre, &met.zone) {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
     }
 
     // Follows one curve piece by piece. None when something lets no one through it.
@@ -114,34 +181,40 @@ impl Region {
         }
         for piece in 1..=PIECES {
             let next = on_curve([from, control, toward], piece);
-            let when = now.after(seconds);
+            let metres = u128::from(distance(last, next));
+            let flown = |pace: u8| {
+                let slowed = metres * 3_600 * u128::from(PERCENT) / u128::from(pace.max(1));
+                let work = work.saturating_add(slowed);
+                let taken = work.div_ceil(u128::from(speed));
+                let taken = u64::try_from(taken).unwrap_or(u64::MAX).min(LONGEST);
+                (work, taken)
+            };
+            // How long the piece takes depends on what is crossed: looked at at full pace
+            // first, then with the slowing found.
             let mut pace = PERCENT;
-            for (met, caught) in met.iter().zip(&mut caught) {
-                if !met.zone.is_there(when) {
-                    *caught = false;
-                    continue;
-                }
-                let centre = self.position(met.centre, when)?;
-                *caught &= touches([last, last], centre, &met.zone);
-                if !touches([last, next], centre, &met.zone) {
-                    continue;
-                }
-                // Nor may it end there.
-                let ends = piece == PIECES && touches([next, next], centre, &met.zone);
-                if met.pace == 0 && (!*caught || ends) {
-                    return Ok(None);
-                }
-                if met.pace > 0 {
-                    pace = pace.min(met.pace);
+            let mut still = caught.clone();
+            for _ in 0..2 {
+                let piece = Piece {
+                    ends: [last, next],
+                    dates: [now.after(seconds), now.after(flown(pace).1)],
+                };
+                for (at, met) in met.iter().enumerate() {
+                    let Some(crossing) = self.crossing(met, &piece)? else {
+                        still[at] = false;
+                        continue;
+                    };
+                    // Caught in it, one may only draw away from its middle.
+                    if met.pace == 0 && (!caught[at] || crossing.draws_near) {
+                        return Ok(None);
+                    }
+                    still[at] = caught[at] && crossing.ends_in;
+                    if met.pace > 0 {
+                        pace = pace.min(met.pace);
+                    }
                 }
             }
-            let metres = u128::from(distance(last, next));
-            work =
-                work.saturating_add(metres * 3_600 * u128::from(PERCENT) / u128::from(pace.max(1)));
-            let taken = work.div_ceil(u128::from(speed));
-            seconds = u64::try_from(taken)
-                .unwrap_or(u64::MAX)
-                .min(super::trip::LONGEST);
+            (work, seconds) = flown(pace);
+            caught = still;
             if piece % PIECES_A_LEG == 0 {
                 legs.push(Leg {
                     after: seconds,
@@ -201,11 +274,15 @@ fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
         i128::from(centre.x) - i128::from(a.x),
         i128::from(centre.y) - i128::from(a.y),
     );
-    let length = dx * dx + dy * dy;
-    let along = ((cx * dx + cy * dy) * ONE)
-        .checked_div(length)
-        .unwrap_or(0)
-        .clamp(0, ONE);
+    // Saturating, and scaled down when long: no distance stops the program.
+    let length = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
+    let dot = cx.saturating_mul(dx).saturating_add(cy.saturating_mul(dy));
+    let along = if length < ONE * ONE {
+        (dot.saturating_mul(ONE)).checked_div(length).unwrap_or(0)
+    } else {
+        dot / (length / ONE)
+    };
+    let along = along.clamp(0, ONE);
     let nearest = Position {
         x: narrow(i128::from(a.x) + dx * along / ONE),
         y: narrow(i128::from(a.y) + dy * along / ONE),

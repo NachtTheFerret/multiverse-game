@@ -29,6 +29,21 @@ pub struct Zone {
 }
 
 impl Zone {
+    // Whether it is there at any moment from one date to another, however short it stays.
+    pub(super) fn is_there_during(&self, from: GameTime, to: GameTime) -> bool {
+        if self.is_there(from) {
+            return true;
+        }
+        // The first start from `from` on.
+        let gone = from.seconds().saturating_sub(self.starts.seconds());
+        let next = match self.every {
+            _ if from < self.starts => Some(self.starts.seconds()),
+            Some(every) if every > 0 => Some(from.seconds().saturating_add(every - gone % every)),
+            _ => None,
+        };
+        next.is_some_and(|next| next <= to.seconds())
+    }
+
     pub(super) fn is_there(&self, at: GameTime) -> bool {
         if at < self.starts {
             return false;

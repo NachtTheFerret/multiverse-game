@@ -178,13 +178,17 @@ impl Region {
             if met.is_empty() {
                 return Ok(duration(distance(from, toward), speed) <= seconds);
             }
-            let path = self.path(met, [from, toward], speed, now)?;
-            Ok::<_, EntityError>(path.is_some_and(|path| path.seconds <= seconds))
+            let Some(path) = self.path(met, [from, toward], speed, now)? else {
+                return Ok(false);
+            };
+            // There early, it waits for its destination: no zone may come over it meanwhile.
+            let wait = [now.after(path.seconds), now.after(seconds)];
+            Ok::<_, EntityError>(path.seconds <= seconds && self.rests(met, toward, wait)?)
         };
-        // Doubled from the straight line of the day, and no farther than a thousand times it:
+        // Doubled from the straight line of the day, and no farther than sixty-four times it:
         // past that, nothing gets through, and looking longer costs too much.
         let straight = duration(distance(from, self.position(to, now)?), speed).max(1);
-        let limit = straight.saturating_mul(1 << 10).min(LONGEST);
+        let limit = straight.saturating_mul(1 << 6).min(LONGEST);
         let mut high = straight.min(limit);
         let mut found = reached(high)?;
         while !found && high < limit {
