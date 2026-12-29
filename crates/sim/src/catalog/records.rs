@@ -423,6 +423,9 @@ pub struct Rules {
     /// The least and the most a property changes a number of days, in percent.
     #[serde(default = "Rules::default_days_ratio")]
     pub days_ratio: [u16; 2],
+    /// The least and the most a property changes a risk, in percent.
+    #[serde(default = "Rules::default_risk_ratio")]
+    pub risk_ratio: [u16; 2],
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -462,6 +465,11 @@ impl Rules {
 
     /// The bounds on a number of days when the content says nothing.
     pub const fn default_days_ratio() -> [u16; 2] {
+        [25, 400]
+    }
+
+    /// The bounds on a risk when the content says nothing.
+    pub const fn default_risk_ratio() -> [u16; 2] {
         [25, 400]
     }
 
@@ -552,6 +560,16 @@ pub struct Action {
     pub deed: Deed,
 }
 
+/// Which way a property of the actor moves a risk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sway {
+    /// The more of it, the less likely.
+    Less,
+    /// The more of it, the likelier.
+    More,
+}
+
 /// What a condition asks of its subject.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -569,6 +587,21 @@ pub enum Test {
         property: Id<Property>,
         /// The bound.
         value: Value,
+    },
+    /// A value past a bound makes it likely: the further, the likelier.
+    Risk {
+        /// The property.
+        property: Id<Property>,
+        /// Where the risk starts: none here or before.
+        from: Value,
+        /// Where it is at its most; below `from` for a risk that grows as the value falls.
+        to: Value,
+        /// The chance each day at `to`, in ten-thousandths.
+        most: u16,
+        /// How the chance rises in between: 1 in a straight line, 2 or 3 slowly at first.
+        curve: u8,
+        /// A number of the actor that lowers or raises the chance.
+        with: Option<(Id<Property>, Sway)>,
     },
     /// The tag is there.
     Has {

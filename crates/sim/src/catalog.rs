@@ -580,6 +580,10 @@ impl Catalog {
             }
         }
         if let Some(rules) = &self.rules {
+            let [calmest, riskiest] = rules.risk_ratio;
+            if calmest == 0 || calmest > 100 || riskiest < 100 {
+                return Err(CatalogError::Rules("the bounds on a risk hold 100 %"));
+            }
             let [least, most] = rules.days_ratio;
             // Past a hundred times its push, sums of pushes could overflow.
             if rules.most_lasting > 10_000 {
@@ -672,10 +676,32 @@ impl Catalog {
                 if condition.on == Target::Present {
                     return refuse("a condition is on the actor or its place");
                 }
-                let found = match condition.test {
-                    Test::AtLeast { property, .. } | Test::AtMost { property, .. } => {
-                        self.properties.contains_key(&property)
+                if let Test::Risk {
+                    from,
+                    to,
+                    most,
+                    curve,
+                    with,
+                    ..
+                } = condition.test
+                {
+                    if from == to || most > 10_000 || !(1..=3).contains(&curve) {
+                        return refuse(
+                            "a risk goes from one value to another, up to 100 %, on a curve of 1 to 3",
+                        );
                     }
+                    let number = |id| {
+                        let property = self.properties.get(&id);
+                        property.is_some_and(|property| property.kind == PropertyKind::Number)
+                    };
+                    if with.is_some_and(|(of, _)| !number(of)) {
+                        return refuse("a risk is swayed by a number");
+                    }
+                }
+                let found = match condition.test {
+                    Test::AtLeast { property, .. }
+                    | Test::AtMost { property, .. }
+                    | Test::Risk { property, .. } => self.properties.contains_key(&property),
                     Test::Has { tag } | Test::Lacks { tag } => self.tags.contains_key(&tag),
                 };
                 if !found {

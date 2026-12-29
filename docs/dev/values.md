@@ -102,6 +102,13 @@ world, the act, the actor and the day, so a replay draws the same.
 A condition is on the `actor` or its `place`: a value `at_least` or `at_most` a number of points,
 or a tag it `has` or `lacks`. A tag condition alone holds for places as well as people.
 
+A condition can be a risk instead of a bound: `property`, `risk_from`, `risk_to` and `percent`. There
+is no chance up to `risk_from`; it rises to `percent` a day at `risk_to` and stays there. `curve` says
+how: 1 in a straight line, 2 (the default) or 3 slowly at first. A `risk_to` below `risk_from` is a
+risk that grows as the value falls. `less_with` or `more_with` names a number of the actor, against
+its reference, that divides or multiplies the chance, within `risk_ratio`. Several risks, and the
+`chance` of the trigger, multiply. The act waits `wait_days` whatever brought it.
+
 The effects of an act, and of the acts above it, are put on the actor, and their `actions` are done once, in order: all the
 actions of one effect, or none. An action is on the `actor`, the `place` or everyone `present`
 (`with_tag` narrows them; among those present, one a deed does not concern is left out), and does one thing: `change` a value `by` some points, `add_tag`,

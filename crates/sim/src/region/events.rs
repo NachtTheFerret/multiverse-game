@@ -10,7 +10,7 @@ use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{
-    Action, Condition, Deed, Profile, PropertyKind, Tag, Target, Test, Trigger, Visibility,
+    Action, Condition, Deed, Profile, PropertyKind, Sway, Tag, Target, Test, Trigger, Visibility,
 };
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
@@ -19,11 +19,13 @@ use crate::value::Value;
 const CERTAIN: u16 = 10_000;
 
 impl Reading<'_> {
-    // Whether every condition of a trigger is true of an actor.
-    fn holds(&mut self, actor: &Entity, conditions: &[Condition]) -> Result<bool, EntityError> {
-        for condition in conditions {
+    // The chance today that a trigger fires for an actor, in ten-thousandths: nothing unless
+    // every condition is true of it, and each risk takes its share.
+    fn odds(&mut self, actor: &Entity, trigger: &Trigger) -> Result<u16, EntityError> {
+        let mut odds = trigger.chance.min(CERTAIN);
+        for condition in &trigger.conditions {
             let Some(subject) = subject(actor, condition.on) else {
-                return Ok(false);
+                return Ok(0);
             };
             let holds = match condition.test {
                 Test::AtLeast { property, value } => self
@@ -34,12 +36,52 @@ impl Reading<'_> {
                     .is_some_and(|read| read <= value),
                 Test::Has { tag } => self.tagged(subject, tag)?,
                 Test::Lacks { tag } => !self.tagged(subject, tag)?,
+                Test::Risk {
+                    property,
+                    from,
+                    to,
+                    most,
+                    curve,
+                    with,
+                } => {
+                    let Some(read) = self.read(subject, property)? else {
+                        return Ok(0);
+                    };
+                    let risk = risk(read, [from, to], most, curve);
+                    let risk = self.swayed(actor.id, risk, with)?;
+                    odds = share(odds, risk);
+                    odds > 0
+                }
             };
             if !holds {
-                return Ok(false);
+                return Ok(0);
             }
         }
-        Ok(true)
+        Ok(odds)
+    }
+
+    // A risk as the property of the actor moves it, within the bounds of the world.
+    fn swayed(
+        &mut self,
+        actor: Id<Entity>,
+        risk: u16,
+        with: Option<(Id<crate::catalog::records::Property>, Sway)>,
+    ) -> Result<u16, EntityError> {
+        let (Some((of, sway)), Some(rules)) = (with, self.catalog.rules()) else {
+            return Ok(risk);
+        };
+        let [least, most] = rules.risk_ratio.map(i64::from);
+        let (Some(value), Some(row)) = (self.read(actor, of)?, self.catalog.property(of)) else {
+            return Ok(risk);
+        };
+        // The value against its reference, in thousandths.
+        let ratio = value.thousandths().saturating_mul(1_000) / row.reference.thousandths();
+        let ratio = ratio.clamp(least * 10, most * 10);
+        let swayed = match sway {
+            Sway::Less => i64::from(risk) * 1_000 / ratio,
+            Sway::More => i64::from(risk) * ratio / 1_000,
+        };
+        Ok(u16::try_from(swayed.min(i64::from(CERTAIN))).expect("at most certain"))
     }
 
     // What is read, or nothing for an entity that does not have the property.
@@ -82,9 +124,8 @@ impl Region {
                 if waits.is_some_and(|&until| now < until) {
                     continue;
                 }
-                if reading.holds(actor, &trigger.conditions)?
-                    && draws(trigger, seed, act, actor.id, now)
-                {
+                let odds = reading.odds(actor, trigger)?;
+                if odds > 0 && draws(odds, seed, act, actor.id, now) {
                     // Found now: what happens later the same day cannot have caused it.
                     let cause = self.cause(actor, &trigger.conditions);
                     held.push((act, actor.id, cause, now.after(trigger.cooldown)));
@@ -158,7 +199,9 @@ impl Region {
         conditions
             .iter()
             .filter_map(|condition| match condition.test {
-                Test::AtLeast { property, .. } | Test::AtMost { property, .. } => {
+                Test::AtLeast { property, .. }
+                | Test::AtMost { property, .. }
+                | Test::Risk { property, .. } => {
                     let subject = subject(actor, condition.on)?;
                     self.causes.get(&(subject, property)).copied()
                 }
@@ -312,9 +355,30 @@ fn subject(actor: &Entity, on: Target) -> Option<Id<Entity>> {
     }
 }
 
+// The chance at a value: nothing up to where the risk starts, the most where it ends, and a
+// curve in between.
+fn risk(value: Value, [from, to]: [Value; 2], most: u16, curve: u8) -> u16 {
+    const WHOLE: i128 = 1_000_000;
+    let span = i128::from(to.thousandths()) - i128::from(from.thousandths());
+    let gone = i128::from(value.thousandths()) - i128::from(from.thousandths());
+    // A span of nothing is refused by the catalogue.
+    let Some(way) = (gone * WHOLE).checked_div(span) else {
+        return 0;
+    };
+    let way = way.clamp(0, WHOLE);
+    let curved = (1..curve).fold(way, |curved, _| curved * way / WHOLE);
+    u16::try_from(i128::from(most) * curved / WHOLE).expect("at most the chance at the end")
+}
+
+// One chance out of another, both in ten-thousandths.
+fn share(odds: u16, risk: u16) -> u16 {
+    let both = u32::from(odds) * u32::from(risk) / u32::from(CERTAIN);
+    u16::try_from(both).expect("less than either")
+}
+
 // The same seed, act, actor and day always draw the same, whatever else happens.
-fn draws(trigger: &Trigger, seed: u64, act: Id<Profile>, actor: Id<Entity>, now: GameTime) -> bool {
-    if trigger.chance >= CERTAIN {
+fn draws(odds: u16, seed: u64, act: Id<Profile>, actor: Id<Entity>, now: GameTime) -> bool {
+    if odds >= CERTAIN {
         return true;
     }
     let mut digest = Sha256::new();
@@ -329,7 +393,7 @@ fn draws(trigger: &Trigger, seed: u64, act: Id<Profile>, actor: Id<Entity>, now:
     let digest = digest.finalize();
     let mut first = [0; 8];
     first.copy_from_slice(&digest[..8]);
-    u64::from_le_bytes(first) % u64::from(CERTAIN) < u64::from(trigger.chance)
+    u64::from_le_bytes(first) % u64::from(CERTAIN) < u64::from(odds)
 }
 
 #[cfg(test)]

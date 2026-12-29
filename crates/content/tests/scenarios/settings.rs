@@ -245,6 +245,34 @@ fn reaction_cases() -> Vec<Case> {
         .collect()
 }
 
+// A crisis at a risk, one case for each thing that shapes it.
+fn risk_cases() -> Vec<Case> {
+    const RISK: &str = "risk_from = 0, risk_to = 20, percent = 100, less_with = \"will\"";
+    let text = act("{ change = \"karma\", by = 5 }").replace("at_least = 1", RISK);
+    let case = |table, field, from: &str, to: &str| case(table, field, &text, from, to);
+    let rules = |line: &str| format!("resistance = 125\n{line}");
+    vec![
+        case("when", "risk_from", "risk_from = 0", "risk_from = 18"),
+        case("when", "risk_to", "risk_to = 20", "risk_to = 60"),
+        case("when", "percent", "percent = 100", "percent = 10"),
+        self::case(
+            "when",
+            "curve",
+            &text.replace("risk_to = 20", "risk_to = 60"),
+            "percent = 100",
+            "percent = 100, curve = 1",
+        ),
+        case("when", "less_with", ", less_with = \"will\"", ""),
+        case("when", "more_with", "less_with", "more_with"),
+        case(
+            "rules",
+            "risk_ratio",
+            "resistance = 125",
+            &rules("risk_ratio = [25, 100]"),
+        ),
+    ]
+}
+
 fn wear_cases() -> Vec<Case> {
     let worn = format!("{LINK}days = 5\nlasting = 40\n");
     let paced = format!("{worn}days_property = \"will\"\ndays_with = \"shorter\"\n");
@@ -499,6 +527,7 @@ fn changes_the_world_with_every_setting() {
         .chain(level_cases())
         .chain(reaction_cases())
         .chain(wear_cases())
+        .chain(risk_cases())
     {
         // The rows of a case go after the last entity, so that they can begin with its fields.
         let before = format!("{BASE}{}", case.rows);
@@ -561,6 +590,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(level_cases())
         .chain(reaction_cases())
         .chain(wear_cases())
+        .chain(risk_cases())
     {
         let before = format!("{BASE}{}", case.rows);
         let after = before.replacen(&case.from, &case.to, 1);
@@ -624,6 +654,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(level_cases())
         .chain(reaction_cases())
         .chain(wear_cases())
+        .chain(risk_cases())
     {
         covered
             .entry(case.table)

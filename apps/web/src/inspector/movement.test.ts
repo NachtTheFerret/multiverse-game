@@ -116,7 +116,7 @@ describe("effectLine", () => {
 
 describe("factText", () => {
   it("names who did it and the bound that set it off", () => {
-    const because = [{ property: "Colère", act: "Coup", at_least: true, value: "70" }];
+    const because = [{ property: "Colère", act: "Coup", at_least: true, risk: false, value: "70" }];
 
     expect(factText({ day: 3, act: "Coup", actor: { id: "2", name: "Bo" }, because })).toBe(
       "Bo, colère d'au moins 70",

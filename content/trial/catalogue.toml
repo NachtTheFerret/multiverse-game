@@ -155,7 +155,8 @@ effects = ["Retombée"]
 
 [[trigger]]
 name = "À bout"
-when = [{ property = "Colère", at_least = 70 }]
+# Likelier the angrier: 2 % a day at 60, 8 % at 70, 18 % at 80, less for a strong will.
+when = [{ property = "Colère", risk_from = 50, risk_to = 100, percent = 50, less_with = "Volonté" }]
 wait_days = 7
 
 [[effect]]

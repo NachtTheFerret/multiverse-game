@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -359,6 +359,10 @@ act: string,
  * Whether the value must be at least the bound, rather than at most.
  */
 at_least: boolean, 
+/**
+ * Whether the act only gets likelier past the bound, rather than happening there.
+ */
+risk: boolean, 
 /**
  * The bound.
  */

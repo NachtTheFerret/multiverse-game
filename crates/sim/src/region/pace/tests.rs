@@ -21,6 +21,7 @@ fn rules() -> Rules {
         revive: Rules::default_revive(),
         most_lasting: Rules::default_most_lasting(),
         days_ratio: Rules::default_days_ratio(),
+        risk_ratio: Rules::default_risk_ratio(),
         arrived: 1,
         speed_ratio: Rules::default_speed_ratio(),
         day_factors: Rules::default_day_factors(),
