@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim::catalog::Catalog;
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{Access, EntityError, Orbit, Region, Way};
+use sim::region::{Access, EntityError, Orbit, Region, Way, Zone};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 
@@ -111,6 +111,7 @@ pub fn populate(
         }
     }
     ways(file, catalog, &mut draft, &ids)?;
+    zones(file, catalog, &mut draft, &ids)?;
     // Trips come last: how fast one goes may depend on all the rest.
     for &(entry, id) in &new {
         let Some(to) = find(entry, &entry.going)? else {
@@ -118,7 +119,7 @@ pub fn populate(
         };
         match draft.set_out(catalog, id, to, now) {
             // Turned away at departure, it stays where it is.
-            Ok(_) | Err(EntityError::Shut(_)) => {}
+            Ok(_) | Err(EntityError::Shut(_) | EntityError::NoWay(_)) => {}
             Err(source) => return Err(refused(entry, source)),
         }
     }
@@ -162,6 +163,57 @@ fn ways(
                 name: by.clone(),
                 source,
             })?;
+    }
+    Ok(())
+}
+
+// Lays the zones around what has none yet.
+fn zones(
+    file: &File,
+    catalog: &Catalog,
+    draft: &mut Region,
+    ids: &BTreeMap<String, Id<Entity>>,
+) -> Result<(), ContentError> {
+    let mut laid: BTreeMap<Id<Entity>, Vec<Zone>> = BTreeMap::new();
+    for entry in &file.zone {
+        let unknown = |table, name: &str| ContentError::Unknown {
+            by: entry.around.clone(),
+            table,
+            name: name.to_owned(),
+        };
+        let centre = ids.get(&entry.around).copied();
+        let centre = centre.ok_or_else(|| unknown("entity", &entry.around))?;
+        let eased_by = entry.eased_by.as_ref().map(|name| {
+            let found = catalog.properties().find(|row| &row.name == name);
+            found
+                .map(|row| row.id)
+                .ok_or_else(|| unknown("property", name))
+        });
+        let too_large = || ContentError::TooLarge(entry.around.clone());
+        let metres = |kilometres: u64| kilometres.checked_mul(1_000).ok_or_else(too_large);
+        let seconds = |days: u64| days.checked_mul(SECONDS_PER_DAY).ok_or_else(too_large);
+        if entry.pace > 100 || entry.inner > entry.outer {
+            return Err(ContentError::Zone(entry.around.clone()));
+        }
+        laid.entry(centre).or_default().push(Zone {
+            inner: metres(entry.inner)?,
+            outer: metres(entry.outer)?,
+            pace: entry.pace,
+            eased_by: eased_by.transpose()?,
+            starts: GameTime::from_seconds(seconds(entry.starts)?),
+            lasts: entry.lasts.map(seconds).transpose()?,
+            every: entry.every.map(seconds).transpose()?,
+        });
+    }
+    for (centre, zones) in laid {
+        if draft.zones(centre).is_empty() {
+            draft
+                .set_zones(centre, zones)
+                .map_err(|source| ContentError::Entity {
+                    name: "zone".to_owned(),
+                    source,
+                })?;
+        }
     }
     Ok(())
 }

@@ -29,6 +29,7 @@ mod outlook;
 mod pace;
 mod packet;
 mod past;
+mod path;
 mod push;
 mod reading;
 mod resolve;
@@ -37,6 +38,7 @@ mod swing;
 mod tags;
 mod trip;
 mod wear;
+mod zone;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
@@ -54,11 +56,13 @@ pub use group::{Group, Part, Temperament};
 pub use orbit::{Orbit, Position};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
+pub use path::Leg;
 pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use split::Camps;
 pub use tags::{EffectiveTag, TagSource};
 pub use trip::Trip;
+pub use zone::Zone;
 
 /// Why a change or a question about an entity was refused. Nothing changes then.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -122,6 +126,9 @@ pub enum EntityError {
     /// A place, or the way to it, is shut to whoever asks.
     #[error("{0:?} is closed to it")]
     Shut(Id<Entity>),
+    /// Something lets no one through, and no curve goes round it.
+    #[error("{0:?} has no way through")]
+    NoWay(Id<Entity>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -192,6 +199,9 @@ pub struct Region {
     // The ways between two places, the lower identifier first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ways: BTreeMap<(Id<Entity>, Id<Entity>), access::Way>,
+    // The zones of space around an entity.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    zones: BTreeMap<Id<Entity>, Vec<zone::Zone>>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -243,6 +253,7 @@ impl Region {
             trips: BTreeMap::new(),
             access: BTreeMap::new(),
             ways: BTreeMap::new(),
+            zones: BTreeMap::new(),
             saved: false,
         }
     }

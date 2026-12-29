@@ -44,7 +44,8 @@ impl Region {
             }
             // A place that is shut, or a way's end, stays itself.
             let ends = |(one, other): &(Id<Entity>, Id<Entity>)| *one == id || *other == id;
-            if self.access.contains_key(&id) || self.ways.keys().any(ends) {
+            let kept = self.access.contains_key(&id) || self.zones.contains_key(&id);
+            if kept || self.ways.keys().any(ends) {
                 continue;
             }
             let entity = self.entity(id)?;

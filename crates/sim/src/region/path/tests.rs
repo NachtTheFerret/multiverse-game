@@ -1,0 +1,55 @@
+use super::*;
+use crate::id::RegionId;
+use crate::region::Orbit;
+
+fn born(region: &mut Region) -> Id<Entity> {
+    let id = Id::new(RegionId::default(), region.entities.len() as u64 + 1);
+    let entity = Entity {
+        id,
+        name: None,
+        birth_profile_id: Id::new(RegionId::default(), 1),
+        born_at: GameTime::START,
+        ended_at: None,
+        lives_in_id: None,
+        located_in_id: None,
+    };
+    region.entities.insert(id, entity);
+    id
+}
+
+// A moon turning every 100 seconds comes over a ship waiting a quarter of a turn away, between
+// two of four looks spread over a turn and a half.
+#[test]
+fn looks_often_enough_to_see_a_moon_that_turns_fast() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let (star, moon) = (born(&mut region), born(&mut region));
+    let orbit = Orbit {
+        centre_id: star,
+        radius: 1_000,
+        period: 100,
+        phase: 0,
+    };
+    region.set_orbit(moon, Some(orbit)).expect("in orbit");
+    let met = Met {
+        centre: moon,
+        zone: Zone {
+            inner: 0,
+            outer: 100,
+            pace: 0,
+            eased_by: None,
+            starts: GameTime::START,
+            lasts: None,
+            every: None,
+        },
+        pace: 0,
+    };
+    let waiting = Position { x: 0, y: 1_000 };
+    let piece = Piece {
+        ends: [waiting, waiting],
+        dates: [GameTime::START, GameTime::from_seconds(150)],
+    };
+
+    let crossing = region.crossing(&met, &piece).expect("a known moon");
+
+    assert!(crossing.is_some());
+}

@@ -1,0 +1,323 @@
+//! The path of a ship across the zones of space: straight when nothing bars the way, else the
+//! gentlest curve that goes round what lets no one through. Zones are read where they are when
+//! the ship gets there.
+
+use serde::{Deserialize, Serialize};
+
+use super::trip::LONGEST;
+use super::zone::Zone;
+use super::{EntityError, Position, Region};
+use crate::catalog::Catalog;
+use crate::id::Id;
+use crate::region::entity::Entity;
+use crate::time::GameTime;
+
+// A path is measured in this many pieces, and kept as one point out of sixteen of them.
+const PIECES: i128 = 256;
+const PIECES_A_LEG: i128 = 16;
+// A curve leans to a side by sixteenths of its length: these, the gentlest first.
+const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
+// A zone may move while a piece is flown: it is looked at this many times along it, and more
+// when it turns fast, this many times a turn up to the most.
+const LOOKS: u64 = 4;
+const LOOKS_A_TURN: u64 = 128;
+const MOST_LOOKS: u64 = 1_024;
+const PERCENT: u8 = 100;
+
+/// A point of a curved or slowed trip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Leg {
+    /// Seconds after departure.
+    pub after: u64,
+    /// Where the traveller is then.
+    pub at: Position,
+}
+
+struct Piece {
+    ends: [Position; 2],
+    dates: [GameTime; 2],
+}
+
+#[derive(Default)]
+struct Crossing {
+    draws_near: bool,
+    ends_in: bool,
+}
+
+// A zone as one ship crosses it: the pace it keeps there is its own.
+pub(super) struct Met {
+    centre: Id<Entity>,
+    zone: Zone,
+    pace: u8,
+}
+
+pub(super) struct Path {
+    pub(super) seconds: u64,
+    pub(super) legs: Vec<Leg>,
+}
+
+impl Region {
+    // Every zone of the region, eased by what the ship has against it.
+    pub(super) fn met(&self, catalog: &Catalog, ship: Id<Entity>) -> Result<Vec<Met>, EntityError> {
+        let mut met = Vec::new();
+        for (&centre, zones) in &self.zones {
+            for &zone in zones {
+                let ease = match zone.eased_by.map(|p| self.resolve(catalog, ship, p)) {
+                    Some(Ok(read)) => read.value.thousandths().clamp(0, 100_000) / 1_000,
+                    Some(Err(EntityError::NotItsProperty(_))) | None => 0,
+                    Some(Err(error)) => return Err(error),
+                };
+                let ease = u8::try_from(ease).expect("a percent");
+                let slowed = u16::from(PERCENT.saturating_sub(zone.pace));
+                let slowed = slowed * u16::from(PERCENT - ease) / u16::from(PERCENT);
+                let slowed = u8::try_from(slowed).expect("a percent");
+                // What lets no one through does so whatever the ship.
+                let pace = if zone.pace == 0 { 0 } else { PERCENT - slowed };
+                met.push(Met { centre, zone, pace });
+            }
+        }
+        Ok(met)
+    }
+
+    // The least leaning curve that goes through, the quicker side of two.
+    pub(super) fn path(
+        &self,
+        met: &[Met],
+        [from, toward]: [Position; 2],
+        speed: u64,
+        now: GameTime,
+    ) -> Result<Option<Path>, EntityError> {
+        for lean in LEANS {
+            let mut found: Option<Path> = None;
+            let sides = [Some(lean), (lean > 0).then_some(-lean)];
+            for side in sides.into_iter().flatten() {
+                if let Some(path) = self.walk(met, [from, toward], side, speed, now)?
+                    && found.as_ref().is_none_or(|f| path.seconds < f.seconds)
+                {
+                    found = Some(path);
+                }
+            }
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+        Ok(None)
+    }
+
+    // How a zone meets a piece of the path, if it does: seen from the zone, which moves too.
+    fn crossing(&self, met: &Met, piece: &Piece) -> Result<Option<Crossing>, EntityError> {
+        let [start, end] = piece.dates;
+        if !met.zone.is_there_during(start, end) {
+            return Ok(None);
+        }
+        let [a, b] = piece.ends;
+        let span = end.seconds() - start.seconds();
+        let turn = self.fastest_turn(met.centre)?;
+        let turning = turn.map_or(0, |turn| span.saturating_mul(LOOKS_A_TURN) / turn);
+        let looks = turning.clamp(LOOKS, MOST_LOOKS);
+        let seen = |look: u64| {
+            let along = |a: i64, b: i64| {
+                let gap = i128::from(b) - i128::from(a);
+                narrow(i128::from(a) + gap * i128::from(look) / i128::from(looks))
+            };
+            let gone = u128::from(span) * u128::from(look) / u128::from(looks);
+            let gone = u64::try_from(gone).expect("within the piece");
+            let centre = self.position(met.centre, start.after(gone))?;
+            Ok::<_, EntityError>(Position {
+                x: along(a.x, b.x).saturating_sub(centre.x),
+                y: along(a.y, b.y).saturating_sub(centre.y),
+            })
+        };
+        let middle = Position::default();
+        let mut found: Option<Crossing> = None;
+        let mut last = seen(0)?;
+        for look in 1..=looks {
+            let next = seen(look)?;
+            if touches([last, next], middle, &met.zone) {
+                let crossing = found.get_or_insert_default();
+                crossing.draws_near |= distance(next, middle) < distance(last, middle);
+                crossing.ends_in = touches([next, next], middle, &met.zone);
+            }
+            last = next;
+        }
+        Ok(found)
+    }
+
+    // The shortest turn among those that move an entity, if any turns.
+    fn fastest_turn(&self, id: Id<Entity>) -> Result<Option<u64>, EntityError> {
+        let mut fastest: Option<u64> = None;
+        let mut next = Some(id);
+        while let Some(current) = next {
+            if let Some(orbit) = self.orbits.get(&current).filter(|orbit| orbit.period > 0) {
+                fastest = Some(fastest.map_or(orbit.period, |found| found.min(orbit.period)));
+            }
+            next = self.anchor(self.entity(current)?);
+        }
+        Ok(fastest)
+    }
+
+    // Whether what waits at a place from one date to another is let be: nothing that lets no
+    // one through comes over it.
+    pub(super) fn rests(
+        &self,
+        met: &[Met],
+        at: Position,
+        [from, to]: [GameTime; 2],
+    ) -> Result<bool, EntityError> {
+        const DATES: u64 = 64;
+        let span = to.seconds().saturating_sub(from.seconds());
+        for met in met.iter().filter(|met| met.pace == 0) {
+            for date in 0..=DATES {
+                let when = from.after(span / DATES * date);
+                let when = if date == DATES { to } else { when };
+                let centre = self.position(met.centre, when)?;
+                if met.zone.is_there(when) && touches([at, at], centre, &met.zone) {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    // Follows one curve piece by piece. None when something lets no one through it.
+    fn walk(
+        &self,
+        met: &[Met],
+        [from, toward]: [Position; 2],
+        lean: i64,
+        speed: u64,
+        now: GameTime,
+    ) -> Result<Option<Path>, EntityError> {
+        let control = control(from, toward, lean);
+        let mut legs = Vec::new();
+        // Metres, a slowed one counting for more.
+        let mut work = 0_u128;
+        let mut seconds = 0;
+        let mut last = from;
+        // What it is in when it leaves lets it out, until it is out.
+        let mut caught = Vec::with_capacity(met.len());
+        for met in met {
+            let centre = self.position(met.centre, now)?;
+            caught.push(met.zone.is_there(now) && touches([from, from], centre, &met.zone));
+        }
+        for piece in 1..=PIECES {
+            let next = on_curve([from, control, toward], piece);
+            let metres = u128::from(distance(last, next));
+            let flown = |pace: u8| {
+                let slowed = metres * 3_600 * u128::from(PERCENT) / u128::from(pace.max(1));
+                let work = work.saturating_add(slowed);
+                let taken = work.div_ceil(u128::from(speed));
+                let taken = u64::try_from(taken).unwrap_or(u64::MAX).min(LONGEST);
+                (work, taken)
+            };
+            // How long the piece takes depends on what is crossed: looked at at full pace
+            // first, then with the slowing found.
+            let mut pace = PERCENT;
+            let mut still = caught.clone();
+            for _ in 0..2 {
+                let piece = Piece {
+                    ends: [last, next],
+                    dates: [now.after(seconds), now.after(flown(pace).1)],
+                };
+                for (at, met) in met.iter().enumerate() {
+                    let Some(crossing) = self.crossing(met, &piece)? else {
+                        still[at] = false;
+                        continue;
+                    };
+                    // Caught in it, one may only draw away from its middle.
+                    if met.pace == 0 && (!caught[at] || crossing.draws_near) {
+                        return Ok(None);
+                    }
+                    still[at] = caught[at] && crossing.ends_in;
+                    if met.pace > 0 {
+                        pace = pace.min(met.pace);
+                    }
+                }
+            }
+            (work, seconds) = flown(pace);
+            caught = still;
+            if piece % PIECES_A_LEG == 0 {
+                legs.push(Leg {
+                    after: seconds,
+                    at: next,
+                });
+            }
+            last = next;
+        }
+        Ok(Some(Path { seconds, legs }))
+    }
+}
+
+// The point that draws the curve aside, square to the straight line from its middle.
+fn control(from: Position, toward: Position, lean: i64) -> Position {
+    let beside = |a: i64, b: i64, across: i128| {
+        let middle = (i128::from(a) + i128::from(b)) / 2;
+        narrow(middle + across * i128::from(lean) / 16)
+    };
+    let (dx, dy) = (
+        i128::from(toward.x) - i128::from(from.x),
+        i128::from(toward.y) - i128::from(from.y),
+    );
+    Position {
+        x: beside(from.x, toward.x, -dy),
+        y: beside(from.y, toward.y, dx),
+    }
+}
+
+// The point of that rank on the curve of the three points.
+fn on_curve([from, control, toward]: [Position; 3], piece: i128) -> Position {
+    let rest = PIECES - piece;
+    let mix = |a: i64, b: i64, c: i64| {
+        let sum = rest * rest * i128::from(a)
+            + 2 * rest * piece * i128::from(b)
+            + piece * piece * i128::from(c);
+        narrow(sum / (PIECES * PIECES))
+    };
+    Position {
+        x: mix(from.x, control.x, toward.x),
+        y: mix(from.y, control.y, toward.y),
+    }
+}
+
+fn narrow(metres: i128) -> i64 {
+    i64::try_from(metres).unwrap_or(if metres < 0 { i64::MIN } else { i64::MAX })
+}
+
+// Whether a straight piece comes within the zone, hole of a ring left out.
+fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
+    // Fixed point, in 2^20ths of the piece, keeps the products small.
+    const ONE: i128 = 1 << 20;
+    let (dx, dy) = (
+        i128::from(b.x) - i128::from(a.x),
+        i128::from(b.y) - i128::from(a.y),
+    );
+    let (cx, cy) = (
+        i128::from(centre.x) - i128::from(a.x),
+        i128::from(centre.y) - i128::from(a.y),
+    );
+    // Saturating, and scaled down when long: no distance stops the program.
+    let length = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
+    let dot = cx.saturating_mul(dx).saturating_add(cy.saturating_mul(dy));
+    let along = if length < ONE * ONE {
+        (dot.saturating_mul(ONE)).checked_div(length).unwrap_or(0)
+    } else {
+        dot / (length / ONE)
+    };
+    let along = along.clamp(0, ONE);
+    let nearest = Position {
+        x: narrow(i128::from(a.x) + dx * along / ONE),
+        y: narrow(i128::from(a.y) + dy * along / ONE),
+    };
+    let farthest = distance(a, centre).max(distance(b, centre));
+    distance(nearest, centre) <= zone.outer && farthest >= zone.inner
+}
+
+// In a straight line, in whole metres.
+pub(super) fn distance(from: Position, to: Position) -> u64 {
+    let square = |from: i64, to: i64| u128::from(from.abs_diff(to)).pow(2);
+    let sum = square(from.x, to.x).saturating_add(square(from.y, to.y));
+    u64::try_from(sum.isqrt()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests;

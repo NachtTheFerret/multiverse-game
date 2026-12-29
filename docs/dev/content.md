@@ -61,6 +61,13 @@ wins over `metres`. A place (`[[entity]]`) is open unless it says `access = "clo
 with an optional length (`metres`), a fixed time (`seconds`, a portal) and the same access keys.
 A ship whose `going` is shut to it stays where it is.
 
+## Zones
+
+A `[[zone]]` lies `around` an entity, up to `outer` kilometres (from `inner` for a ring), and
+keeps `pace` percent of a ship's speed; 0 lets no one through, and the ship curves round it or
+stays. `eased_by` names a number of the ship that takes that percent off the slowing. It is there
+from `starts` (days), for `lasts` days, again `every` so many days.
+
 ## Orbits
 
 A body with `orbit` turns around another, which may itself turn: a moon follows its planet.

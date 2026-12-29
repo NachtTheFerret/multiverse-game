@@ -294,12 +294,12 @@ fn keeps_a_trip_through_a_photo() {
     region
         .set_out(&catalog, ship, to, GameTime::START)
         .expect("a free way");
-    let trip = region.trip(ship).copied();
+    let trip = region.trip(ship).cloned();
 
     let loaded = load(&take(&world)).expect("a photo");
 
     let kept = loaded.region(RegionId::default()).expect("the region");
-    assert_eq!(kept.trip(ship).copied(), trip);
+    assert_eq!(kept.trip(ship).cloned(), trip);
 }
 
 #[test]
@@ -581,7 +581,15 @@ fn never_makes_one_of_a_shut_group_or_of_a_ways_end() {
         crew("second", "[[way]]\nbetween = [\"second\", \"west\"]\n"),
     ];
 
-    for crews in [shut, joined] {
+    let stormy = [
+        crew("first", ""),
+        crew(
+            "second",
+            "[[zone]]\naround = \"second\"\nouter = 10\npace = 50\n",
+        ),
+    ];
+
+    for crews in [shut, joined, stormy] {
         let mut played = Played::with(&crews.concat());
         played.beat(1);
         let second = played.region.entity(played.id("second")).expect("known");
@@ -612,4 +620,237 @@ fn can_turn_back_to_a_group_that_merged_behind_it() {
         .entity(from.expect("left a place"))
         .expect("known");
     assert_eq!(kept.ended_at, None);
+}
+
+// A zone around the star, on the straight line between the two ports.
+fn around_star(zone: &str) -> Played {
+    Played::with(&format!("[[zone]]\naround = \"star\"\n{zone}\n"))
+}
+
+// The nearest the ship comes to the star, in kilometres, an hour at a time.
+fn nearest(played: &Played, lasts: u64) -> u64 {
+    let ship = played.id("ship");
+    let at = |seconds| {
+        let at = GameTime::from_seconds(seconds);
+        let found = played.region.position(ship, at).expect("known");
+        (found.x.unsigned_abs().pow(2) + found.y.unsigned_abs().pow(2)).isqrt() / 1_000
+    };
+    (0..=lasts).step_by(3_600).map(at).min().expect("a trip")
+}
+
+const HOUR: u64 = 3_600;
+
+#[test]
+fn is_slowed_where_a_zone_slows() {
+    let mut played = around_star("outer = 30000\npace = 50");
+
+    let lasts = played.send("ship", "east", 0).expect("slowly");
+
+    // 60 000 km at half speed: sixty hours more, to the size of a piece of the path.
+    let more = lasts - CROSSING;
+    assert!(more.abs_diff(60 * HOUR) < 2 * HOUR, "{more}");
+    assert!(
+        played.x("ship", CROSSING / 2) < 0,
+        "behind where it would be"
+    );
+}
+
+#[test]
+fn is_slowed_less_by_what_eases_the_zone() {
+    let mut played = around_star("outer = 30000\npace = 50\neased_by = \"speed\"");
+
+    // The speed of the ship is far past a hundred: it takes all the slowing off.
+    let lasts = played.send("ship", "east", 0).expect("eased");
+
+    assert!(lasts.abs_diff(CROSSING) < HOUR, "{lasts}");
+}
+
+#[test]
+fn curves_around_what_lets_no_one_through() {
+    let mut played = around_star("outer = 30000\npace = 0");
+
+    let lasts = played.send("ship", "east", 0).expect("round it");
+
+    assert!(lasts > CROSSING, "{lasts}");
+    // A gentle curve: clear of the zone, and not far from it.
+    let nearest = nearest(&played, lasts);
+    assert!((30_000..45_000).contains(&nearest), "{nearest}");
+    played.beat(1 + lasts / SECONDS_PER_DAY);
+    assert_eq!(played.place_of("ship"), Some(played.id("east")));
+}
+
+#[test]
+fn stays_when_no_curve_goes_through() {
+    // A ring around the destination, the ship outside it.
+    let mut ringed =
+        Played::with("[[zone]]\naround = \"east\"\ninner = 60000\nouter = 80000\npace = 0\n");
+    let mut inside = around_star("outer = 130000\npace = 0");
+    let (ship, west) = (ringed.id("ship"), ringed.id("west"));
+    let east = ringed.id("east");
+
+    assert_eq!(
+        ringed.send("ship", "east", 0),
+        Err(EntityError::NoWay(east))
+    );
+    assert_eq!(ringed.place_of("ship"), Some(west));
+    assert_eq!(ringed.region.trip(ship), None);
+    // Both ports are in it: it may get out, not end there.
+    assert!(inside.send("ship", "east", 0).is_err());
+}
+
+#[test]
+fn takes_a_storm_into_account_only_while_it_is_there() {
+    let storm = |starts| format!("outer = 30000\npace = 0\nstarts = {starts}\nlasts = 3");
+    // The ship is at the star on the fifth day.
+    let mut before = around_star(&storm(0));
+    let mut during = around_star(&storm(4));
+
+    assert!(before.send("ship", "east", 0).expect("over by then") < CROSSING + HOUR);
+    assert!(during.send("ship", "east", 0).expect("round it") > CROSSING + HOUR);
+}
+
+#[test]
+fn gets_out_of_what_it_is_caught_in() {
+    let mut played = around_star("outer = 120500\npace = 0");
+    let far = "[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 200000, angle = 180 }\n";
+    let mut out = Played::with(&format!(
+        "{far}[[zone]]\naround = \"star\"\nouter = 130000\npace = 0\n"
+    ));
+
+    out.send("ship", "far", 0).expect("away from it");
+    assert!(played.send("ship", "east", 0).is_err());
+}
+
+#[test]
+fn never_ends_inside_a_zone_that_moves_with_its_destination() {
+    let mut played = Played::with("[[zone]]\naround = \"planet\"\nouter = 20000\npace = 0\n");
+    let planet = played.id("planet");
+
+    assert_eq!(
+        played.send("ship", "planet", 0),
+        Err(EntityError::NoWay(planet))
+    );
+}
+
+// A rock crosses the straight line while the ship does: where it is at departure says nothing.
+#[test]
+fn reads_a_moving_zone_where_it_is_when_it_gets_there() {
+    let rock = |angle: u32| {
+        format!(
+            "[[entity]]\nname = \"rock\"\nprofile = \"place\"\norbit = {{ around = \"star\", distance = 60000, days = 20, angle = {angle} }}\n\
+             [[zone]]\naround = \"rock\"\nouter = 15000\npace = 0\n"
+        )
+    };
+    // The ship is 60 000 km before the star on the third day, when the rock at 180° began.
+    let mut there_at_departure = Played::with(&rock(180));
+    let mut there_on_the_way = Played::with(&rock(126));
+
+    let clear = there_at_departure
+        .send("ship", "east", 0)
+        .expect("gone by then");
+    let round = there_on_the_way.send("ship", "east", 0).expect("round it");
+
+    assert!(clear < CROSSING + HOUR, "{clear}");
+    assert!(round > CROSSING + HOUR, "{round}");
+}
+
+#[test]
+fn keeps_the_slowest_of_two_zones_and_is_never_eased_through_a_wall() {
+    let zones = "outer = 30000\npace = 25\n[[zone]]\naround = \"star\"\nouter = 30000\npace = 50";
+    let mut slowed = around_star(zones);
+    let mut walled = around_star("outer = 30000\npace = 0\neased_by = \"speed\"");
+
+    let lasts = slowed.send("ship", "east", 0).expect("slowly");
+    // 60 000 km at a quarter of the speed: 180 hours more.
+    assert!(
+        (lasts - CROSSING).abs_diff(180 * HOUR) < 6 * HOUR,
+        "{lasts}"
+    );
+    let lasts = walled.send("ship", "east", 0).expect("round it");
+    assert!(lasts > CROSSING + HOUR, "{lasts}");
+}
+
+#[test]
+fn does_not_cross_a_zone_it_was_at_the_edge_of() {
+    // The west port is just inside: it may not cut through the middle to the other side.
+    let mut played = Played::with(
+        "[[zone]]\naround = \"star\"\nouter = 120500\npace = 0\n\
+         [[entity]]\nname = \"beyond\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 200000 }\n",
+    );
+
+    let found = played.send("ship", "beyond", 0);
+
+    if let Ok(lasts) = found {
+        assert!(
+            nearest(&played, lasts) >= 119_000,
+            "{}",
+            nearest(&played, lasts)
+        );
+    }
+}
+
+#[test]
+fn keeps_zones_and_the_curve_through_a_photo() {
+    let file = parse(
+        &[
+            &world(),
+            "[[zone]]\naround = \"star\"\nouter = 30000\npace = 0\n",
+        ]
+        .concat(),
+    )
+    .expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut world = World::new(1);
+    let region = world.region_mut(RegionId::default());
+    populate(&file, &catalog, region, GameTime::START).expect("a sound world");
+    let id = |region: &Region, name: &str| {
+        let mut all = region.entities();
+        all.find(|e| e.name.as_deref() == Some(name))
+            .expect("named")
+            .id
+    };
+    let (ship, east, star) = (id(region, "ship"), id(region, "east"), id(region, "star"));
+    region
+        .set_out(&catalog, ship, east, GameTime::START)
+        .expect("round it");
+    let (trip, zones) = (region.trip(ship).cloned(), region.zones(star).to_vec());
+
+    let loaded = load(&take(&world)).expect("a photo");
+
+    let kept = loaded.region(RegionId::default()).expect("the region");
+    assert!(!trip.as_ref().expect("under way").legs.is_empty());
+    assert_eq!(
+        (kept.trip(ship).cloned(), kept.zones(star)),
+        (trip, &zones[..])
+    );
+}
+
+// Both sides of the wall go through, but the north one is slowed: the south one is taken.
+#[test]
+fn takes_the_quicker_side_round_a_wall() {
+    let north = "[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 45000, angle = 90 }\n\
+                 [[zone]]\naround = \"cloud\"\nouter = 20000\npace = 10\n";
+    let mut played = Played::with(&format!(
+        "[[zone]]\naround = \"star\"\nouter = 30000\npace = 0\n{north}"
+    ));
+
+    let lasts = played.send("ship", "east", 0).expect("round it");
+
+    let ship = played.id("ship");
+    let at = GameTime::from_seconds(lasts / 2);
+    let middle = played.region.position(ship, at).expect("known");
+    assert!(middle.y < -20_000_000, "{}", middle.y);
+}
+
+// The storm it left in stops, then comes back on it: it is not let through a second time.
+#[test]
+fn is_not_let_through_a_storm_that_comes_back_on_it() {
+    let storm = "[[zone]]\naround = \"west\"\nouter = 100000\npace = 0\nlasts = 1\nevery = 2\n";
+    let mut played = Played::with(storm);
+    let east = played.id("east");
+
+    assert_eq!(
+        played.send("ship", "east", 0),
+        Err(EntityError::NoWay(east))
+    );
 }
