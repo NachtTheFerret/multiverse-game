@@ -282,10 +282,15 @@ impl Region {
                 self.effects.remove(&(target, effect));
             }
             Deed::AddProfile { profile, degree } => {
+                // Who gave it is who gave it first: one already there keeps what it had.
+                let had = self.profiles.get(&(target, profile));
+                let held = had.is_some_and(|had| had.until.is_none());
                 self.add_profile_at(catalog, target, profile, degree, now)?;
                 let origin = self.facts.get(&fact).map(|fact| fact.actor_id);
-                if let Some(added) = self.profiles.get_mut(&(target, profile)) {
-                    added.origin_id = added.origin_id.or(origin);
+                if let Some(added) = self.profiles.get_mut(&(target, profile))
+                    && !held
+                {
+                    added.origin_id = origin;
                 }
             }
             Deed::RemoveProfile { profile } => {

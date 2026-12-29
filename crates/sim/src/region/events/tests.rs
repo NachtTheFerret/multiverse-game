@@ -182,4 +182,37 @@ fn only_raises_the_degree_on_a_second_bite_and_keeps_the_first_biter() {
 
     let first = Some(id(90));
     assert_eq!(seen, [(40, first), (40, first), (70, first)]);
+
+    // After a cure, the next bite starts over.
+    let cure = Deed::RemoveProfile { profile: id(2) };
+    let again = Deed::AddProfile {
+        profile: id(2),
+        degree: 10,
+    };
+    for deed in [cure, again] {
+        region
+            .deed(&catalog, id(8), actor, deed, GameTime::START)
+            .expect("a sound deed");
+    }
+    let added = &region.profiles[&(actor, id(2))];
+    assert_eq!((added.degree, added.origin_id), (10, Some(id(80))));
+}
+
+#[test]
+fn names_nobody_for_a_profile_that_was_there_before_the_first_bite() {
+    let (catalog, mut region) = waiting();
+    let actor = region.entities().next().expect("one").id;
+    region
+        .add_profile_at(&catalog, actor, id(2), 100, GameTime::START)
+        .expect("a known profile");
+    let deed = Deed::AddProfile {
+        profile: id(2),
+        degree: 100,
+    };
+
+    region
+        .deed(&catalog, id(9), actor, deed, GameTime::START)
+        .expect("a sound deed");
+
+    assert_eq!(region.profiles[&(actor, id(2))].origin_id, None);
 }
