@@ -251,6 +251,10 @@ impl Region {
             }
         };
         for target in targets {
+            // Nothing is written yet on many people at once: their parts would not follow.
+            if self.groups.contains_key(&target) {
+                continue;
+            }
             // Among those present, what does not concern one is not done to it.
             if action.on == Target::Present && !self.concerns(catalog, target, action.deed)? {
                 continue;

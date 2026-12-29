@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{
-    Carrier, Condition, Effect, Modifier, Profile, ProfileType, TagMode, Target, Test, Trigger,
+    Action, Carrier, Condition, Deed, Effect, Modifier, Profile, ProfileType, TagMode, Target,
+    Test, Trigger,
 };
 use crate::id::RegionId;
 use crate::region::entity::OwnValue;
@@ -86,6 +87,8 @@ fn catalog() -> Catalog {
 }
 
 fn catalog_with(effects: Vec<Effect>) -> Catalog {
+    // An effect that does something comes with the outburst; the others are put by hand.
+    let acts = effects.iter().any(|effect| !effect.actions.is_empty());
     let trigger = Trigger {
         id: id(1),
         name: "outburst".to_owned(),
@@ -99,6 +102,11 @@ fn catalog_with(effects: Vec<Effect>) -> Catalog {
         chance: 10_000,
         cooldown: SECONDS_PER_DAY,
     };
+    let brought = effects
+        .iter()
+        .map(|effect| effect.id)
+        .filter(|_| acts)
+        .collect();
     Catalog::new(Rows {
         properties: vec![
             property(ANGER, PropertyKind::Bar),
@@ -115,6 +123,7 @@ fn catalog_with(effects: Vec<Effect>) -> Catalog {
             profile(PERSON, None),
             Profile {
                 parent_id: Some(id(PERSON)),
+                effects: brought,
                 ..profile(OUTBURST, Some(id(1)))
             },
         ],
@@ -383,4 +392,48 @@ fn keeps_groups_and_their_parts_through_a_save() {
         loaded.parts(group, id(ANGER)).collect::<Vec<_>>(),
         region.parts(group, id(ANGER)).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn leaves_a_group_out_of_what_an_act_does_to_those_present() {
+    let soothing = Effect {
+        id: id(1),
+        name: "soothing".to_owned(),
+        exclusive_family: None,
+        strength: 1,
+        duration: None,
+        tag_mode: TagMode::All,
+        tags: Default::default(),
+        modifiers: Vec::new(),
+        actions: vec![Action {
+            on: Target::Present,
+            with_tag: None,
+            deed: Deed::Change {
+                property: id(ANGER),
+                amount: points(-10),
+                lasting: false,
+            },
+            wears: None,
+        }],
+    };
+    let (mut region, _, group) = group(100);
+    let catalog = catalog_with(vec![soothing]);
+    let person = born(&mut region, &catalog);
+    let place = born(&mut region, &catalog);
+    for entity in [group, person] {
+        region.set_location(entity, Some(place)).expect("a place");
+        let own = OwnValue {
+            base: None,
+            value: points(40),
+        };
+        region.values.insert((entity, id(ANGER)), own);
+    }
+
+    for day in 1..=2 {
+        let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+        region.beat(&catalog, now, 1).expect("a sound region");
+    }
+
+    assert!(region.values[&(person, id(ANGER))].value <= points(30));
+    assert_eq!(region.values[&(group, id(ANGER))].value, points(40));
 }

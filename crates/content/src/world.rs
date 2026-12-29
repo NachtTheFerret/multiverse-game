@@ -122,16 +122,18 @@ fn group(
         for (property, written) in &entry.spread {
             let row = catalog.properties().find(|p| &p.name == property);
             let row = row.ok_or_else(|| unknown(entry, "property", property))?;
-            let segments = written
-                .iter()
-                .map(|(segment, &count)| {
-                    let parsed = segment.parse().map_err(|_| ContentError::Segment {
-                        name: entry.name.clone(),
-                        segment: segment.clone(),
-                    })?;
-                    Ok((parsed, count))
-                })
-                .collect::<Result<BTreeMap<i8, u32>, ContentError>>()?;
+            let mut segments = BTreeMap::new();
+            for (segment, &count) in written {
+                let refused = || ContentError::Segment {
+                    name: entry.name.clone(),
+                    segment: segment.clone(),
+                };
+                let parsed: i8 = segment.parse().map_err(|_| refused())?;
+                // `1` and `+1` are one segment: the second would take the place of the first.
+                if segments.insert(parsed, count).is_some() {
+                    return Err(refused());
+                }
+            }
             draft
                 .spread(catalog, id, row.id, &segments)
                 .map_err(|source| refused(entry, source))?;

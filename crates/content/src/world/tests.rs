@@ -126,14 +126,21 @@ fn refuses_what_only_a_group_says_on_one_person() {
 }
 
 #[test]
-fn refuses_a_segment_that_is_not_a_number() {
-    let written = "[[entity]]\nname = \"Zed\"\nprofile = \"Humain\"\nheadcount = 5\n\
-        spread = { \"Colère\" = { \"calm\" = 1 } }\n";
+fn refuses_a_segment_that_is_not_a_number_or_is_written_twice() {
+    for (written, wrong) in [
+        ("{ \"calm\" = 1 }", "calm"),
+        ("{ \"+1\" = 1, \"1\" = 2 }", "1"),
+    ] {
+        let text = format!(
+            "[[entity]]\nname = \"Zed\"\nprofile = \"Humain\"\nheadcount = 5\n\
+             spread = {{ \"Colère\" = {written} }}\n"
+        );
 
-    let (refused, ..) = with_a_group(written);
+        let (refused, ..) = with_a_group(&text);
 
-    assert!(
-        matches!(&refused, Err(ContentError::Segment { segment, .. }) if segment == "calm"),
-        "{refused:?}"
-    );
+        assert!(
+            matches!(&refused, Err(ContentError::Segment { segment, .. }) if segment == wrong),
+            "{refused:?}"
+        );
+    }
 }

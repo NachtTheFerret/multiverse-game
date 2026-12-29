@@ -62,8 +62,8 @@ pub enum ContentError {
     /// An entity that is not a group says what only a group says.
     #[error("entity `{0}`: only a group, with a `headcount`, has `parent` or `spread`")]
     NotAGroup(String),
-    /// A segment of temperament not written as a whole number.
-    #[error("entity `{name}`: `{segment}` is not a segment")]
+    /// A segment of temperament not written as a whole number, or written twice.
+    #[error("entity `{name}`: `{segment}` is not a segment, or is written twice")]
     Segment {
         /// The entity.
         name: String,
