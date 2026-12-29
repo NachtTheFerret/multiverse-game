@@ -1,0 +1,85 @@
+//! The beat of a region, once a day: links are read on the values of the day before, effects
+//! that are over end, then every value takes one step towards its target.
+
+use super::entity::OwnValue;
+use super::{EntityError, Region};
+use crate::catalog::records::PropertyKind;
+use crate::catalog::{Catalog, Limits};
+use crate::time::GameTime;
+use crate::value::Value;
+
+impl Region {
+    /// Computes one day, at `now`.
+    pub fn beat(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        // Effects end first: one that is over weighs nothing on this day.
+        self.end_effects(now);
+        let mut moves = Vec::new();
+        // Every target is found before any value moves, so the order of the entities says nothing
+        // and a reaction comes one day later at the earliest.
+        for entity in self.entities.values() {
+            for property in catalog.properties() {
+                if !catalog.concerns(entity.birth_profile_id, property.id) {
+                    continue;
+                }
+                let key = (entity.id, property.id);
+                let pushes = self.pushes(catalog, entity.id, property.id)?;
+                if pushes.is_empty() && !self.values.contains_key(&key) {
+                    continue;
+                }
+                let found = self.resolve(catalog, entity.id, property.id)?;
+                let target = pushes
+                    .iter()
+                    .fold(found.rest, |sum, push| sum.plus(push.amount))
+                    // Not the limits of the moment: an effect that narrows them changes what is
+                    // read, never what is stored.
+                    .clamp(found.reach.0, found.reach.1);
+                let next = step(catalog, property.kind, found.moment, target, found.limits);
+                moves.push((key, next, found.rest));
+            }
+        }
+        for (key, next, rest) in moves {
+            let base = self.values.get(&key).and_then(|own| own.base);
+            let before = self.values.get(&key).map(|own| own.value);
+            // A value is only kept when it differs from the resting one.
+            let kept = (base.is_some() || next != rest).then_some(next);
+            if before == kept {
+                continue;
+            }
+            match kept {
+                Some(value) => self.values.insert(key, OwnValue { base, value }),
+                None => self.values.remove(&key),
+            };
+            self.saved = false;
+        }
+        Ok(())
+    }
+}
+
+// One day towards the target. A bar leaving zero slows down the further it is; a slow bar is
+// slowed both ways.
+fn step(
+    catalog: &Catalog,
+    kind: PropertyKind,
+    from: Value,
+    target: Value,
+    limits: Limits,
+) -> Value {
+    let gap = target.minus(from).thousandths();
+    let now = from.thousandths();
+    let slowed = match kind {
+        PropertyKind::Number => false,
+        PropertyKind::SlowBar => true,
+        PropertyKind::Bar => now == 0 || now.signum() == gap.signum(),
+    };
+    let mut speed = limits.speed.thousandths();
+    if let Some(rules) = catalog.rules().filter(|_| slowed) {
+        let resistance = rules.resistance.thousandths();
+        // Wider than a value, so that the product cannot overflow before the division.
+        let kept = i128::from(speed) * i128::from(resistance - now.abs()) / i128::from(resistance);
+        speed = i64::try_from(kept).expect("less than the speed");
+    }
+    from.plus(Value::from_thousandths(gap.clamp(-speed, speed)))
+}
+
+#[cfg(test)]
+mod tests;

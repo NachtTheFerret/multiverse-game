@@ -10,7 +10,10 @@ use crate::value::Value;
 
 pub mod records;
 
-use records::{Effect, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Tag};
+use records::{
+    Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Rules,
+    Scope, Tag,
+};
 
 const BAR_LIMIT: i64 = 100_000;
 // A thousand billion points: far past any sense, and no sum of them overflows.
@@ -63,6 +66,17 @@ pub enum CatalogError {
     /// An effect that lasts no time.
     #[error("effect `{0}` lasts no time")]
     NoTime(String),
+    /// World settings that values cannot follow.
+    #[error("the rules of the world: {0}")]
+    Rules(&'static str),
+    /// A link that cannot be followed.
+    #[error("link `{name}`: {reason}")]
+    Link {
+        /// The link.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// A profile type needs exactly one profile without a parent: its default values.
     #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
     Roots {
@@ -101,6 +115,8 @@ pub struct Catalog {
     families: BTreeMap<Id<ProfileFamily>, ProfileFamily>,
     profiles: BTreeMap<Id<Profile>, Profile>,
     effects: BTreeMap<Id<Effect>, Effect>,
+    links: BTreeMap<Id<Link>, Link>,
+    rules: Option<Rules>,
 }
 
 /// The rows of a catalogue, not checked yet.
@@ -118,6 +134,10 @@ pub struct Rows {
     pub profiles: Vec<Profile>,
     /// The effects.
     pub effects: Vec<Effect>,
+    /// The links.
+    pub links: Vec<Link>,
+    /// The world settings. Without them nothing moves, so links are refused.
+    pub rules: Option<Rules>,
 }
 
 fn table<T>(
@@ -147,12 +167,15 @@ impl Catalog {
             families: table(rows.families, "profile family", |row| (row.id, &row.name))?,
             profiles: table(rows.profiles, "profile", |row| (row.id, &row.name))?,
             effects: table(rows.effects, "effect", |row| (row.id, &row.name))?,
+            links: table(rows.links, "link", |row| (row.id, &row.name))?,
+            rules: rows.rules,
         };
         catalog.check_properties()?;
         catalog.check_references()?;
         catalog.check_trees()?;
         catalog.check_values()?;
         catalog.check_effects()?;
+        catalog.check_links()?;
         Ok(catalog)
     }
 
@@ -189,6 +212,16 @@ impl Catalog {
     /// The effect with that identifier.
     pub fn effect(&self, id: Id<Effect>) -> Option<&Effect> {
         self.effects.get(&id)
+    }
+
+    /// The links, by identifier.
+    pub fn links(&self) -> impl Iterator<Item = &Link> {
+        self.links.values()
+    }
+
+    /// The settings of the world, if the content gives them.
+    pub fn rules(&self) -> Option<&Rules> {
+        self.rules.as_ref()
     }
 
     /// The property with that identifier.
@@ -399,6 +432,50 @@ impl Catalog {
                     name: profile.name.clone(),
                     table: "effect",
                 });
+            }
+        }
+        Ok(())
+    }
+
+    fn check_links(&self) -> Result<(), CatalogError> {
+        if let Some(rules) = &self.rules {
+            let [first, second, third, fourth] = rules.levels;
+            if !(Value::ZERO < first && first < second && second < third && third < fourth) {
+                return Err(CatalogError::Rules("levels must rise from above zero"));
+            }
+            if rules.resistance.thousandths() <= BAR_LIMIT {
+                return Err(CatalogError::Rules("the resistance must be above 100"));
+            }
+        }
+        for link in self.links.values() {
+            if self.rules.is_none() {
+                return Err(CatalogError::Rules("links need the rules of the world"));
+            }
+            let properties = [
+                Some(link.intensity_property_id),
+                link.sensitivity_property_id,
+                Some(link.changed_property_id),
+            ];
+            let mut named = properties.into_iter().flatten();
+            if !named.all(|id| self.properties.contains_key(&id)) {
+                return Err(CatalogError::Unknown {
+                    name: link.name.clone(),
+                    table: "property",
+                });
+            }
+            let refuse = |reason| {
+                Err(CatalogError::Link {
+                    name: link.name.clone(),
+                    reason,
+                })
+            };
+            if link.coefficient.thousandths().unsigned_abs() > LARGEST_MODIFIER {
+                return refuse("this coefficient is too large");
+            }
+            let copy = link.scope == Scope::Contents
+                && link.intensity_property_id == link.changed_property_id;
+            if link.replaces_copy && !copy {
+                return refuse("only a link to the same property of the contents replaces a copy");
             }
         }
         Ok(())

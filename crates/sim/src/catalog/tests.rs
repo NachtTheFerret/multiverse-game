@@ -1,5 +1,6 @@
 use super::*;
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
+use crate::catalog::records::{Link, Rules, Scope};
 use crate::id::RegionId;
 
 fn id<T>(counter: u64) -> Id<T> {
@@ -325,5 +326,85 @@ fn refuses_a_value_for_a_property_the_type_does_not_have() {
             profile: "elf".to_owned(),
             property: "piety".to_owned()
         })
+    );
+}
+
+fn linked(change: impl FnOnce(&mut Link)) -> Rows {
+    let mut link = Link {
+        id: id(1),
+        name: "pull".to_owned(),
+        intensity_property_id: id(1),
+        sensitivity_property_id: None,
+        changed_property_id: id(1),
+        coefficient: points(5),
+        scope: Scope::Contents,
+        replaces_copy: false,
+    };
+    change(&mut link);
+    Rows {
+        rules: Some(sound_rules()),
+        links: vec![link],
+        ..rows()
+    }
+}
+
+fn sound_rules() -> Rules {
+    Rules {
+        levels: [points(16), points(46), points(71), points(89)],
+        resistance: points(125),
+        reactions: [0; 9],
+        max_intensity: 4,
+        max_sensitivity: 2,
+    }
+}
+
+fn refusal(rows: Rows) -> String {
+    Catalog::new(rows).expect_err("refused").to_string()
+}
+
+#[test]
+fn refuses_rules_that_values_cannot_follow() {
+    let mut falling = linked(|_| {});
+    falling.rules = Some(Rules {
+        levels: [points(16), points(16), points(71), points(89)],
+        ..sound_rules()
+    });
+    let mut weak = linked(|_| {});
+    weak.rules = Some(Rules {
+        resistance: points(100),
+        ..sound_rules()
+    });
+    let mut none = linked(|_| {});
+    none.rules = None;
+
+    assert_eq!(
+        [refusal(falling), refusal(weak), refusal(none)],
+        [
+            "the rules of the world: levels must rise from above zero",
+            "the rules of the world: the resistance must be above 100",
+            "the rules of the world: links need the rules of the world",
+        ]
+    );
+}
+
+#[test]
+fn refuses_a_link_it_cannot_follow() {
+    let unknown = linked(|link| link.changed_property_id = id(9));
+    let huge = linked(|link| link.coefficient = points(9_000_000_000_000));
+    let copy = linked(|link| {
+        link.replaces_copy = true;
+        link.scope = Scope::Contacts;
+    });
+
+    assert!(matches!(
+        Catalog::new(unknown),
+        Err(CatalogError::Unknown { .. })
+    ));
+    assert_eq!(
+        [refusal(huge), refusal(copy)],
+        [
+            "link `pull`: this coefficient is too large",
+            "link `pull`: only a link to the same property of the contents replaces a copy",
+        ]
     );
 }

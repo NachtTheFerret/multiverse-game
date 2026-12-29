@@ -235,3 +235,55 @@ pub struct Effect {
     /// What it does.
     pub modifiers: Vec<Modifier>,
 }
+
+/// Where a link reads its intensity, seen from the entity it pushes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// The entity itself.
+    #[serde(rename = "self")]
+    Itself,
+    /// The nearest thing it lives in, else is in, that has the property.
+    Contents,
+    /// The others at the same place.
+    Contacts,
+    /// What lives in it or is in it.
+    Container,
+}
+
+/// One property pushing another, day after day.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Link {
+    /// Its identifier.
+    pub id: Id<Link>,
+    /// The name shown.
+    pub name: String,
+    /// The property of the source that gives the intensity.
+    pub intensity_property_id: Id<Property>,
+    /// The property of the pushed entity that makes it react more or less.
+    pub sensitivity_property_id: Option<Id<Property>>,
+    /// The property pushed.
+    pub changed_property_id: Id<Property>,
+    /// The points pushed for one level of a bar, or one reference of a number.
+    pub coefficient: Value,
+    /// Where the source is.
+    pub scope: Scope,
+    /// Whether the pushed entity then stops copying this value from where it lives.
+    pub replaces_copy: bool,
+}
+
+/// The settings of the whole world that values follow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rules {
+    /// Where the levels 1 to 4 of a bar start, in order.
+    pub levels: [Value; 4],
+    /// A bar moving away from zero keeps `(resistance - size) / resistance` of its speed.
+    pub resistance: Value,
+    /// How strongly one reacts for each segment of a bar, from -4 to 4, in thousandths.
+    /// Zero ignores the source, a negative one turns the push around.
+    pub reactions: [i64; 9],
+    /// The most a source weighs, in levels or references.
+    pub max_intensity: u8,
+    /// The most a number makes one react, in references.
+    pub max_sensitivity: u8,
+}

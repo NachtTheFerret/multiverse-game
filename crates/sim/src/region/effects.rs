@@ -39,12 +39,12 @@ pub enum EffectStatus {
 }
 
 /// An effect an entity has. The same effect from two sources counts once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveEffect {
     /// The effect.
     pub effect: Id<Effect>,
-    /// Where it comes from.
-    pub source: EffectSource,
+    /// Everyone who gives it, the one that sets its degree first.
+    pub sources: Vec<EffectSource>,
     /// How strongly it applies, from 0 to 100.
     pub degree: u8,
     /// Since when.
@@ -54,12 +54,12 @@ pub struct ActiveEffect {
 }
 
 /// What one effect does to one property, at its degree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Applied {
     /// The effect.
     pub effect: Id<Effect>,
-    /// Where it comes from.
-    pub source: EffectSource,
+    /// Everyone who gives it, the one that sets its degree first.
+    pub sources: Vec<EffectSource>,
     /// The points it adds.
     pub add: Value,
     /// The percentage it adds, in ten-thousandths.
@@ -91,16 +91,20 @@ impl Region {
     ) -> Result<Vec<ActiveEffect>, EntityError> {
         let mut found = BTreeMap::new();
         let mut gain = |effect, source, degree, since| {
-            let had = found.get(&effect).map(|had: &ActiveEffect| had.degree);
-            if had.is_none_or(|had| degree > had) {
-                let active = ActiveEffect {
-                    effect,
-                    source,
-                    degree,
-                    since,
-                    status: EffectStatus::Counted,
-                };
-                found.insert(effect, active);
+            let had = found.entry(effect).or_insert_with(|| ActiveEffect {
+                effect,
+                sources: Vec::new(),
+                degree,
+                since,
+                status: EffectStatus::Counted,
+            });
+            if degree > had.degree {
+                had.degree = degree;
+                had.since = since;
+                had.sources.insert(0, source);
+            } else if !had.sources.contains(&source) {
+                // A parent profile can be reached twice.
+                had.sources.push(source);
             }
         };
         for profile in catalog.lineage(entity.birth_profile_id) {
@@ -161,7 +165,7 @@ fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect
         .map(|active| active.effect)
         .collect();
     if !weaker.is_empty() {
-        found.copy_from_slice(&fitting);
+        found.clone_from_slice(&fitting);
         cut_and_rank(catalog, found, &weaker);
     }
 }
@@ -331,7 +335,7 @@ pub(super) fn modify(
         if touches {
             applied.push(Applied {
                 effect: active.effect,
-                source: active.source,
+                sources: active.sources.clone(),
                 add,
                 percent,
                 min,

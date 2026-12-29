@@ -142,7 +142,7 @@ async fn lets_a_stored_type_gain_a_property_and_never_lose_one(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = false)]
-async fn gives_back_effects_and_the_profiles_that_carry_them(pool: PgPool) {
+async fn gives_back_effects_links_and_world_rules(pool: PgPool) {
     ready(&pool).await;
     let extra = r#"
 [[effect]]
@@ -160,6 +160,29 @@ name = "Nain"
 type = "personnage"
 parent = "Personnage"
 effects = ["Essai"]
+
+[rules]
+levels = [16, 46, 71, 89]
+resistance = 125
+reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
+max_intensity = 4
+max_sensitivity = 2
+
+[[link]]
+name = "Essai"
+from = "Piété"
+to = "Colère"
+sensitivity = "Volonté"
+coefficient = -5
+scope = "contents"
+
+[[link]]
+name = "Essai copie"
+from = "Piété"
+to = "Piété"
+coefficient = 10
+scope = "contents"
+replaces_copy = true
 "#;
 
     import(&pool, &trial_with(extra))
@@ -173,4 +196,15 @@ effects = ["Essai"]
     let written = content::compile::compile(&trial_with(extra), &mut Default::default());
     assert_eq!(stored, written.expect("a sound catalogue"));
     assert_eq!(again, Imported::default());
+
+    let other = extra
+        .replace("coefficient = -5", "coefficient = 5")
+        .replace("resistance = 125", "resistance = 150");
+    let changed = import(&pool, &trial_with(&other)).await;
+
+    assert!(
+        matches!(&changed, Err(StoreError::Changed(names))
+            if names == &["link Essai".to_owned(), "the rules of the world".to_owned()]),
+        "{changed:?}"
+    );
 }

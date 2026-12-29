@@ -72,6 +72,8 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
             reference: points(10),
         }],
         effects: vec![],
+        links: vec![],
+        rules: None,
         tags: vec![tag(ALIVE, "alive"), tag(UNDEAD, "undead")],
         types: vec![
             ProfileType {

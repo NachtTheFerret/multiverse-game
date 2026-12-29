@@ -4,7 +4,7 @@
 use super::effects::{self, Applied};
 use super::entity::Entity;
 use super::{EntityError, Region};
-use crate::catalog::records::{Profile, Property};
+use crate::catalog::records::{Link, Profile, Property, Scope};
 use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
 use crate::value::Value;
@@ -124,7 +124,13 @@ impl Region {
             return Ok(value);
         }
 
-        let mut next = entity.lives_in_id;
+        let kind = |link: &Link| {
+            link.replaces_copy
+                && link.scope == Scope::Contents
+                && link.intensity_property_id == property
+                && link.changed_property_id == property
+        };
+        let mut next = entity.lives_in_id.filter(|_| !catalog.links().any(kind));
         while let Some(id) = next {
             let home = self.entity(id)?;
             let own = self.own_base(id, property);

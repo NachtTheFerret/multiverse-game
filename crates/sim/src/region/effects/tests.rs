@@ -128,6 +128,8 @@ fn rows() -> Rows {
             properties: [id(AGILITY), id(ANGER)].into(),
         }],
         families: Vec::new(),
+        links: Vec::new(),
+        rules: None,
         profiles: vec![
             profile(HUMAN, None, &[]),
             profile(VAMPIRE_KIND, Some(HUMAN), &[VAMPIRE]),
@@ -317,6 +319,46 @@ fn counts_the_same_effect_from_two_sources_once() {
         .expect("a known profile");
 
     assert_eq!(read(&catalog, &region, someone, AGILITY), "17.6");
+}
+
+#[test]
+fn names_every_source_of_an_effect_it_counts_once() {
+    let (catalog, mut region, someone) = world(&[VAMPIRE]);
+    region
+        .add_profile(&catalog, someone, id(VAMPIRE_KIND), GameTime::START)
+        .expect("a known profile");
+
+    let effects = region.effects(&catalog, someone).expect("a known entity");
+
+    assert_eq!(
+        effects
+            .iter()
+            .map(|e| e.sources.clone())
+            .collect::<Vec<_>>(),
+        [vec![
+            EffectSource::Profile(id(VAMPIRE_KIND)),
+            EffectSource::Own
+        ]]
+    );
+}
+
+#[test]
+fn names_a_profile_once_however_it_is_reached() {
+    let mut rows = rows();
+    rows.profiles[1].id = id(3);
+    rows.profiles.push(profile(4, Some(3), &[]));
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, mut region, _) = world(&[]);
+    let kin = region
+        .create(&catalog, None, id(3), GameTime::START)
+        .expect("a known profile");
+    region
+        .add_profile(&catalog, kin, id(4), GameTime::START)
+        .expect("a known profile");
+
+    let effects = region.effects(&catalog, kin).expect("a known entity");
+
+    assert_eq!(effects[0].sources, [EffectSource::Profile(id(3))]);
 }
 
 #[test]
