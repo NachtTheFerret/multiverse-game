@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use sha2::{Digest, Sha256};
+
 use super::crowd::Turnout;
 use super::effects::{self, ALL_MEMBERS, ActiveEffect};
 use super::entity::{Entity, EntityEffect, Packet};
@@ -131,7 +133,8 @@ impl Region {
                 tell_apart(packet, of, &sizes);
             }
         }
-        take_out(&mut kept, &who, &sizes, headcount);
+        let draw = |segment: i8, had: u64| draw((id, effect, now), segment, had, who.members);
+        take_out(&mut kept, &who, &sizes, headcount, draw);
         let mut new = Packet {
             members: who.members,
             since: now,
@@ -284,35 +287,49 @@ fn tell_apart(packet: &mut Packet, of: Id<Property>, sizes: &BTreeMap<i8, u32>) 
 }
 
 // Those given an effect anew leave the packets they were in: of those of each packet, as many
-// as of the whole group, or of each temperament when they are told apart. Counted over the
-// packets together and rounded down: rounded up, one given it would always take one who had it,
-// and a few at a time would never gather. So no more than there are ever have the effect.
-fn take_out(packets: &mut Vec<Packet>, who: &Who, sizes: &BTreeMap<i8, u32>, headcount: u32) {
-    let leaving = |before: u64, after: u64, given: u32, among: u32| {
-        let share = |had: u64| had * u64::from(given) / u64::from(among);
-        let out = share(after.min(u64::from(among))) - share(before.min(u64::from(among)));
-        u32::try_from(out).expect("no more than the packet")
+// as of the whole group, or of each temperament when they are told apart. The part of a member
+// this comes to is drawn, so that over time it is right: always rounded up, a few given it would
+// never gather, and always down, none who had it would ever be given it again. The draw shifts
+// the count over the packets together, so that no more than there are ever have the effect.
+fn take_out(
+    packets: &mut Vec<Packet>,
+    who: &Who,
+    sizes: &BTreeMap<i8, u32>,
+    headcount: u32,
+    draw: impl Fn(i8, u64) -> u64,
+) {
+    let leaving = |(before, after): (u64, u64), given: u32, among: u32, shift: u64| {
+        let share =
+            |had: u64| (had.min(u64::from(among)) * u64::from(given) + shift) / u64::from(among);
+        u32::try_from(share(after) - share(before)).expect("no more than the packet")
     };
     if who.of.is_some() {
         for (&segment, &size) in sizes {
             let given = who.parts.get(&segment).copied().unwrap_or(0);
+            let had_it = packets
+                .iter()
+                .filter_map(|packet| packet.parts.get(&segment));
+            let shift =
+                draw(segment, had_it.map(|&had| u64::from(had)).sum()) % u64::from(size.max(1));
             let mut before = 0;
             for packet in packets.iter_mut() {
                 let Some(had) = packet.parts.get_mut(&segment) else {
                     continue;
                 };
                 let after = before + u64::from(*had);
-                let out = leaving(before, after, given, size);
+                let out = leaving((before, after), given, size, shift);
                 *had -= out;
                 packet.members = packet.members.saturating_sub(out);
                 before = after;
             }
         }
     } else {
+        let had_it = packets.iter().map(|packet| u64::from(packet.members)).sum();
+        let shift = draw(0, had_it) % u64::from(headcount.max(1));
         let mut before = 0;
         for packet in packets.iter_mut() {
             let after = before + u64::from(packet.members);
-            let out = leaving(before, after, who.members, headcount);
+            let out = leaving((before, after), who.members, headcount, shift);
             let weights = packet.parts.iter().map(|(&at, &n)| (at, u64::from(n)));
             packet.members -= out;
             packet.parts = shared_out(packet.members, weights.collect());
@@ -323,6 +340,30 @@ fn take_out(packets: &mut Vec<Packet>, who: &Who, sizes: &BTreeMap<i8, u32>, hea
         packet.parts.retain(|_, members| *members > 0);
     }
     packets.retain(|packet| packet.members > 0);
+}
+
+// A number that looks drawn by chance and is the same at each replay: it changes with the day,
+// with how many had the effect and with how many are given it.
+fn draw(
+    (id, effect, now): (Id<Entity>, Id<Effect>, GameTime),
+    segment: i8,
+    had: u64,
+    given: u32,
+) -> u64 {
+    let mut hash = Sha256::new();
+    for part in [
+        id.bits(),
+        effect.bits(),
+        now.seconds(),
+        u64::from(segment.cast_unsigned()),
+        had,
+        u64::from(given),
+    ] {
+        hash.update(part.to_le_bytes());
+    }
+    let mut first = [0; 8];
+    first.copy_from_slice(&hash.finalize()[..8]);
+    u64::from_le_bytes(first)
 }
 
 #[cfg(test)]

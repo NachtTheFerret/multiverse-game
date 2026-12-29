@@ -349,14 +349,50 @@ fn keeps_the_limits_of_all_when_a_few_cut_the_property() {
     assert!(anger(&region, &catalog, group) >= before.plus(points(-1)));
 }
 
+// By chance, one of 200 given it 40 times reaches 36 of them, and 200 times 127.
 #[test]
-fn gathers_those_given_it_a_few_at_a_time() {
+fn gathers_those_given_it_a_few_at_a_time_as_chance_would() {
     let (mut region, catalog, group) = crowd(200);
+    let holders = |region: &Region| packets(region, group, BITTER).iter().sum::<u32>();
 
-    // The same day and every other day.
-    for at in 0..40 {
-        put(&mut region, &catalog, group, BITTER, 1, at / 2 * 2);
+    for at in 0..200 {
+        put(&mut region, &catalog, group, BITTER, 1, at);
+        if at == 39 {
+            assert!(
+                (33..=39).contains(&holders(&region)),
+                "{}",
+                holders(&region)
+            );
+        }
     }
 
-    assert_eq!(packets(&region, group, BITTER).iter().sum::<u32>(), 40);
+    assert!(
+        (117..=137).contains(&holders(&region)),
+        "{}",
+        holders(&region)
+    );
+}
+
+#[test]
+fn gathers_a_few_of_one_temperament_at_a_time() {
+    let (mut region, catalog, group) = crowd(200);
+    let segments = BTreeMap::from([(2, 100)]);
+    region
+        .spread(&catalog, group, id(ANGER), &segments)
+        .expect("a group on a bar");
+
+    for at in 0..100 {
+        let who = Who {
+            members: 1,
+            of: Some(id(ANGER)),
+            parts: BTreeMap::from([(2, 1)]),
+        };
+        region
+            .put_on(&catalog, group, id(BITTER), Some(who), day(at))
+            .expect("a known effect");
+    }
+
+    // By chance, 63 of the hundred.
+    let holders: u32 = packets(&region, group, BITTER).iter().sum();
+    assert!((55..=72).contains(&holders), "{holders}");
 }
