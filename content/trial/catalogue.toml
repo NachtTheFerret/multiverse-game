@@ -86,7 +86,7 @@ speed = 4
 [[property]]
 name = "Contact"
 kind = "number"
-carried_by = "body"
+carried_by = "mind"
 min = 0
 max = 400
 speed = 400
