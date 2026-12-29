@@ -180,7 +180,7 @@ fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet
         active.status == EffectStatus::Counted && !silent.contains(&active.effect)
     };
     // Those nobody cancels speak first, and what they cancel no longer speaks: this goes down
-    // a chain of any length. What is left cancels in circles, and speaks together.
+    // a chain of any length. What is left is circles and whatever hangs below them: it speaks together.
     let mut left: Vec<_> = found.iter().filter(speaks).collect();
     let mut cancelled = BTreeSet::new();
     while !left.is_empty() {

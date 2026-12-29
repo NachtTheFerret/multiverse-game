@@ -411,7 +411,10 @@ fn refuses_an_amount_too_large_to_add_up() {
 
 #[test]
 fn takes_the_highest_degree_of_an_effect_from_two_sources() {
-    let (catalog, mut region, someone) = world(&[]);
+    let mut rows = rows();
+    rows.profiles[0].effects = [id(VAMPIRE)].into();
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, mut region, someone) = world(&[]);
     region
         .add_profile(&catalog, someone, id(VAMPIRE_KIND), GameTime::START)
         .expect("a known profile");
@@ -420,9 +423,6 @@ fn takes_the_highest_degree_of_an_effect_from_two_sources() {
         .get_mut(&(someone, id(VAMPIRE_KIND)))
         .expect("just added")
         .degree = 30;
-    region
-        .add_effect(&catalog, someone, id(VAMPIRE), GameTime::START)
-        .expect("a known effect");
 
     assert_eq!(read(&catalog, &region, someone, AGILITY), "17.6");
 }
@@ -448,9 +448,10 @@ fn follows_a_chain_of_cancels_to_its_end() {
     let mut rows = rows();
     rows.effects[0].modifiers = cut(WOUNDED);
     rows.effects[1].modifiers = cut(IMMUNE);
-    rows.effects[2].modifiers = cut(NUMB);
+    rows.effects[2].modifiers = cut(CURSE);
+    rows.effects[3].modifiers = cut(BLESSING);
     let catalog = Catalog::new(rows).expect("a sound catalogue");
-    let (_, region, someone) = world(&[VAMPIRE, WOUNDED, IMMUNE, NUMB]);
+    let (_, region, someone) = world(&[VAMPIRE, WOUNDED, IMMUNE, CURSE, BLESSING]);
 
     assert_eq!(
         statuses(&catalog, &region, someone),
@@ -458,7 +459,8 @@ fn follows_a_chain_of_cancels_to_its_end() {
             EffectStatus::Counted,
             EffectStatus::Cut,
             EffectStatus::Counted,
-            EffectStatus::Cut
+            EffectStatus::Cut,
+            EffectStatus::Counted
         ]
     );
 }
@@ -472,7 +474,10 @@ fn never_turns_a_number_negative_with_percentages() {
 
     let found = region.resolve(&catalog, someone, id(AGILITY));
 
-    assert_eq!(found.expect("a known property").value, Value::ZERO);
+    let found = found.expect("a known property");
+    assert_eq!(found.value, Value::ZERO);
+    // The factor stops at zero by itself: no limit had to step in.
+    assert!(!found.limited);
 }
 
 #[test]
@@ -494,4 +499,19 @@ fn lets_the_stored_value_go_where_an_effect_opens_the_way() {
     region.end_effects(GameTime::START);
     region.effects.clear();
     assert_eq!(read(&catalog, &region, someone, AGILITY), "100");
+}
+
+#[test]
+fn says_when_a_narrowed_limit_changes_what_is_read() {
+    let mut rows = rows();
+    rows.effects[0].modifiers = vec![Modifier::AddMax {
+        property: id(AGILITY),
+        amount: points(-95),
+    }];
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, region, someone) = world(&[VAMPIRE]);
+
+    let found = region.resolve(&catalog, someone, id(AGILITY));
+
+    assert!(found.expect("a known property").limited);
 }

@@ -41,7 +41,7 @@ In order:
 2. `cut` cancels a whole effect, `cut_values` every other modifier of a property;
 3. of one `family`, only the strongest stays, then the latest.
 
-An effect that is cancelled or weaker cancels nothing; two that cancel each other both fall.
+An effect that is cancelled or weaker cancels nothing; two that cancel each other both fall, and what hangs below such a circle speaks with it.
 
 `add_min`, `add_max` and `add_speed` move the limits and the daily pace of the entity for as long
 as the effect counts.
