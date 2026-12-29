@@ -54,6 +54,7 @@ fn settle(world: &mut World) {
             tags: Vec::new(),
             effects: Default::default(),
             trigger_id: None,
+            aims: false,
         }],
         ..Rows::default()
     })

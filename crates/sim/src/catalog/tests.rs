@@ -40,6 +40,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         tags: Vec::new(),
         effects: Default::default(),
         trigger_id: None,
+        aims: false,
     }
 }
 
@@ -374,6 +375,7 @@ fn sound_rules() -> Rules {
         most_lasting: 300,
         days_ratio: Rules::default_days_ratio(),
         risk_ratio: Rules::default_risk_ratio(),
+        author_days: Rules::default_author_days(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -778,6 +780,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
         let mut rows = rows();
         rows.rules = Some(Rules {
             risk_ratio: ratio,
+            author_days: Rules::default_author_days(),
             ..sound_rules()
         });
         refusal(rows)

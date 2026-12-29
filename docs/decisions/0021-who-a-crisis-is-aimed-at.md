@@ -21,6 +21,24 @@ flowchart LR
 - An act of another that changes the actor's own value is not a push of a link: not a target yet.
 - The same strength: the first link, then the first source.
 
+Revised the same day, after an audit, with the owner's approval:
+
+```mermaid
+flowchart TB
+  A["The act happens"] --> Q{"Does this act aim at someone?<br/>(set on the act, no by default)"}
+  Q -- "no" --> N["No target: a vigil, work"]
+  Q -- "yes" --> S["Source of the strongest push"]
+  S --> P{"A place?"}
+  P -- "no" --> W["That one"]
+  P -- "yes" --> M{"Did someone move it by a level or more,<br/>less than the set days ago?"}
+  M -- "yes" --> W2["That person"]
+  M -- "no" --> W3["The place"]
+```
+
+- `aims` on an act; `author_days` in the rules of the world, 90 by default.
+- A level is the first of `levels` for a bar, the reference for a number, read from what the act
+  says it changes, before any habit.
+
 ## Rejected
 
 - Keeping every push: far more to store for nothing that reads it yet.

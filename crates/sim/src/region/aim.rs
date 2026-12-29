@@ -9,6 +9,7 @@ use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Condition, Deed, Link, Property, PropertyKind, Scope, Target, Test};
 use crate::id::Id;
+use crate::time::{GameTime, SECONDS_PER_DAY};
 
 // The strongest push so far: its strength and link, then whom it names.
 type Named = ((i64, Reverse<Id<Link>>), Id<Entity>, Id<Link>, i64);
@@ -21,6 +22,7 @@ impl Region {
         reading: &mut Reading<'_>,
         actor: &Entity,
         conditions: &[Condition],
+        now: GameTime,
     ) -> Result<Option<Aim>, EntityError> {
         let catalog = reading.catalog;
         let mut best: Option<Named> = None;
@@ -68,7 +70,7 @@ impl Region {
         // A place that pushes because of what someone did to it: that one is aimed at.
         if let Some(link) = catalog.links().find(|link| link.id == link_id)
             && link.scope == Scope::Contents
-            && let Some(author) = self.author(catalog, target, link.intensity_property_id, way)
+            && let Some(author) = self.author(catalog, target, link.intensity_property_id, way, now)
             && author != actor.id
         {
             target = author;
@@ -79,7 +81,8 @@ impl Region {
         }))
     }
 
-    // Who last moved a value of a place, if that act moves it for good the way it now pushes:
+    // Who last moved a value of a place lately, if that act moves it for good, by a level or
+    // more, the way it now pushes:
     // calming a place makes nobody the cause of its anger.
     fn author(
         &self,
@@ -87,9 +90,21 @@ impl Region {
         place: Id<Entity>,
         property: Id<Property>,
         way: i64,
+        now: GameTime,
     ) -> Option<Id<Entity>> {
         let fact = self.facts.get(self.causes.get(&(place, property))?)?;
-        let number = catalog.property(property)?.kind == PropertyKind::Number;
+        let rules = catalog.rules()?;
+        let days = now.seconds().saturating_sub(fact.at.seconds()) / SECONDS_PER_DAY;
+        if days >= u64::from(rules.author_days) {
+            return None;
+        }
+        let row = catalog.property(property)?;
+        let number = row.kind == PropertyKind::Number;
+        // A level of a bar, or one reference of a number.
+        let enough = match row.kind {
+            PropertyKind::Number => row.reference,
+            PropertyKind::Bar | PropertyKind::SlowBar => *rules.levels.first()?,
+        };
         let drove = catalog
             .lineage(fact.act_profile_id)
             .flat_map(|act| act.effects.iter())
@@ -101,7 +116,13 @@ impl Region {
                     property: of,
                     amount,
                     lasting,
-                } => of == property && (lasting || number) && amount.thousandths().signum() == way,
+                } => {
+                    of == property
+                        && (lasting || number)
+                        && amount.thousandths().signum() == way
+                        && amount.thousandths().unsigned_abs()
+                            >= enough.thousandths().unsigned_abs()
+                }
                 _ => false,
             });
         drove.then_some(fact.actor_id)

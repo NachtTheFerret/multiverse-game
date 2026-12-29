@@ -43,6 +43,7 @@ fn catalog() -> Catalog {
         tags: Vec::new(),
         effects: Default::default(),
         trigger_id: None,
+        aims: false,
     };
     let scopes = [
         Scope::Itself,
@@ -97,6 +98,7 @@ fn catalog() -> Catalog {
             most_lasting: 300,
             days_ratio: Rules::default_days_ratio(),
             risk_ratio: Rules::default_risk_ratio(),
+            author_days: Rules::default_author_days(),
             arrived: 1,
             speed_ratio: [25, 400],
             day_factors: Rules::default_day_factors(),
