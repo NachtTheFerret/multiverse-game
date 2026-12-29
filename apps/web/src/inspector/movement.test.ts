@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+
+import type { EffectView, PushView } from "#src/generated/protocol";
+
+import {
+  curve,
+  days,
+  effectLine,
+  effectSum,
+  factText,
+  pushLine,
+  spot,
+  steps,
+  targetSum,
+  valueOn,
+} from "./movement";
+
+const military: PushView = {
+  what: "Militarisme",
+  scope: "contents",
+  sources: [{ entity: { id: "1", name: "Quartier" }, value: "90", weight: "4" }],
+  weight: "4",
+  strength: "20",
+  sensitivity: null,
+  amount: "80",
+};
+
+describe("pushLine", () => {
+  it("shows a single source with its value, level and the strength of the link", () => {
+    expect(pushLine(military)).toEqual({
+      title: "Militarisme · Quartier",
+      amount: "+80",
+      detail: "90, niveau 4 × force du lien 20",
+      sources: [],
+      others: 0,
+    });
+  });
+
+  it("averages a crowd and names who weighs what", () => {
+    const line = pushLine({
+      ...military,
+      what: "Colère",
+      scope: "contacts",
+      sources: [
+        { entity: { id: "2", name: "Bo" }, value: "80", weight: "4" },
+        { entity: { id: "3", name: "Cyr" }, value: "0", weight: "0" },
+      ],
+      weight: "2",
+      strength: "-3",
+      sensitivity: { name: "Volonté", value: "10", factor: "1" },
+      amount: "-6",
+    });
+
+    expect(line).toEqual({
+      title: "Colère des voisins : moyenne de 2",
+      amount: "−6",
+      detail: "niveau moyen 2 × force du lien −3 × sensibilité 1 (Volonté 10)",
+      sources: ["Bo : niveau 4", "Cyr : niveau 0"],
+      others: 0,
+    });
+  });
+
+  it("counts the sources past the tenth rather than naming them", () => {
+    const sources = Array.from({ length: 12 }, (_, at) => ({
+      entity: { id: `${at}`, name: `N${at}` },
+      value: "0",
+      weight: "0",
+    }));
+
+    const line = pushLine({ ...military, scope: "contacts", sources });
+
+    expect([line.sources.length, line.others]).toEqual([10, 2]);
+  });
+});
+
+describe("effectLine", () => {
+  const charm: EffectView = {
+    name: "Force vampirique",
+    profiles: ["Vampire"],
+    own: true,
+    add: "4",
+    percent: "10",
+    status: "counted",
+  };
+
+  it("says what an effect does and who gives it", () => {
+    expect(effectLine(charm)).toBe(
+      "Force vampirique : +4 et +10 % (profil Vampire, posé sur l'entité)",
+    );
+  });
+
+  it("says why an effect does not count", () => {
+    expect(effectLine({ ...charm, profiles: [], percent: "0", status: "cut" })).toBe(
+      "Force vampirique : +4 (posé sur l'entité) · annulé par un autre",
+    );
+  });
+});
+
+describe("factText", () => {
+  it("names who did it and the bound that set it off", () => {
+    const because = [{ property: "Colère", act: "Coup", at_least: true, value: "70" }];
+
+    expect(factText({ day: 3, act: "Coup", actor: { id: "2", name: "Bo" }, because })).toBe(
+      "Bo, colère d'au moins 70",
+    );
+  });
+});
+
+describe("curve", () => {
+  it("holds a value until the day it changes, then up to today", () => {
+    const history = [
+      { day: 1, value: "0" },
+      { day: 4, value: "8" },
+    ];
+
+    expect(curve(history, 6)).toEqual([
+      { day: 1, value: 0 },
+      { day: 3, value: 0 },
+      { day: 4, value: 8 },
+      { day: 6, value: 8 },
+    ]);
+  });
+});
+
+describe("the marks of a curve", () => {
+  it("writes a day out of five, and the first and last", () => {
+    expect(days(1, 35)).toEqual([1, 5, 10, 15, 20, 25, 30, 35]);
+    expect(days(1, 1)).toEqual([1]);
+  });
+
+  it("writes four steps up from zero, and those below that are needed", () => {
+    expect(steps(0, 100)).toEqual([0, 25, 50, 75, 100]);
+    expect(steps(-30, 100)).toEqual([-25, 0, 25, 50, 75, 100]);
+  });
+
+  it("finds the value of a day", () => {
+    const points = [
+      { day: 1, value: 0 },
+      { day: 4, value: 8 },
+    ];
+
+    expect(valueOn(points, 3)).toBe(0);
+    expect(valueOn(points, 9)).toBe(8);
+  });
+});
+
+describe("targetSum", () => {
+  it("adds what is pushed to the value at rest, even when it is nothing", () => {
+    expect(targetSum("60", "38", "98")).toBe("60 + 38 = 98");
+    expect(targetSum("20", "0", "20")).toBe("20 + 0 = 20");
+    expect(targetSum("20", "-5", "15")).toBe("20 − 5 = 15");
+  });
+
+  it("says when the limits bring the target back", () => {
+    expect(targetSum("60", "50", "100")).toBe("60 + 50 = 110, ramené à 100 par ses limites");
+  });
+});
+
+describe("effectSum", () => {
+  const vampire: EffectView = {
+    name: "Force vampirique",
+    profiles: ["Vampire"],
+    own: false,
+    add: "4",
+    percent: "10",
+    status: "counted",
+  };
+
+  it("writes the sum of the effects that count", () => {
+    const cut: EffectView = { ...vampire, add: "50", status: "cut" };
+
+    expect(effectSum([vampire, cut], "12", "17.6")).toBe("(12 + 4) × 110 % = 17,6");
+  });
+
+  it("says when the limits bring the result back", () => {
+    const curse: EffectView = { ...vampire, add: "-20", percent: "0" };
+
+    expect(effectSum([curse], "12", "0")).toBe("(12 − 20) = −8, ramené à 0 par ses limites");
+  });
+
+  it("writes nothing when no effect counts", () => {
+    expect(effectSum([], "12", "12")).toBeNull();
+  });
+});
+
+describe("the name of a level", () => {
+  const rising = [
+    { day: 1, value: 60 },
+    { day: 80, value: 66 },
+  ];
+
+  it("stays at the left on its preferred side when the curve is clear of it", () => {
+    expect(spot(rising, 90, 100, [false, true])).toEqual({ right: false, above: false });
+  });
+
+  it("goes over its line when the curve runs under it at both ends", () => {
+    const sawtooth = [
+      { day: 1, value: 60 },
+      { day: 7, value: 71 },
+      { day: 8, value: 25 },
+      { day: 67, value: 71 },
+      { day: 68, value: 25 },
+      { day: 80, value: 60 },
+    ];
+
+    expect(spot(sawtooth, 70, 100, [false, true])).toEqual({ right: false, above: true });
+  });
+
+  it("goes to the other end when the curve fills the left one", () => {
+    const falling = [
+      { day: 1, value: 80 },
+      { day: 80, value: 0 },
+    ];
+
+    expect(spot(falling, 75, 100, [false])).toEqual({ right: true, above: false });
+  });
+});

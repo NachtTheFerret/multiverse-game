@@ -7,10 +7,14 @@ use ts_rs::{Config, TS};
 
 pub mod view;
 
-use view::{AnswerView, EntitySummary, EntityView, HomeView, Link, StepView, ValueView};
+use view::{
+    AnswerView, EffectStatusView, EffectView, EntitySummary, EntityView, FactView, HomeView, Link,
+    MovementView, PointView, PushView, ScopeView, SensitivityView, SourceView, StepView,
+    ThresholdView, ValueView,
+};
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// How fast the days of the world go by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -101,6 +105,16 @@ pub fn typescript() -> String {
         StepView::decl(&config),
         HomeView::decl(&config),
         AnswerView::decl(&config),
+        MovementView::decl(&config),
+        PushView::decl(&config),
+        ScopeView::decl(&config),
+        SourceView::decl(&config),
+        SensitivityView::decl(&config),
+        EffectView::decl(&config),
+        EffectStatusView::decl(&config),
+        ThresholdView::decl(&config),
+        FactView::decl(&config),
+        PointView::decl(&config),
     ];
     let mut file =
         String::from("// Generated from crates/protocol by `just types`: do not edit.\n\n");

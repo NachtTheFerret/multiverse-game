@@ -11,10 +11,8 @@ use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use protocol::view::{entity_view, summaries};
+use protocol::view::{day_of, entity_view, summaries};
 use protocol::{ClientMessage, PROTOCOL_VERSION, RefusalCode, ServerMessage};
-use sim::time::SECONDS_PER_DAY;
-use sim::world::World;
 
 // A request is a few dozen bytes.
 const LARGEST_REQUEST: usize = 4096;
@@ -52,10 +50,6 @@ async fn connect(
         .on_upgrade(move |socket| watch(socket, live))
 }
 
-fn day(world: &World) -> u32 {
-    u32::try_from(world.now().seconds() / SECONDS_PER_DAY + 1).unwrap_or(u32::MAX)
-}
-
 fn refused(code: RefusalCode) -> ServerMessage {
     ServerMessage::Refused { code }
 }
@@ -64,14 +58,14 @@ fn refused(code: RefusalCode) -> ServerMessage {
 async fn snapshot(live: &Live, entity: Option<&str>) -> ServerMessage {
     let state = live.read().await;
     let view = match entity {
-        Some(id) => match entity_view(&state.world, &live.catalog, id) {
+        Some(id) => match entity_view(&state.world, &live.catalog, &state.history, id) {
             Some(view) => Some(Box::new(view)),
             None => return refused(RefusalCode::UnknownEntity),
         },
         None => None,
     };
     ServerMessage::Snapshot {
-        day: day(&state.world),
+        day: day_of(state.world.now()),
         pace: live.pace(),
         entities: summaries(&state.world, &live.catalog),
         view,
@@ -91,7 +85,7 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
     let mut failures = live.failures();
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,
-        day: day(&live.read().await.world),
+        day: day_of(live.read().await.world.now()),
     };
     if send(&mut socket, &hello).await.is_err() {
         return;

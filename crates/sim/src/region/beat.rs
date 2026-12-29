@@ -32,12 +32,7 @@ impl Region {
                     continue;
                 }
                 let found = reading.found(entity.id, property.id)?;
-                let target = pushes
-                    .iter()
-                    .fold(found.rest, |sum, &push| sum.plus(push))
-                    // Not the limits of the moment: an effect that narrows them changes what is
-                    // read, never what is stored.
-                    .clamp(found.reach.0, found.reach.1);
+                let target = aim(found.rest, pushes.iter().copied(), found.reach);
                 let swing = self.swings.get(&key).copied();
                 let way = target.minus(found.moment).thousandths().signum();
                 let swing = swing::turn(catalog, swing, way, target, now);
@@ -77,6 +72,17 @@ impl Region {
         }
         self.watch(catalog, now, seed)
     }
+}
+
+// Where pushes send a value. Not held by the limits of the moment: an effect that narrows them
+// changes what is read, never what is stored.
+pub(super) fn aim(
+    rest: Value,
+    pushes: impl Iterator<Item = Value>,
+    reach: (Value, Value),
+) -> Value {
+    let sum = pushes.fold(rest, Value::plus);
+    sum.clamp(reach.0, reach.1)
 }
 
 // One day towards the target. A bar leaving zero slows down the further it is; a slow bar is

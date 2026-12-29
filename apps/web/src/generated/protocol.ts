@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -96,7 +96,15 @@ located_in: Link | null,
 /**
  * Every property with its reasons.
  */
-values: Array<ValueView>, };
+values: Array<ValueView>, 
+/**
+ * What happened lately around it, the newest first.
+ */
+facts: Array<FactView>, 
+/**
+ * Everything it did that is still known, the newest first: the marks on its curves.
+ */
+marks: Array<FactView>, };
 
 export type Link = { 
 /**
@@ -144,7 +152,11 @@ limited: boolean,
 /**
  * The sources asked in order; the last one answered.
  */
-steps: Array<StepView>, };
+steps: Array<StepView>, 
+/**
+ * How it moves from day to day.
+ */
+movement: MovementView, };
 
 export type StepView = { "source": "own", 
 /**
@@ -191,3 +203,175 @@ profile: string,
  * Its value, if it gives one.
  */
 value: string | null, };
+
+export type MovementView = { 
+/**
+ * The value it comes back to when nothing pushes it.
+ */
+rest: string, 
+/**
+ * Today's value before effects.
+ */
+moment: string, 
+/**
+ * The most it moves in a day.
+ */
+speed: string, 
+/**
+ * Where the pushes send it.
+ */
+target: string, 
+/**
+ * What pushes it.
+ */
+pushes: Array<PushView>, 
+/**
+ * The points of all the pushes together.
+ */
+total: string, 
+/**
+ * The effects on it.
+ */
+effects: Array<EffectView>, 
+/**
+ * The bounds watched on it.
+ */
+thresholds: Array<ThresholdView>, 
+/**
+ * Its past values.
+ */
+history: Array<PointView>, };
+
+export type PushView = { 
+/**
+ * The property read on the sources.
+ */
+what: string, 
+/**
+ * Where they are.
+ */
+scope: ScopeView, 
+/**
+ * Who, the heaviest first.
+ */
+sources: Array<SourceView>, 
+/**
+ * Their average weight.
+ */
+weight: string, 
+/**
+ * The strength of the link.
+ */
+strength: string, 
+/**
+ * How much the entity cares, when the link asks.
+ */
+sensitivity: SensitivityView | null, 
+/**
+ * The points pushed.
+ */
+amount: string, };
+
+export type ScopeView = "itself" | "contents" | "contacts" | "container";
+
+export type SourceView = { 
+/**
+ * Who.
+ */
+entity: Link, 
+/**
+ * What is read on it.
+ */
+value: string, 
+/**
+ * What that weighs: the level of a bar.
+ */
+weight: string, };
+
+export type SensitivityView = { 
+/**
+ * The property that says it.
+ */
+name: string, 
+/**
+ * Its value.
+ */
+value: string, 
+/**
+ * What the push is multiplied by.
+ */
+factor: string, };
+
+export type EffectView = { 
+/**
+ * Its name.
+ */
+name: string, 
+/**
+ * The profiles that give it.
+ */
+profiles: Array<string>, 
+/**
+ * Whether it is also put on the entity itself.
+ */
+own: boolean, 
+/**
+ * The points added.
+ */
+add: string, 
+/**
+ * The percentage added.
+ */
+percent: string, 
+/**
+ * Whether it counts.
+ */
+status: EffectStatusView, };
+
+export type EffectStatusView = "counted" | "cut" | "weaker" | "tags_missing";
+
+export type ThresholdView = { 
+/**
+ * The property watched.
+ */
+property: string, 
+/**
+ * The act it helps to set off.
+ */
+act: string, 
+/**
+ * Whether the value must be at least the bound, rather than at most.
+ */
+at_least: boolean, 
+/**
+ * The bound.
+ */
+value: string, };
+
+export type FactView = { 
+/**
+ * Its day.
+ */
+day: number, 
+/**
+ * What was done.
+ */
+act: string, 
+/**
+ * By whom.
+ */
+actor: Link, 
+/**
+ * The bounds its trigger watches on the actor.
+ */
+because: Array<ThresholdView>, };
+
+export type PointView = { 
+/**
+ * The day, counted from 1.
+ */
+day: number, 
+/**
+ * The value from that day on.
+ */
+value: string, };

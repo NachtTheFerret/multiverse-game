@@ -58,7 +58,7 @@ test("keeps what it showed when the server goes away, and comes back", async ({ 
   await expect(page.getByRole("alert")).toContainText("datent du jour 1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aria");
   await page.getByRole("button", { name: "Réessayer" }).click();
-  await expect(page.getByText("connecté · lecture seule")).toBeVisible();
+  await expect(page.getByText(/(^|\s)connecté$/)).toBeVisible();
   expect(sockets.length).toBeGreaterThan(1);
 });
 
@@ -71,4 +71,29 @@ test("reads nothing from a server of another version, even once it closes", asyn
   await page.goto("/");
 
   await expect(page.getByRole("alert")).toContainText("pas de la même version");
+});
+
+test("lets the days go by and shows what pushes anger, its curve and what it set off", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Bo/ }).click();
+  await page.getByRole("button", { name: /^Colère/ }).click();
+  const why = page.getByRole("complementary");
+  await expect(why.getByRole("heading", { name: "Ce qui la pousse" })).toBeVisible();
+  await expect(why.getByText("Militarisme · Quartier d'essai")).toBeVisible();
+
+  await page.getByRole("button", { name: "+1 jour" }).click();
+  await expect(page.getByText("Monde d'essai · jour 2")).toBeVisible();
+  await page.getByRole("button", { name: "10 jours/s" }).click();
+  await expect(page.getByRole("cell", { name: /^Coup de colère · Bo/ }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "⏸ Pause" }).click();
+
+  await expect(page.getByRole("img", { name: /^Colère sur \d+ jours/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "⏸ Pause" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

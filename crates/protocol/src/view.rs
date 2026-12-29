@@ -10,6 +10,13 @@ use sim::value::Value;
 use sim::world::World;
 use ts_rs::TS;
 
+mod movement;
+
+pub use movement::{
+    EffectStatusView, EffectView, FactView, History, MovementView, PointView, PushView, ScopeView,
+    SensitivityView, SourceView, ThresholdView, day_of,
+};
+
 /// An entity in the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EntitySummary {
@@ -51,6 +58,10 @@ pub struct EntityView {
     pub located_in: Option<Link>,
     /// Every property with its reasons.
     pub values: Vec<ValueView>,
+    /// What happened lately around it, the newest first.
+    pub facts: Vec<FactView>,
+    /// Everything it did that is still known, the newest first: the marks on its curves.
+    pub marks: Vec<FactView>,
 }
 
 /// One property of an entity.
@@ -74,6 +85,8 @@ pub struct ValueView {
     pub limited: bool,
     /// The sources asked in order; the last one answered.
     pub steps: Vec<StepView>,
+    /// How it moves from day to day.
+    pub movement: MovementView,
 }
 
 /// What one profile says about a property.
@@ -165,7 +178,12 @@ pub fn summaries(world: &World, catalog: &Catalog) -> Vec<EntitySummary> {
 }
 
 /// The view of the entity with that identifier, if the world holds it.
-pub fn entity_view(world: &World, catalog: &Catalog, id: &str) -> Option<EntityView> {
+pub fn entity_view(
+    world: &World,
+    catalog: &Catalog,
+    history: &History,
+    id: &str,
+) -> Option<EntityView> {
     let id: Id<Entity> = Id::from_bits(id.parse().ok()?);
     // An entity can travel: its identifier names where it was born, not where it is.
     let region = world.regions().find(|region| region.entity(id).is_ok())?;
@@ -190,6 +208,7 @@ pub fn entity_view(world: &World, catalog: &Catalog, id: &str) -> Option<EntityV
                 .iter()
                 .filter_map(|step| step_view(region, catalog, step))
                 .collect(),
+            movement: movement::movement(region, catalog, history, id, property.id).ok()?,
         })
     });
     Some(EntityView {
@@ -208,6 +227,8 @@ pub fn entity_view(world: &World, catalog: &Catalog, id: &str) -> Option<EntityV
         lives_in: homes.filter_map(|home| link(region, home)).collect(),
         located_in: entity.located_in_id.and_then(|place| link(region, place)),
         values: values.collect(),
+        facts: movement::facts(region, catalog),
+        marks: movement::marks(region, catalog, id),
     })
 }
 
