@@ -209,7 +209,7 @@ fn refuses_a_bar_wider_than_a_bar() {
     let mut rows = rows();
     rows.properties[0].default_max = points(101);
 
-    assert_eq!(reason_of(rows), "a bar stays between -100 and 100");
+    assert_eq!(reason_of(rows), "a bar stays within the bounds of bars");
 }
 
 #[test]
@@ -358,9 +358,11 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
 
 fn sound_rules() -> Rules {
     Rules {
-        levels: [points(16), points(46), points(71), points(89)],
+        bar: Rules::default_bar(),
+        days_per_year: 364,
+        levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),
-        reactions: [0; 9],
+        reactions: vec![0; 9],
         max_intensity: 4,
         max_sensitivity: 2,
         turn_keeps: 70,
@@ -383,7 +385,9 @@ fn refusal(rows: Rows) -> String {
 fn refuses_rules_that_values_cannot_follow() {
     let mut falling = linked(|_| {});
     falling.rules = Some(Rules {
-        levels: [points(16), points(16), points(71), points(89)],
+        bar: Rules::default_bar(),
+        days_per_year: 364,
+        levels: vec![points(16), points(16), points(71), points(89)],
         ..sound_rules()
     });
     let mut weak = linked(|_| {});
@@ -398,7 +402,7 @@ fn refuses_rules_that_values_cannot_follow() {
         [refusal(falling), refusal(weak), refusal(none)],
         [
             "the rules of the world: levels must rise from above zero",
-            "the rules of the world: the resistance must be above 100",
+            "the rules of the world: the resistance must be past the bounds of a bar",
             "the rules of the world: links need the rules of the world",
         ]
     );
@@ -528,6 +532,34 @@ fn refuses_an_added_profile_past_its_whole() {
     });
 
     assert_eq!(refusal(rows), "effect `deed`: a degree goes from 0 to 100");
+}
+
+#[test]
+fn refuses_levels_bounds_and_years_it_cannot_follow() {
+    let with = |change: fn(&mut Rules)| {
+        let mut rules = sound_rules();
+        change(&mut rules);
+        let mut rows = linked(|_| {});
+        rows.rules = Some(rules);
+        refusal(rows)
+    };
+
+    let found = [
+        with(|rules| rules.levels = Vec::new()),
+        with(|rules| rules.levels.push(Value::from_points(95).expect("small"))),
+        with(|rules| rules.bar[1] = Value::from_thousandths(2_000_000_000)),
+        with(|rules| rules.days_per_year = 0),
+    ];
+
+    assert_eq!(
+        found,
+        [
+            "the rules of the world: levels must rise from above zero",
+            "the rules of the world: reactions and day_factors take one figure for each segment of a bar",
+            "the rules of the world: a bar goes from zero or less to above zero",
+            "the rules of the world: a year has a day or more",
+        ]
+    );
 }
 
 #[test]

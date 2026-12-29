@@ -16,7 +16,10 @@ use records::{
     PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
 };
 
-const BAR_LIMIT: i64 = 100_000;
+// The farthest a bound of a bar goes, so that sums of values cannot overflow.
+const WIDEST_BAR: i64 = 1_000_000_000;
+// The most levels a bar has on each side.
+const MOST_LEVELS: usize = 50;
 // A thousand billion points: far past any sense, and no sum of them overflows.
 const LARGEST_MODIFIER: u64 = 1_000_000_000_000_000;
 
@@ -284,6 +287,14 @@ impl Catalog {
         self.rules.as_ref()
     }
 
+    /// The lowest and the highest a bar goes in this world.
+    pub fn bar_bounds(&self) -> (Value, Value) {
+        let [lowest, highest] = self
+            .rules()
+            .map_or_else(Rules::default_bar, |rules| rules.bar);
+        (lowest, highest)
+    }
+
     /// The property with that identifier.
     pub fn property(&self, id: Id<Property>) -> Option<&Property> {
         self.properties.get(&id)
@@ -377,8 +388,11 @@ impl Catalog {
             if property.kind == PropertyKind::Number && property.default_min < Value::ZERO {
                 return refuse("a number starts at zero or above");
             }
-            if property.kind != PropertyKind::Number && !is_on_a_bar(property) {
-                return refuse("a bar stays between -100 and 100");
+            let bar = self.bar_bounds();
+            let outside = |value| value < bar.0 || value > bar.1;
+            let ends = [property.default_min, property.default_max];
+            if property.kind != PropertyKind::Number && ends.into_iter().any(outside) {
+                return refuse("a bar stays within the bounds of bars");
             }
         }
         Ok(())
@@ -525,12 +539,38 @@ impl Catalog {
 
     fn check_links(&self) -> Result<(), CatalogError> {
         if let Some(rules) = &self.rules {
-            let [first, second, third, fourth] = rules.levels;
-            if !(Value::ZERO < first && first < second && second < third && third < fourth) {
+            let count = rules.levels.len();
+            let rising = rules.levels.windows(2).all(|two| two[0] < two[1]);
+            let above = rules
+                .levels
+                .first()
+                .is_some_and(|&first| Value::ZERO < first);
+            if !(above && rising && count <= MOST_LEVELS) {
                 return Err(CatalogError::Rules("levels must rise from above zero"));
             }
-            if rules.resistance.thousandths() <= BAR_LIMIT {
-                return Err(CatalogError::Rules("the resistance must be above 100"));
+            let segments = 2 * count + 1;
+            if rules.reactions.len() != segments || rules.day_factors.len() != segments {
+                return Err(CatalogError::Rules(
+                    "reactions and day_factors take one figure for each segment of a bar",
+                ));
+            }
+            let [lowest, highest] = rules.bar.map(Value::thousandths);
+            let holds_zero = lowest <= 0 && 0 < highest;
+            if !(holds_zero && lowest >= -WIDEST_BAR && highest <= WIDEST_BAR) {
+                return Err(CatalogError::Rules(
+                    "a bar goes from zero or less to above zero",
+                ));
+            }
+            let farthest = highest.unsigned_abs().max(lowest.unsigned_abs());
+            if rules.resistance.thousandths() <= 0
+                || rules.resistance.thousandths().unsigned_abs() <= farthest
+            {
+                return Err(CatalogError::Rules(
+                    "the resistance must be past the bounds of a bar",
+                ));
+            }
+            if rules.days_per_year == 0 {
+                return Err(CatalogError::Rules("a year has a day or more"));
             }
             let pace = |percent| (1..=100).contains(&percent);
             if !(pace(rules.turn_keeps) && pace(rules.slowest)) {
@@ -722,8 +762,10 @@ impl Catalog {
                     "a speed cannot be negative"
                 } else if !is_bar && limits.min < Value::ZERO {
                     "a number starts at zero or above"
-                } else if is_bar && !(on_a_bar(limits.min) && on_a_bar(limits.max)) {
-                    "a bar stays between -100 and 100"
+                } else if is_bar
+                    && (limits.min < self.bar_bounds().0 || limits.max > self.bar_bounds().1)
+                {
+                    "a bar stays within the bounds of bars"
                 } else if base.is_some_and(|base| base < limits.min || base > limits.max) {
                     "the starting value is outside its limits"
                 } else {
@@ -737,14 +779,6 @@ impl Catalog {
         }
         Ok(())
     }
-}
-
-fn on_a_bar(value: Value) -> bool {
-    value.thousandths().unsigned_abs() <= BAR_LIMIT.unsigned_abs()
-}
-
-fn is_on_a_bar(property: &Property) -> bool {
-    on_a_bar(property.default_min) && on_a_bar(property.default_max)
 }
 
 #[cfg(test)]

@@ -293,12 +293,19 @@ pub struct LinkEntry {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RulesEntry {
-    /// Where the levels 1 to 4 of a bar start.
-    pub levels: [i64; 4],
+    /// The lowest and the highest a bar goes.
+    #[serde(default = "bar")]
+    pub bar: [i64; 2],
+    /// Where each level of a bar starts, on either side of zero.
+    pub levels: Vec<i64>,
+    /// Days in one year of game time.
+    #[serde(default = "Rules::default_days_per_year")]
+    pub days_per_year: u16,
     /// How hard it is to move a bar away from zero.
     pub resistance: i64,
-    /// The reaction of each segment of a bar, from -4 to 4, in percent.
-    pub reactions: [i32; 9],
+    /// The reaction of each segment of a bar, lowest level first, zero in the middle, in
+    /// percent.
+    pub reactions: Vec<i32>,
     /// The most a source weighs.
     pub max_intensity: u8,
     /// The most a number makes one react.
@@ -327,9 +334,13 @@ pub struct RulesEntry {
     /// The least and the most a property changes the speed of a bar, in percent.
     #[serde(default = "Rules::default_speed_ratio")]
     pub speed_ratio: [u16; 2],
-    /// What each segment of a bar, from -4 to 4, counts for in days, in percent.
+    /// What each segment of a bar counts for in days and speeds, in percent.
     #[serde(default = "Rules::default_day_factors")]
-    pub day_factors: [u16; 9],
+    pub day_factors: Vec<u16>,
+}
+
+fn bar() -> [i64; 2] {
+    [-100, 100]
 }
 
 fn turn_keeps() -> u8 {

@@ -27,7 +27,7 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
       onClick={() => onValue(value.property)}
     >
       <span>{value.name}</span>
-      {value.is_bar && <Bar value={Number(value.value)} />}
+      {value.is_bar && <Bar value={Number(value.value)} bounds={value.bar_bounds} />}
       <b>{shown(value.value)}</b>
     </button>
   );
@@ -71,19 +71,28 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
           </section>
         ))}
       </div>
-      {bars.length > 0 && <h2>{labels.bars}</h2>}
+      {bars[0] && <h2>{labels.bars(...written(bars[0].bar_bounds))}</h2>}
       {bars.map(row)}
     </>
   );
 }
 
-// From the middle, to the left below zero and to the right above.
-function Bar({ value }: { value: number }) {
-  const width = `${Math.abs(value) / 2}%`;
-  const left = value < 0 ? `${50 - Math.abs(value) / 2}%` : "50%";
+const written = ([lowest, highest]: [string, string]): [string, string] => [
+  shown(lowest),
+  shown(highest),
+];
+
+// From zero, to the left below it and to the right above.
+function Bar({ value, bounds }: { value: number; bounds: [string, string] }) {
+  const [lowest, highest] = [Number(bounds[0]), Number(bounds[1])];
+  const share = (points: number) => (points / (highest - lowest)) * 100;
+  const zero = share(-lowest);
+  const width = share(Math.abs(value));
+  const left = value < 0 ? zero - width : zero;
   return (
     <span className="bar">
-      <i style={{ left, width }} />
+      <s style={{ left: `${zero}%` }} />
+      <i style={{ left: `${left}%`, width: `${width}%` }} />
     </span>
   );
 }

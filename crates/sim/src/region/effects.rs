@@ -12,8 +12,6 @@ use crate::time::GameTime;
 use crate::value::Value;
 
 const FULL_DEGREE: u8 = 100;
-const BAR_MIN: Value = Value::from_thousandths(-100_000);
-const BAR_MAX: Value = Value::from_thousandths(100_000);
 // Ten thousandths: 100 %.
 const WHOLE: i64 = 10_000;
 
@@ -241,7 +239,7 @@ fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet
     }
 }
 
-// The limits with what counted effects move. A bar never leaves -100 to 100, a number never
+// The limits with what counted effects move. A bar never leaves the bounds of bars, a number never
 // goes below zero, and the maximum never passes under the minimum.
 pub(super) fn limits(
     catalog: &Catalog,
@@ -278,7 +276,7 @@ pub(super) fn limits(
     }
     let (lowest, highest) = match property.kind {
         PropertyKind::Number => (Value::ZERO, Value::from_thousandths(i64::MAX)),
-        PropertyKind::Bar | PropertyKind::SlowBar => (BAR_MIN, BAR_MAX),
+        PropertyKind::Bar | PropertyKind::SlowBar => catalog.bar_bounds(),
     };
     moved.min = moved.min.clamp(lowest, highest);
     moved.max = moved.max.clamp(moved.min, highest);

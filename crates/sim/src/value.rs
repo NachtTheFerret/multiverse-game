@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 const PER_POINT: i64 = 1_000;
 
-/// A property value, in thousandths of a point. A bar goes from -100 to 100 points.
+/// A property value, in thousandths of a point. The bounds of a bar are a setting.
 /// An overflow stops the program: it could only be a bug, and would corrupt the world.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Value(i64);

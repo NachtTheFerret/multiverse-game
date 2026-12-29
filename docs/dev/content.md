@@ -14,7 +14,7 @@ Numbers are whole points.
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `days`, `lasting`, `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
+| `[rules]` | `bar` ([-100, 100]), `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
@@ -26,9 +26,12 @@ Numbers are whole points.
   and nothing else.
 - `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
   `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
-- A bar stays between -100 and 100.
-- `[rules]`: `levels` is where the four levels of a bar start; `reactions` gives, for the nine
-  segments from -4 to 4, how strongly a bar used as sensitivity makes one react, in percent.
+- A bar stays within `bar`, which holds zero; `resistance` lies past both ends.
+- `[rules]`: `levels` is where each level of a bar starts, on either side of zero, as many as
+  wanted up to 50. `reactions` and `day_factors` then take one figure per segment, `2 × levels + 1`,
+  lowest first: `reactions` says how strongly a bar used as sensitivity makes one react, in
+  percent. `day_factors` may only be left out with four levels
+  ([0018](../decisions/0018-the-shape-of-bars-is-a-setting.md)).
 - `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
   `cut` lists effects. `days` is how long the effect lasts once put on an entity.
 

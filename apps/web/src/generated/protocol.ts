@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -126,9 +126,13 @@ property: string,
  */
 name: string, 
 /**
- * Whether it is a bar from -100 to 100, or a plain number.
+ * Whether it is a bar, on both sides of zero, or a plain number.
  */
 is_bar: boolean, 
+/**
+ * The lowest and highest any bar of this world goes, for drawing one.
+ */
+bar_bounds: [string, string], 
 /**
  * Whether it belongs to the body rather than the mind.
  */

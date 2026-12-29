@@ -12,9 +12,11 @@ fn points(number: i64) -> Value {
 
 fn rules() -> Rules {
     Rules {
-        levels: [16, 46, 71, 89].map(points),
+        bar: Rules::default_bar(),
+        days_per_year: 364,
+        levels: [16, 46, 71, 89].map(points).to_vec(),
         resistance: points(125),
-        reactions: [0; 9],
+        reactions: vec![0; 9],
         max_intensity: 4,
         max_sensitivity: 2,
         turn_keeps: 70,

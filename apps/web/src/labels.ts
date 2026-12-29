@@ -20,7 +20,7 @@ export const labels = {
   nowhere: "nulle part",
   body: "Corps",
   mind: "Esprit",
-  bars: "Barres, de −100 à 100",
+  bars: (lowest: string, highest: string) => `Barres, de ${lowest} à ${highest}`,
   why: "Pourquoi cette valeur ?",
   pickValue: "Clique une valeur pour voir d'où elle vient.",
   valueOf: (property: string, name: string) =>

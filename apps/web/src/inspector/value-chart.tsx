@@ -24,7 +24,7 @@ export function ValueChart({ value, marks, today }: Props) {
   const levels = thresholds.map((threshold) => Number(threshold.value));
   const all = [...points.map((point) => point.value), ...levels, Number(target)];
   const low = Math.min(0, ...all);
-  const high = value.is_bar ? 100 : Math.max(10, ...all);
+  const high = value.is_bar ? Number(value.bar_bounds[1]) : Math.max(10, ...all);
 
   const x = (day: number) =>
     LEFT + ((day - first) / Math.max(1, today - first)) * (WIDTH - LEFT - RIGHT);

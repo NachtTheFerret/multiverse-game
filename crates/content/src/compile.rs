@@ -237,12 +237,22 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
 
 fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
     let value = |number| points("rules", number);
-    let [first, second, third, fourth] = entry.levels;
+    let [lowest, highest] = entry.bar;
     Ok(Rules {
-        levels: [value(first)?, value(second)?, value(third)?, value(fourth)?],
+        bar: [value(lowest)?, value(highest)?],
+        levels: entry
+            .levels
+            .iter()
+            .map(|&at| value(at))
+            .collect::<Result<_, _>>()?,
+        days_per_year: entry.days_per_year,
         resistance: value(entry.resistance)?,
         // A percent is ten thousandths.
-        reactions: entry.reactions.map(|percent| i64::from(percent) * 10),
+        reactions: entry
+            .reactions
+            .iter()
+            .map(|&percent| i64::from(percent) * 10)
+            .collect(),
         max_intensity: entry.max_intensity,
         max_sensitivity: entry.max_sensitivity,
         turn_keeps: entry.turn_keeps,
@@ -253,7 +263,7 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         days_ratio: entry.days_ratio,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
-        day_factors: entry.day_factors,
+        day_factors: entry.day_factors.clone(),
     })
 }
 

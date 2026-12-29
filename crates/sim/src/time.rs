@@ -4,10 +4,9 @@ use serde::{Deserialize, Serialize};
 
 /// Seconds in one day of game time.
 pub const SECONDS_PER_DAY: u64 = 86_400;
-/// Days in one year of game time: 52 weeks of 7 days.
-pub const DAYS_PER_YEAR: u64 = 364;
-/// Seconds in one year of game time.
-pub const SECONDS_PER_YEAR: u64 = SECONDS_PER_DAY * DAYS_PER_YEAR;
+/// Seconds in a year of the length a world has unless its rules say otherwise, for tools
+/// that run a number of years.
+pub const SECONDS_PER_YEAR: u64 = SECONDS_PER_DAY * 364;
 
 /// A date of the world, in seconds since its birth.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -34,14 +33,14 @@ impl GameTime {
         Self(later.expect("a date past the end of game time is a bug"))
     }
 
-    /// Year of this date, counted from 1.
-    pub const fn year(self) -> u64 {
-        self.0 / SECONDS_PER_YEAR + 1
+    /// Year of this date, counted from 1, in a world with years of that many days.
+    pub fn year(self, days_per_year: u16) -> u64 {
+        self.0 / (SECONDS_PER_DAY * u64::from(days_per_year)) + 1
     }
 
     /// Day within the year of this date, counted from 1.
-    pub const fn day_of_year(self) -> u64 {
-        self.0 % SECONDS_PER_YEAR / SECONDS_PER_DAY + 1
+    pub fn day_of_year(self, days_per_year: u16) -> u64 {
+        self.0 % (SECONDS_PER_DAY * u64::from(days_per_year)) / SECONDS_PER_DAY + 1
     }
 }
 

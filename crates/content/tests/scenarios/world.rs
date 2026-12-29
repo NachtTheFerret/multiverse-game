@@ -207,7 +207,21 @@ pub struct World {
 impl World {
     /// The shared rows with those of one scenario: its links and its entities.
     pub fn new(scenario: &str) -> Self {
-        let file = parse(&format!("{BASE}{scenario}")).expect("well written");
+        Self::of(&format!("{BASE}{scenario}"))
+    }
+
+    /// The same, with some of the shared lines written otherwise.
+    pub fn with_rules(scenario: &str, changes: &[(&str, &str)]) -> Self {
+        let mut base = BASE.to_owned();
+        for (from, to) in changes {
+            assert!(base.contains(from), "nothing to change: {from}");
+            base = base.replacen(from, to, 1);
+        }
+        Self::of(&format!("{base}{scenario}"))
+    }
+
+    fn of(text: &str) -> Self {
+        let file = parse(text).expect("well written");
         let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
         let mut region = Region::new(RegionId::default(), GameTime::START);
         populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
