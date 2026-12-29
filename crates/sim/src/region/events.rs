@@ -285,7 +285,7 @@ impl Region {
                 self.add_profile_at(catalog, target, profile, degree, now)?;
                 let origin = self.facts.get(&fact).map(|fact| fact.actor_id);
                 if let Some(added) = self.profiles.get_mut(&(target, profile)) {
-                    added.origin_id = origin;
+                    added.origin_id = added.origin_id.or(origin);
                 }
             }
             Deed::RemoveProfile { profile } => {

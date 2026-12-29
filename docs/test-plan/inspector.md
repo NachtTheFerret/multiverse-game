@@ -21,3 +21,4 @@
 | N | A weak cause moves a bar slower than a strong one, and will changes the pace | covered | `scenarios/speed.rs`, `region/pace/tests.rs`, `view/movement/tests.rs`, `scenarios/settings.rs` |
 | B | A wider bar and a fifth level written in the files are followed | covered | `scenarios/step_2.rs`, `catalog/tests.rs` |
 | N | A link that only worsens one way does not amplify the other | covered | `scenarios/wear.rs` |
+| N | A second bite only raises the degree and keeps the first biter | covered | `region/events/tests.rs` |

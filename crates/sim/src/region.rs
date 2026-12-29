@@ -255,7 +255,8 @@ impl Region {
     }
 
     /// Adds a profile at a degree from 0 to 100: its effects count for that much. One the
-    /// entity already has takes the new degree. It ends the added profile of the same family,
+    /// entity already has keeps who gave it first, and its degree only rises: ending the
+    /// profile is what lowers it. It ends the added profile of the same family,
     /// if there is one: the birth profile stays.
     pub fn add_profile_at(
         &mut self,
@@ -270,12 +271,13 @@ impl Region {
         if degree > FULL_DEGREE {
             return Err(EntityError::Degree(degree));
         }
+        // One that still applies keeps its place, its day and its origin.
         let had = self.profiles.get(&(id, profile));
-        let since = had
-            .filter(|had| had.until.is_none())
-            .map_or(now, |had| had.since);
-        // One that still applies keeps its place.
-        let kept = had.filter(|had| had.until.is_none()).map(|had| had.rank);
+        let had = had.filter(|had| had.until.is_none());
+        let since = had.map_or(now, |had| had.since);
+        let kept = had.map(|had| had.rank);
+        let degree = had.map_or(degree, |had| had.degree.max(degree));
+        let origin_id = had.and_then(|had| had.origin_id);
         let next = self.added_profiles(id).map(|(_, had)| had.rank).max();
         let rank = kept.unwrap_or_else(|| next.map_or(0, |last| last + 1));
         let added = AddedProfile {
@@ -283,7 +285,7 @@ impl Region {
             since,
             until: None,
             degree,
-            origin_id: None,
+            origin_id,
         };
         let family = |id| catalog.profile(id).and_then(|profile| profile.family_id);
         if let Some(wanted) = family(profile) {
