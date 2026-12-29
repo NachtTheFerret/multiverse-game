@@ -100,7 +100,8 @@ export function bound(threshold: ThresholdView): string {
 }
 
 export function factText(fact: FactView): string {
-  return [fact.actor.name, ...fact.because.map(bound)].join(", ");
+  const against = fact.against ? [labels.against(fact.against.name)] : [];
+  return [fact.actor.name, ...against, ...fact.because.map(bound)].join(", ");
 }
 
 /** A day and its value, as a number to be drawn. */

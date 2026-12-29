@@ -142,7 +142,7 @@ fn does_what_happens_act_by_act_then_actor_by_actor() {
     let noted: Vec<_> = region
         .pending
         .iter()
-        .map(|&(act, actor, _)| (act, actor))
+        .map(|&(act, actor, ..)| (act, actor))
         .collect();
     let actors: Vec<_> = region.entities().map(|entity| entity.id).collect();
     let expected = [2, 3]
@@ -167,6 +167,7 @@ fn only_raises_the_degree_on_a_second_bite_and_keeps_the_first_biter() {
             place_id: None,
             at: GameTime::START,
             cause_id: None,
+            aim: None,
         };
         region.facts.insert(id(fact), by_the_biter);
         let deed = Deed::AddProfile {

@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -381,6 +381,10 @@ act: string,
  * By whom.
  */
 actor: Link, 
+/**
+ * Who it was aimed at.
+ */
+against: Link | null, 
 /**
  * The bounds its trigger watches on the actor.
  */

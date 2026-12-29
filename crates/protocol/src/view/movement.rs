@@ -187,6 +187,8 @@ pub struct FactView {
     pub act: String,
     /// By whom.
     pub actor: Link,
+    /// Who it was aimed at.
+    pub against: Option<Link>,
     /// The bounds its trigger watches on the actor.
     pub because: Vec<ThresholdView>,
 }
@@ -386,6 +388,7 @@ fn newest(
                 day: day_of(fact.at),
                 act: act.name.clone(),
                 actor: link(region, fact.actor_id)?,
+                against: fact.aim.and_then(|aim| link(region, aim.entity_id)),
                 because,
             })
         })

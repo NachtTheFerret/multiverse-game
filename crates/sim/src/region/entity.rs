@@ -65,6 +65,17 @@ pub struct Fact {
     pub at: GameTime,
     /// The fact that last moved a value this one depends on.
     pub cause_id: Option<Id<Fact>>,
+    /// Who it was aimed at, if something outside the actor pushed it there.
+    pub aim: Option<Aim>,
+}
+
+/// Who an act was aimed at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Aim {
+    /// A neighbour, a place or whoever made the place push.
+    pub entity_id: Id<Entity>,
+    /// The link whose push named it.
+    pub link_id: Id<crate::catalog::records::Link>,
 }
 
 /// What one entity does with a tag.
