@@ -141,7 +141,10 @@ fn link(more: &str) -> String {
 fn moves_anger_to_the_target_of_a_link_day_by_day() {
     let mut world = World::new(&link(""));
 
-    assert_eq!(world.days(4, "one", "anger"), ["4", "7.872", "10", "10"]);
+    assert_eq!(
+        world.days(4, "one", "anger"),
+        ["0.4", "0.782", "1.148", "1.498"]
+    );
 }
 
 #[test]
@@ -149,7 +152,7 @@ fn makes_a_strong_will_react_half_as_much_again() {
     let mut world = World::new(&link("sensitivity = \"will\""));
 
     assert_eq!(
-        world.days(6, "one", "anger").last().map(String::as_str),
+        world.days(300, "one", "anger").last().map(String::as_str),
         Some("15")
     );
 }
@@ -164,7 +167,7 @@ fn lets_the_town_push_its_district_which_pushes_its_people() {
     assert_eq!(world.read("district", "militarism"), "0");
     assert_eq!(world.read("one", "anger"), "0");
 
-    for _ in 0..60 {
+    for _ in 0..600 {
         world.pass_a_day();
     }
 
@@ -231,7 +234,7 @@ profile = "thing"
 "#;
     let mut world = World::new(text);
 
-    let days: Vec<_> = (0..5)
+    let days: Vec<_> = (0..7)
         .map(|_| {
             world.pass_a_day();
             (world.read("one", "b"), world.read("one", "c"))
@@ -242,11 +245,14 @@ profile = "thing"
     assert_eq!(
         days,
         [
-            ("10", "0"),
-            ("19.2", "0"),
-            ("27.664", "10"),
-            ("35.45", "10"),
-            ("40", "10")
+            // Each link reads the day before: `c` waits for `b` to reach its first level.
+            ("4", "0"),
+            ("7.484", "0"),
+            ("10.54", "0"),
+            ("13.237", "0"),
+            ("15.629", "0"),
+            ("17.761", "0"),
+            ("19.668", "1")
         ]
     );
 }

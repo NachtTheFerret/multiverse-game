@@ -27,6 +27,7 @@ fn catalog() -> Catalog {
         default_max: points(1_000),
         default_speed: points(1_000),
         reference: points(10),
+        pacing: Default::default(),
     };
     Catalog::new(Rows {
         properties: vec![property(1), property(2), property(3)],
@@ -89,6 +90,8 @@ fn catalog() -> Catalog {
             revive: 17,
             most_lasting: 300,
             days_ratio: Rules::default_days_ratio(),
+            arrived: 1,
+            speed_ratio: [25, 400],
             day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()

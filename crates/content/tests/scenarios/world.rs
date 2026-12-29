@@ -272,6 +272,17 @@ impl World {
         self.read(entity, property).parse().expect("a number")
     }
 
+    /// Days passed until something holds, and no more than ten years of them.
+    pub fn days_until(&mut self, holds: impl Fn(&Self) -> bool) -> u32 {
+        for day in 0..3_640 {
+            if holds(self) {
+                return day;
+            }
+            self.pass_a_day();
+        }
+        panic!("still not there after ten years");
+    }
+
     /// A value after each of the next days.
     pub fn days_of(&mut self, count: usize, entity: &str, property: &str) -> Vec<String> {
         (0..count)

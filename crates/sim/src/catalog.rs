@@ -359,6 +359,15 @@ impl Catalog {
             if property.default_min > property.default_max {
                 return refuse("the minimum is above the maximum");
             }
+            let paced = [property.pacing.rise, property.pacing.fall];
+            for of in paced.into_iter().flatten() {
+                if property.kind == PropertyKind::Number {
+                    return refuse("only the speed of a bar follows a property");
+                }
+                if !self.properties.contains_key(&of.property_id) {
+                    return refuse("what changes its speed is not a property");
+                }
+            }
             if property.default_speed < Value::ZERO {
                 return refuse("a speed cannot be negative");
             }
@@ -541,6 +550,10 @@ impl Catalog {
             }
             if !(1..=100).contains(&least) || most < 100 {
                 return Err(CatalogError::Rules("the bounds on days hold 100 %"));
+            }
+            let [least, most] = rules.speed_ratio;
+            if !(1..=100).contains(&least) || most < 100 {
+                return Err(CatalogError::Rules("the bounds on speeds hold 100 %"));
             }
             if rules.day_factors.contains(&0) {
                 return Err(CatalogError::Rules("a factor on days is above 0 %"));

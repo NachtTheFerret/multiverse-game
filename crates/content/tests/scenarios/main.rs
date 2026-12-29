@@ -3,6 +3,7 @@
 //! They stay here to be replayed by the later steps.
 
 mod settings;
+mod speed;
 mod step_1;
 mod step_2;
 mod step_2_facts;

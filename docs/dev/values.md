@@ -74,7 +74,10 @@ keeps every source and what it weighs, the heaviest first.
 | `container` | what lives in it or is in it, directly |
 
 Once a day, every push is read on the values of the day before, then each value takes one step
-towards `rest + pushes`, by at most its speed. A bar leaving zero keeps `(resistance - size) ÷
+towards `rest + pushes`. A number moves by at most its speed. A bar covers `speed` percent of the
+way left, never more than `speed` points and never rounded to nothing, so that a weak cause moves
+it slowly. Its speed may follow a property of its bearer, rising and falling apart (`rise_pace`,
+`fall_pace`, within `speed_ratio`). A bar leaving zero keeps `(resistance - size) ÷
 resistance` of its speed, a slow bar does so both ways. A link with `replaces_copy` also stops
 the pushed entity from copying that value from where it lives, so that it is not counted twice:
 a district pushed by its town takes the town through the link only.
@@ -82,7 +85,8 @@ a district pushed by its town takes the town through the link only.
 Two things that push each other to and fro would swing for ever. A value that turns back again
 and again keeps `turn_keeps` % of its pace at each turn (never less than `slowest` %), so the
 swing narrows to a small slow wobble. One turn is free. A target out of what it has been heading
-for gives it all its pace at once, and so do `calm_days` days without moving.
+for gives it all its pace at once, and so do `calm_days` days without moving, a value within
+`arrived` points of its target counting as still.
 
 ## Thresholds and facts
 

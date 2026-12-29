@@ -174,17 +174,17 @@ fn days_of_one(world: &World) -> Vec<u64> {
 fn notes_a_fact_the_day_after_the_threshold_and_waits_before_the_next() {
     let mut world = World::new(&outburst(""));
 
-    assert_eq!(world.until_day(26).read("one", "anger"), "71.33");
+    assert_eq!(world.until_day(87).read("one", "anger"), "70.165");
     assert_eq!(days_of_one(&world), Vec::<u64>::new());
-    assert_eq!(days_of_one(world.until_day(33)), [27]);
-    assert_eq!(days_of_one(world.until_day(41)), [27, 34, 41]);
+    assert_eq!(days_of_one(world.until_day(94)), [88]);
+    assert_eq!(days_of_one(world.until_day(102)), [88, 95, 102]);
 }
 
 #[test]
 fn never_happens_without_luck() {
     let mut world = World::new(&outburst("").replace("wait_days", "chance = 0\nwait_days"));
 
-    assert!(world.until_day(60).facts().is_empty());
+    assert!(world.until_day(121).facts().is_empty());
 }
 
 #[test]
@@ -193,9 +193,9 @@ fn draws_the_same_luck_for_the_same_world() {
     let mut first = World::new(&text);
     let mut second = World::new(&text);
 
-    let facts = first.until_day(60).facts();
+    let facts = first.until_day(121).facts();
 
-    assert_eq!(facts, second.until_day(60).facts());
+    assert_eq!(facts, second.until_day(121).facts());
     // Some days, not all of the thirty-odd the threshold holds.
     assert!((2..30).contains(&days_of_one(&first).len()), "{facts:?}");
 }
@@ -207,10 +207,13 @@ fn moves_a_bar_for_a_while_or_for_good() {
         "{ change = \"anger\", by = -50, lasting = true }",
     ));
 
-    // The same drop on day 27; only the lasting one moves where the value goes back to.
-    let dropped = passing.until_day(27).read("one", "anger");
+    // The same drop on day 88; only the lasting one moves where the value goes back to.
+    let dropped = passing.until_day(88).read("one", "anger");
 
-    assert_eq!(dropped, lasting.until_day(27).read("one", "anger"));
+    // The day then takes each a share of its own way: the one that stays has further to go down.
+    let stayed = lasting.until_day(88).read("one", "anger");
+    let number = |value: &str| value.parse::<f64>().expect("a number");
+    assert!(number(&dropped) < 30.0 && number(&stayed) <= number(&dropped));
     assert_eq!(rest(&passing, "one"), "0");
     assert_eq!(rest(&lasting, "one"), "-50");
 }
@@ -235,7 +238,7 @@ fn acts_on_everyone_present_who_has_the_tag() {
                    { on = \"present\", with_tag = \"watched\", change = \"anger\", by = -100 }";
     let mut world = World::new(&outburst(actions));
 
-    world.until_day(27);
+    world.until_day(88);
 
     assert_eq!(world.read("one", "anger"), world.read("neighbour", "anger"));
     assert!(world.read("neighbour", "anger").starts_with('-'));
@@ -245,10 +248,10 @@ fn acts_on_everyone_present_who_has_the_tag() {
 fn adds_a_profile_at_its_degree() {
     let text = outburst("{ add_profile = \"hothead\", degree = 30 }");
     let mut world = World::new(&text);
-    let before = world.until_day(27).read("one", "anger");
+    let before = world.until_day(88).read("one", "anger");
 
     // 30 % of the point the effect of the profile adds.
-    let without = World::new(&outburst("")).until_day(27).read("one", "anger");
+    let without = World::new(&outburst("")).until_day(88).read("one", "anger");
 
     let difference = |a: &str, b: &str| a.parse::<f64>().unwrap() - b.parse::<f64>().unwrap();
     assert!(
@@ -263,10 +266,10 @@ fn does_all_of_an_effect_or_none_of_it() {
     let actions = "{ change = \"anger\", by = -50 }, { change = \"militarism\", by = 1 }";
     let mut world = World::new(&outburst(actions));
 
-    world.until_day(27);
+    world.until_day(88);
 
-    assert_eq!(days_of_one(&world), [27]);
-    let without = World::new(&outburst("")).until_day(27).read("one", "anger");
+    assert_eq!(days_of_one(&world), [88]);
+    let without = World::new(&outburst("")).until_day(88).read("one", "anger");
     assert_eq!(world.read("one", "anger"), without);
 }
 
@@ -278,7 +281,7 @@ fn records_the_fact_that_caused_the_next_one() {
            wait_days = 100\n[[profile]]\nname = \"fury\"\ntype = \"act\"\nparent = \"act\"\n\
            trigger = \"fury\"\n";
     let mut world = World::new(&text);
-    world.until_day(30);
+    world.until_day(91);
 
     let facts: Vec<_> = world.region.facts().collect();
     let caused = facts
@@ -315,7 +318,7 @@ fn puts_and_takes_away_effects_tags_and_profiles() {
 
     let held = |text: &str| {
         let mut world = World::new(text);
-        world.until_day(27);
+        world.until_day(88);
         let one = world
             .region
             .entities()
@@ -339,7 +342,7 @@ fn changes_the_place_of_the_actor() {
     ));
 
     // Both people of the district boil over, and each takes 90 away from it.
-    assert_eq!(world.until_day(27).read("district", "militarism"), "-90");
+    assert_eq!(world.until_day(88).read("district", "militarism"), "-90");
 }
 
 #[test]
@@ -720,7 +723,7 @@ fn notes_who_gave_a_profile_and_a_tag() {
                    { on = \"present\", add_tag = \"watched\" }";
     let mut world = World::new(&outburst(actions));
 
-    world.until_day(27);
+    world.until_day(88);
 
     let actors: Vec<_> = world.region.facts().map(|fact| fact.actor_id).collect();
     let target = world

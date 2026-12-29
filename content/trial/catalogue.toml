@@ -65,6 +65,9 @@ carried_by = "mind"
 min = -100
 max = 100
 speed = 4
+# A strong will is slow to anger and quick to calm down.
+rise_pace = { property = "Volonté", more = "slower" }
+fall_pace = { property = "Volonté", more = "faster" }
 [[property]]
 name = "Militarisme"
 kind = "bar"

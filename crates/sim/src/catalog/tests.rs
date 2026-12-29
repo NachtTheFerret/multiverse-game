@@ -1,7 +1,7 @@
 use super::*;
 use crate::catalog::records::{
-    Action, Condition, Deed, Effect, Link, Rules, Scope, Stretch, TagMode, Target, Test, Trigger,
-    Wear,
+    Action, Condition, Deed, Effect, Link, More, PaceOf, Pacing, Rules, Scope, Stretch, TagMode,
+    Target, Test, Trigger, Wear,
 };
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
 use crate::id::RegionId;
@@ -24,6 +24,7 @@ fn bar(counter: u64, name: &str) -> Property {
         default_max: points(100),
         default_speed: points(4),
         reference: points(10),
+        pacing: Default::default(),
     }
 }
 
@@ -368,6 +369,8 @@ fn sound_rules() -> Rules {
         revive: 17,
         most_lasting: 300,
         days_ratio: Rules::default_days_ratio(),
+        arrived: 1,
+        speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
     }
 }
@@ -541,6 +544,44 @@ fn refuses_a_pace_that_is_not_a_percentage() {
     let refused = "the rules of the world: a kept pace goes from 1 to 100 %";
 
     assert_eq!([kept(0, 1), kept(101, 1), kept(70, 0)], [refused; 3]);
+}
+
+#[test]
+fn refuses_a_pace_it_cannot_follow() {
+    let paced = |kind, property| {
+        let mut rows = linked(|_| {});
+        let of = Some(PaceOf {
+            property_id: id(property),
+            more: More::Faster,
+        });
+        rows.properties[0].kind = kind;
+        rows.properties[0].pacing = Pacing {
+            rise: of,
+            fall: None,
+        };
+        refusal(rows)
+    };
+
+    assert!(paced(PropertyKind::Number, 1).ends_with("only the speed of a bar follows a property"));
+    assert!(paced(PropertyKind::Bar, 999).ends_with("what changes its speed is not a property"));
+}
+
+#[test]
+fn refuses_bounds_on_speeds_that_leave_out_the_usual_one() {
+    let bounded = |speed_ratio| {
+        let mut rows = linked(|_| {});
+        rows.rules = Some(Rules {
+            speed_ratio,
+            ..sound_rules()
+        });
+        refusal(rows)
+    };
+    let refused = "the rules of the world: the bounds on speeds hold 100 %";
+
+    assert_eq!(
+        [bounded([0, 400]), bounded([101, 400]), bounded([25, 99])],
+        [refused; 3]
+    );
 }
 
 #[test]

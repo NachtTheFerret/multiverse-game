@@ -71,6 +71,7 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
             default_max: points(100),
             default_speed: points(4),
             reference: points(10),
+            pacing: Default::default(),
         }],
         effects: vec![],
         links: vec![],

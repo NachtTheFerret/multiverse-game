@@ -1,0 +1,64 @@
+use super::{changed, of_the_way, rises};
+use crate::catalog::records::{More, Rules};
+use crate::value::Value;
+
+fn points(number: i64) -> Value {
+    Value::from_points(number).expect("small")
+}
+
+fn rules() -> Rules {
+    Rules {
+        levels: [points(16), points(46), points(71), points(89)],
+        resistance: points(125),
+        reactions: [0; 9],
+        max_intensity: 4,
+        max_sensitivity: 2,
+        turn_keeps: 50,
+        slowest: 5,
+        calm_days: 100,
+        revive: Rules::default_revive(),
+        most_lasting: Rules::default_most_lasting(),
+        days_ratio: Rules::default_days_ratio(),
+        arrived: 1,
+        speed_ratio: Rules::default_speed_ratio(),
+        day_factors: Rules::default_day_factors(),
+    }
+}
+
+#[test]
+fn covers_a_share_of_the_way_left() {
+    // A speed of 4: 4 % of what is left, so 40 points away is 1.6 points today.
+    assert_eq!(of_the_way(40_000, 4_000), 1_600);
+    assert_eq!(of_the_way(-10_000, 4_000), 400);
+}
+
+#[test]
+fn never_moves_more_than_its_speed_in_points() {
+    assert_eq!(of_the_way(200_000, 4_000), 4_000);
+}
+
+#[test]
+fn arrives_however_little_is_left_unless_it_cannot_move() {
+    assert_eq!(of_the_way(3, 4_000), 1);
+    assert_eq!(of_the_way(3, 0), 0);
+}
+
+#[test]
+fn leaving_zero_is_rising_and_coming_back_is_not() {
+    assert!(rises(Value::ZERO, points(-10)));
+    assert!(rises(points(-20), points(-30)));
+    assert!(!rises(points(40), points(10)));
+}
+
+#[test]
+fn a_property_speeds_a_bar_up_or_slows_it_within_the_bounds_of_the_world() {
+    let speed = points(4);
+
+    assert_eq!(changed(&rules(), speed, 200, More::Slower), points(2));
+    assert_eq!(changed(&rules(), speed, 200, More::Faster), points(8));
+    assert_eq!(changed(&rules(), speed, 5_000, More::Faster), points(16));
+    assert_eq!(
+        changed(&rules(), points(60), 400, More::Faster),
+        points(100)
+    );
+}

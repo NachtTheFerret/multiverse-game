@@ -390,3 +390,17 @@ fn shows_what_getting_used_to_a_push_takes_off_it() {
         ("26.6", "26.6")
     );
 }
+
+#[test]
+fn says_the_pace_of_this_one_and_not_the_written_one() {
+    let paced = CONTENT.replacen(
+        "name = \"anger\"",
+        "name = \"anger\"\nrise_pace = { property = \"calm\", more = \"slower\" }",
+        1,
+    );
+    let (world, catalog) = world_of(&paced);
+
+    let ann = view(&world, &catalog, &History::default(), "ann");
+
+    assert_eq!(value(&ann, "anger").movement.speed, "3.636");
+}

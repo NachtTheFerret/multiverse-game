@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 export type ClientMessage = { "type": "watch", 
 /**

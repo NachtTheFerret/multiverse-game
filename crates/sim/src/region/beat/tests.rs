@@ -22,6 +22,8 @@ fn catalog() -> Catalog {
             revive: 17,
             most_lasting: 300,
             days_ratio: Rules::default_days_ratio(),
+            arrived: 1,
+            speed_ratio: [25, 400],
             day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()
@@ -30,24 +32,21 @@ fn catalog() -> Catalog {
 }
 
 fn moved(kind: PropertyKind, from: i64, target: i64) -> String {
-    let limits = Limits {
-        min: points(-100),
-        max: points(100),
-        speed: points(5),
-    };
-    step(&catalog(), kind, points(from), points(target), limits).to_string()
+    let way = (points(from), points(target));
+    step(&catalog(), kind, way, points(5)).to_string()
 }
 
 #[test]
 fn slows_a_bar_that_leaves_zero_and_not_one_that_comes_back() {
-    assert_eq!(moved(PropertyKind::Bar, 50, 80), "53");
-    assert_eq!(moved(PropertyKind::Bar, 50, 0), "45");
-    assert_eq!(moved(PropertyKind::Bar, -50, -80), "-53");
+    // A speed of 5 kept at 3 by the distance from zero: 3 % of the 30 points left.
+    assert_eq!(moved(PropertyKind::Bar, 50, 80), "50.9");
+    assert_eq!(moved(PropertyKind::Bar, 50, 0), "47.5");
+    assert_eq!(moved(PropertyKind::Bar, -50, -80), "-50.9");
 }
 
 #[test]
 fn slows_a_slow_bar_both_ways_and_never_a_number() {
-    assert_eq!(moved(PropertyKind::SlowBar, 50, 0), "47");
+    assert_eq!(moved(PropertyKind::SlowBar, 50, 0), "48.5");
     assert_eq!(moved(PropertyKind::Number, 50, 80), "55");
 }
 
@@ -71,6 +70,7 @@ fn forgets_a_calm_swing_and_leaves_the_region_to_save() {
             default_max: points(100),
             default_speed: points(5),
             reference: points(10),
+            pacing: Default::default(),
         }],
         types: vec![ProfileType {
             id: crate::id::Id::new(RegionId::default(), 1),

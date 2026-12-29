@@ -29,6 +29,7 @@ fn settle(world: &mut World) {
             default_max: Value::from_thousandths(9_000),
             default_speed: Value::ZERO,
             reference: Value::from_thousandths(1_000),
+            pacing: Default::default(),
         }],
         effects: vec![],
         links: vec![],

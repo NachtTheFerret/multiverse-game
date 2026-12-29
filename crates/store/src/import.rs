@@ -402,7 +402,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.properties {
-        sqlx::query("INSERT INTO property VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+        sqlx::query("INSERT INTO property VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(word(&row.kind))
@@ -411,6 +411,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .bind(row.default_max.thousandths())
             .bind(row.default_speed.thousandths())
             .bind(row.reference.thousandths())
+            .bind(Json(&row.pacing))
             .execute(&mut *connection)
             .await?;
     }

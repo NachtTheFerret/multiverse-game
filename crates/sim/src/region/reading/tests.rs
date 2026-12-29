@@ -26,6 +26,7 @@ fn catalog() -> Catalog {
         default_max: points(100),
         default_speed: points(4),
         reference: points(10),
+        pacing: Default::default(),
     };
     let kind = |number: u64, properties: &[u64]| ProfileType {
         id: id(number),
@@ -92,6 +93,8 @@ fn catalog() -> Catalog {
             revive: 17,
             most_lasting: 300,
             days_ratio: Rules::default_days_ratio(),
+            arrived: 1,
+            speed_ratio: [25, 400],
             day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()

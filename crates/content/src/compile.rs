@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use sim::catalog::records::{
-    Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
-    PropertyRule, Rules, Tag, Trigger, Wear,
+    Effect, Link, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag, ProfileType,
+    Property, PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -12,7 +12,7 @@ use sim::time::SECONDS_PER_DAY;
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{EffectEntry, File, LinkEntry, PropertyEntry, RuleEntry, RulesEntry};
+use crate::files::{EffectEntry, File, LinkEntry, PaceEntry, PropertyEntry, RuleEntry, RulesEntry};
 
 /// The identifiers of one table: a name keeps the identifier it was first given.
 #[derive(Debug)]
@@ -92,6 +92,28 @@ fn property(id: Id<Property>, entry: &PropertyEntry) -> Result<Property, Content
         default_max: value(entry.max)?,
         default_speed: value(entry.speed)?,
         reference: value(entry.reference)?,
+        // Named once every property has an identifier.
+        pacing: Pacing::default(),
+    })
+}
+
+// What changes the speed of a bar, named once every property is known.
+fn pacing(entry: &PropertyEntry, book: &IdBook) -> Result<Pacing, ContentError> {
+    let of = |named: &Option<PaceEntry>| {
+        let resolve = |pace: &PaceEntry| {
+            let property_id = book
+                .properties
+                .find(&entry.name, "property", &pace.property)?;
+            Ok::<_, ContentError>(PaceOf {
+                property_id,
+                more: pace.more,
+            })
+        };
+        named.as_ref().map(resolve).transpose()
+    };
+    Ok(Pacing {
+        rise: of(&entry.rise_pace)?,
+        fall: of(&entry.fall_pace)?,
     })
 }
 
@@ -229,6 +251,8 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         revive: entry.revive,
         most_lasting: entry.most_lasting,
         days_ratio: entry.days_ratio,
+        speed_ratio: entry.speed_ratio,
+        arrived: entry.arrived,
         day_factors: entry.day_factors,
     })
 }
@@ -240,6 +264,9 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
     for entry in &file.property {
         let id = book.properties.give(&entry.name);
         rows.properties.push(property(id, entry)?);
+    }
+    for (row, entry) in rows.properties.iter_mut().zip(&file.property) {
+        row.pacing = pacing(entry, book)?;
     }
     for entry in &file.tag {
         let id = book.tags.give(&entry.name);
