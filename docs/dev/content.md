@@ -68,6 +68,10 @@ keeps `pace` percent of a ship's speed; 0 lets no one through, and the ship curv
 stays. `eased_by` names a number of the ship that takes that percent off the slowing. It is there
 from `starts` (days), for `lasts` days, again `every` so many days.
 
+`danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
+those aboard; `eased_by` takes off the danger too. A ship goes round a zone whose danger is past
+`accepted_risk` (in `[rules]`, 5 by default), unless its entry says `cross = true`.
+
 ## Orbits
 
 A body with `orbit` turns around another, which may itself turn: a moon follows its planet.

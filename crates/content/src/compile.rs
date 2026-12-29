@@ -256,6 +256,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             .iter()
             .map(|&at| value(at))
             .collect::<Result<_, _>>()?,
+        accepted_risk: entry.accepted_risk,
         days_per_year: entry.days_per_year,
         speed_property_id: entry
             .speed

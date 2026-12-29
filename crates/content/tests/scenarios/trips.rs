@@ -854,3 +854,78 @@ fn is_not_let_through_a_storm_that_comes_back_on_it() {
         Err(EntityError::NoWay(east))
     );
 }
+
+// A zone of danger around the star, which burns those it harms.
+fn radiation(danger: u8, more: &str) -> Played {
+    Played::with(&format!(
+        "[[effect]]\nname = \"burn\"\nadd = {{ speed = -100 }}\n[[zone]]\naround = \"star\"\nouter = 30000\npace = 100\n\
+         danger = {danger}\neffect = \"burn\"\n{more}"
+    ))
+}
+
+fn burnt(played: &Played, name: &str) -> bool {
+    let effects = played.region.effects(&played.catalog, played.id(name));
+    !effects.expect("read").is_empty()
+}
+
+fn across(played: &mut Played) {
+    let (ship, east) = (played.id("ship"), played.id("east"));
+    played
+        .region
+        .set_out_across(&played.catalog, ship, east, date(0))
+        .expect("at its own risk");
+}
+
+#[test]
+fn takes_a_small_risk_and_goes_round_a_great_one() {
+    let mut small = radiation(5, "");
+    let mut great = radiation(6, "");
+    let mut shielded = radiation(90, "eased_by = \"speed\"\n");
+
+    assert_eq!(small.send("ship", "east", 0), Ok(CROSSING));
+    assert!(great.send("ship", "east", 0).expect("round it") > CROSSING + HOUR);
+    assert_eq!(shielded.send("ship", "east", 0), Ok(CROSSING));
+}
+
+#[test]
+fn stays_when_no_path_is_under_the_risk_unless_ordered_to_cross() {
+    let mut played =
+        Played::with("[[zone]]\naround = \"east\"\nouter = 30000\npace = 100\ndanger = 50\n");
+    let east = played.id("east");
+
+    assert_eq!(
+        played.send("ship", "east", 0),
+        Err(EntityError::NoWay(east))
+    );
+    across(&mut played);
+}
+
+#[test]
+fn harms_the_ship_and_those_aboard_who_spend_days_inside() {
+    // Inside from about the fourth day to the sixth, at a certain risk.
+    let mut played = radiation(100, "");
+    across(&mut played);
+
+    played.beat(1);
+    assert!(!burnt(&played, "ship"));
+    for day in 2..=8 {
+        played.beat(day);
+    }
+    assert!(burnt(&played, "ship"));
+    assert!(burnt(&played, "sailor"));
+    assert!(!burnt(&played, "west"));
+}
+
+#[test]
+fn draws_the_same_harm_again() {
+    let harmed_on = || {
+        let mut played = radiation(30, "");
+        across(&mut played);
+        (1..=10).find(|&day| {
+            played.beat(day);
+            burnt(&played, "ship")
+        })
+    };
+
+    assert_eq!(harmed_on(), harmed_on());
+}

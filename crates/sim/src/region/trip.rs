@@ -76,13 +76,36 @@ impl Region {
         self.trips.get(&id)
     }
 
-    /// Sends an entity to a place, from `now`, at its own speed. Returns when it arrives.
+    /// Sends an entity to a place, from `now`, at its own speed. It goes round the zones whose
+    /// risk is past what is accepted. Returns when it arrives.
     pub fn set_out(
         &mut self,
         catalog: &Catalog,
         id: Id<Entity>,
         to: Id<Entity>,
         now: GameTime,
+    ) -> Result<GameTime, EntityError> {
+        self.depart(catalog, id, to, now, false)
+    }
+
+    /// The same, ordered to cross whatever can be crossed, at its own risk.
+    pub fn set_out_across(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        to: Id<Entity>,
+        now: GameTime,
+    ) -> Result<GameTime, EntityError> {
+        self.depart(catalog, id, to, now, true)
+    }
+
+    fn depart(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        to: Id<Entity>,
+        now: GameTime,
+        cross: bool,
     ) -> Result<GameTime, EntityError> {
         let entity = self.entity(id)?;
         if entity.ended_at.is_some() {
@@ -118,7 +141,7 @@ impl Region {
                 match way.metres {
                     Some(metres) => duration(metres, speed),
                     None => {
-                        let met = self.met(catalog, id)?;
+                        let met = self.met(catalog, id, cross)?;
                         let seconds = self.lasting(&met, from, to, speed, now)?;
                         if !met.is_empty() {
                             let toward = self.position(to, now.after(seconds))?;

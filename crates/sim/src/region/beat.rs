@@ -17,6 +17,8 @@ use crate::value::Value;
 impl Region {
     /// Computes one day, at `now`. The seed of the world decides the chances of the triggers.
     pub fn beat(&mut self, catalog: &Catalog, now: GameTime, seed: u64) -> Result<(), EntityError> {
+        // What the day gone by did to those under way, before those due leave the zones.
+        self.endanger(catalog, now, seed)?;
         // Whoever is due has arrived: they meet those there from this day on.
         self.arrive_until(catalog, now)?;
         // Effects end first: one that is over weighs nothing on this day.

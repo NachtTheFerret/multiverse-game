@@ -6,6 +6,8 @@ fn storm(every: Option<u64>) -> Zone {
         inner: 0,
         outer: 1,
         pace: 0,
+        danger: 0,
+        effect_id: None,
         eased_by: None,
         starts: GameTime::from_seconds(100),
         lasts: Some(10),
