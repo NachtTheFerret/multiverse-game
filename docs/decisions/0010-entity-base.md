@@ -3,6 +3,8 @@
 Date: 2026-12-28. Status: accepted. Diagram approved by the owner on 2026-12-28. The
 properties of an entity are revised by 0014.
 
+Changed on 2026-12-29: the inspector now also sets the pace of time and asks for a day, as [ADR 0013](0013-effects-and-movement.md) says.
+
 ## Context
 
 Decision 0009 rebuilds the rules on one model: entities that take their values from profiles.

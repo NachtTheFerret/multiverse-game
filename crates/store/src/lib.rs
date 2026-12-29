@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use sim::catalog::CatalogError;
-use sqlx::PgPool;
+pub use sqlx::PgPool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::PgPoolOptions;
 use thiserror::Error;

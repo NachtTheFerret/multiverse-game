@@ -22,8 +22,18 @@ flowchart LR
 
 One WebSocket (`ws://127.0.0.1:4000/ws`, this machine only), JSON messages written in
 `crates/protocol`; the browser types are generated from them. The server says `hello`, then
-answers each `watch` with a `snapshot` or a `refused`. It reads the world once, at start: restart
-it after an import.
+answers each `watch` with a `snapshot` or a `refused`, and sends a new `snapshot` each time the
+world changes. It reads the world once, at start: restart it after an import.
+
+## Time
+
+Days go by on the server, at the pace a browser asks with `set_pace` (`paused`, `fast` a day a
+second, `faster` ten a second, `game` a year a week), or one at a time with `step`. The server
+starts paused. A day of the game pace lasts `GAME_DAY_SECONDS` seconds (1657).
+
+A world at rest is saved after each day; a running one every few seconds, when paused and on
+Ctrl-C. A day that cannot be computed or saved stops time and is answered `day_failed`; one
+that stopped halfway is never saved, and a restart goes back to the last save.
 
 | Folder            | Role                                              | Stage |
 | ----------------- | ------------------------------------------------- | ----- |

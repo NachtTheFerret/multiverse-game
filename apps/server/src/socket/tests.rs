@@ -1,6 +1,9 @@
 use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use protocol::Pace;
 use protocol::view::EntityView;
 use sim::id::RegionId;
 use tokio::net::{TcpListener, TcpStream};
@@ -11,7 +14,7 @@ use super::*;
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-fn trial() -> Shown {
+fn trial() -> Arc<Live> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/trial");
     let file = content::read_folder(&folder).expect("readable files");
     let catalog = content::compile::compile(&file, &mut Default::default()).expect("sound");
@@ -19,13 +22,18 @@ fn trial() -> Shown {
     let now = world.now();
     let region = world.region_mut(RegionId::default());
     content::world::populate(&file, &catalog, region, now).expect("trial entities");
-    Shown { world, catalog }
+    let game_day = Duration::from_secs(1_657);
+    Arc::new(Live::new(world, catalog, None, game_day))
 }
 
 async fn serve() -> String {
+    serve_from(trial()).await
+}
+
+async fn serve_from(live: Arc<Live>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
     let address = listener.local_addr().expect("an address");
-    tokio::spawn(async move { axum::serve(listener, router(trial())).await });
+    tokio::spawn(async move { axum::serve(listener, router(live)).await });
     format!("ws://{address}/ws")
 }
 
@@ -41,7 +49,11 @@ async fn ask(client: &mut Client, request: &str) -> ServerMessage {
 }
 
 async fn joined() -> Client {
-    let (mut client, _) = connect_async(serve().await).await.expect("connected");
+    joined_at(&serve().await).await
+}
+
+async fn joined_at(url: &str) -> Client {
+    let (mut client, _) = connect_async(url).await.expect("connected");
     let hello = next(&mut client).await;
     assert_eq!(
         hello,
@@ -135,4 +147,55 @@ async fn refuses_a_page_of_another_site() {
             .is_err()
     );
     assert!(connect_async(from("http://localhost:5173")).await.is_ok());
+}
+
+fn shown(message: ServerMessage) -> (u32, Pace) {
+    match message {
+        ServerMessage::Snapshot { day, pace, .. } => (day, pace),
+        other => panic!("a snapshot, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn shows_the_world_again_after_a_step() {
+    let mut client = joined().await;
+    watch(&mut client, "Bo").await;
+
+    let stepped = shown(ask(&mut client, r#"{"type":"step"}"#).await);
+
+    assert_eq!(stepped, (2, Pace::Paused));
+}
+
+#[tokio::test]
+async fn shows_a_new_pace_to_everyone_watching() {
+    let url = serve().await;
+    let (mut first, mut second) = (joined_at(&url).await, joined_at(&url).await);
+    watch(&mut first, "Bo").await;
+    watch(&mut second, "Bo").await;
+
+    let asked = shown(ask(&mut first, r#"{"type":"set_pace","pace":"game"}"#).await);
+    let told = shown(next(&mut second).await);
+
+    assert_eq!((asked, told), ((1, Pace::Game), (1, Pace::Game)));
+}
+
+#[tokio::test]
+async fn says_that_a_day_failed_before_showing_the_world() {
+    let live = trial();
+    live.break_for_test().await;
+    let url = serve_from(live).await;
+    // Several times over, as the order is what is tested.
+    for _ in 0..20 {
+        let mut client = joined_at(&url).await;
+        watch(&mut client, "Bo").await;
+
+        let answer = ask(&mut client, r#"{"type":"step"}"#).await;
+
+        assert_eq!(
+            answer,
+            ServerMessage::Refused {
+                code: RefusalCode::DayFailed
+            }
+        );
+    }
 }

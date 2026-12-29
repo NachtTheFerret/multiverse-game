@@ -41,6 +41,11 @@ impl Randomness {
         }
     }
 
+    /// The seed of the world, for draws that depend on nothing that happened before.
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
     /// A number from 0 to `bound - 1`, each as likely as the others.
     pub fn below(&mut self, stream: Stream, bound: u32) -> u32 {
         assert!(bound > 0, "a draw needs at least one possible result");

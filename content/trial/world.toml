@@ -9,6 +9,7 @@ name = "Quartier d'essai"
 profile = "Quartier"
 home = "Ville d'essai"
 location = "Ville d'essai"
+values = { "Militarisme" = 70 }
 
 [[entity]]
 name = "Aria"
@@ -21,3 +22,13 @@ name = "Bo"
 profile = "Humain"
 home = "Quartier d'essai"
 location = "Quartier d'essai"
+# A short temper: what a military district adds is enough to set it off.
+values = { "Colère" = 60 }
+
+[[entity]]
+name = "Nox"
+profile = "Vampire"
+home = "Quartier d'essai"
+location = "Quartier d'essai"
+values = { "Agilité" = 10 }
+effects = ["Force vampirique"]

@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::catalog::Catalog;
 use crate::id::RegionId;
 
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
-use crate::region::Region;
+use crate::region::{EntityError, Region};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
 const PULSES: u32 = 16;
@@ -113,6 +114,17 @@ impl World {
             self.apply(event);
         }
         self.now = self.now.max(until);
+    }
+
+    /// Lets one day go by: the events due, then the beat of every region.
+    pub fn pass_day(&mut self, catalog: &Catalog) -> Result<(), EntityError> {
+        let next = self.now.after(SECONDS_PER_DAY);
+        self.run_until(next);
+        let seed = self.randomness.seed();
+        for region in self.regions.values_mut() {
+            region.beat(catalog, next, seed)?;
+        }
+        Ok(())
     }
 
     fn apply(&mut self, event: Event) {

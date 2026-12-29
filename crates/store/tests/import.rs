@@ -47,7 +47,7 @@ async fn duplicates_nothing_when_importing_twice(pool: PgPool) {
 
     let second = import(&pool, &trial()).await.expect("the same content");
 
-    assert_eq!(first.profiles, 7);
+    assert_eq!(first.profiles, 8);
     assert_eq!(second, Imported::default());
 }
 
@@ -92,7 +92,8 @@ async fn refuses_files_that_do_not_hold_with_what_is_stored(pool: PgPool) {
     // These files are sound alone, and give a second root to a stored type.
     let second_root = parse(
         "[[property]]\nname = \"Piété\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 4\n\
-         [[profile_type]]\nname = \"lieu\"\nproperties = [\"Piété\"]\n[[profile]]\nname = \"Désert\"\ntype = \"lieu\"\n",
+         [[property]]\nname = \"Militarisme\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 4\n\
+         [[profile_type]]\nname = \"lieu\"\nproperties = [\"Piété\", \"Militarisme\"]\n[[profile]]\nname = \"Désert\"\ntype = \"lieu\"\n",
     );
 
     let refused = import(&pool, &second_root.expect("well written")).await;
@@ -111,7 +112,7 @@ async fn lets_two_imports_at_once_add_each_row_once(pool: PgPool) {
     let (first, second) = tokio::join!(import(&pool, &file), import(&pool, &file));
 
     let added = first.expect("imported").profiles + second.expect("imported").profiles;
-    assert_eq!(added, 7);
+    assert_eq!(added, 8);
 }
 
 #[tokio::test]
@@ -160,13 +161,6 @@ name = "Nain"
 type = "personnage"
 parent = "Personnage"
 effects = ["Essai"]
-
-[rules]
-levels = [16, 46, 71, 89]
-resistance = 125
-reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
-max_intensity = 4
-max_sensitivity = 2
 
 [[link]]
 name = "Essai"
@@ -218,10 +212,9 @@ actions = [
     assert_eq!(stored, written.expect("a sound catalogue"));
     assert_eq!(again, Imported::default());
 
-    let other = extra
-        .replace("coefficient = -5", "coefficient = 5")
-        .replace("resistance = 125", "resistance = 150");
-    let changed = import(&pool, &trial_with(&other)).await;
+    let mut other = trial_with(&extra.replace("coefficient = -5", "coefficient = 5"));
+    other.rules.as_mut().expect("the trial rules").resistance = 150;
+    let changed = import(&pool, &other).await;
 
     assert!(
         matches!(&changed, Err(StoreError::Changed(names))

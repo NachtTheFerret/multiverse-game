@@ -2,6 +2,8 @@
 
 Date: 2026-12-28. Status: accepted, with the step 1 design.
 
+Changed on 2026-12-29: besides `watch`, the browser now sends `set_pace` and `step` ([ADR 0013](0013-effects-and-movement.md)).
+
 ## Context
 
 The screens show a world that will change while they watch, and later send orders. There are no

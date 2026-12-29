@@ -1,14 +1,19 @@
 //! Runs the live world and serves the players. For now it imports content and shows the world.
 
+mod game_day;
+mod live;
 mod socket;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use sim::id::RegionId;
 use sim::world::World;
 
 use thiserror::Error;
+
+use crate::live::{Live, Saves};
 
 const WORLD_SEED: u64 = 42;
 const USAGE: &str = "usage: server import <folder> | server serve";
@@ -22,6 +27,10 @@ enum ServerError {
     NoDatabase,
     #[error("set PHOTO_DIR to the folder of the world's photos, or run through `just`")]
     NoPhotoFolder,
+    #[error(transparent)]
+    GameDay(#[from] game_day::GameDayError),
+    #[error(transparent)]
+    Day(#[from] live::DayError),
     #[error("the world is empty: run `just import` first")]
     NoWorld,
     #[error("cannot listen on {ADDRESS}: {0}")]
@@ -95,7 +104,25 @@ async fn serve() -> Result<String, ServerError> {
         .ok_or(ServerError::NoWorld)?;
     let catalog = store::load_catalog(&pool).await?;
     let listener = tokio::net::TcpListener::bind(ADDRESS).await?;
+    let saves = Saves {
+        pool,
+        folder: photos,
+    };
+    let live = Arc::new(Live::new(
+        world,
+        catalog,
+        Some(saves),
+        game_day::read(std::env::var("GAME_DAY_SECONDS"))?,
+    ));
+    let clock = Arc::clone(&live);
+    tokio::spawn(async move { clock.run().await });
     println!("server: listening on ws://{ADDRESS}/ws");
-    axum::serve(listener, socket::router(socket::Shown { world, catalog })).await?;
+    let serving = axum::serve(listener, socket::router(Arc::clone(&live)));
+    // Ctrl-C saves the days not saved yet, whatever is still connected.
+    tokio::select! {
+        served = serving => served?,
+        stopped = tokio::signal::ctrl_c() => stopped?,
+    }
+    live.save().await?;
     Ok("server: stopped".to_owned())
 }
