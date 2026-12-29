@@ -10,8 +10,9 @@ Numbers are whole points.
 | `[[tag]]` | `name` |
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
-| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags` |
-| `[[entity]]` | `name`, `profile`, `home`, `location`, `values` (own resting value by property) |
+| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects` |
+| `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut` |
+| `[[entity]]` | `name`, `profile`, `home`, `location`, `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. Any other does not exist for its entities:
   not shown, not computed, and a profile or an entity that gives it a value is refused. A place
@@ -22,6 +23,8 @@ Numbers are whole points.
 - `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
   `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
 - A bar stays between -100 and 100.
+- `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
+  `cut` lists effects. `days` is how long the effect lasts once put on an entity.
 
 ## Importing
 

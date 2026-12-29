@@ -10,9 +10,11 @@ use crate::value::Value;
 
 pub mod records;
 
-use records::{Profile, ProfileFamily, ProfileType, Property, PropertyKind, Tag};
+use records::{Effect, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Tag};
 
 const BAR_LIMIT: i64 = 100_000;
+// A thousand billion points: far past any sense, and no sum of them overflows.
+const LARGEST_MODIFIER: u64 = 1_000_000_000_000_000;
 
 /// Why a catalogue was refused. The names are those written by the author.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -47,6 +49,20 @@ pub enum CatalogError {
         /// The property.
         property: String,
     },
+    /// A percentage on a bar.
+    #[error("effect `{effect}`: a percentage is forbidden on the bar `{property}`")]
+    PercentOnBar {
+        /// The effect.
+        effect: String,
+        /// The bar.
+        property: String,
+    },
+    /// An amount so large that values could overflow.
+    #[error("effect `{0}`: this amount is too large")]
+    TooLarge(String),
+    /// An effect that lasts no time.
+    #[error("effect `{0}` lasts no time")]
+    NoTime(String),
     /// A profile type needs exactly one profile without a parent: its default values.
     #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
     Roots {
@@ -84,6 +100,7 @@ pub struct Catalog {
     types: BTreeMap<Id<ProfileType>, ProfileType>,
     families: BTreeMap<Id<ProfileFamily>, ProfileFamily>,
     profiles: BTreeMap<Id<Profile>, Profile>,
+    effects: BTreeMap<Id<Effect>, Effect>,
 }
 
 /// The rows of a catalogue, not checked yet.
@@ -99,6 +116,8 @@ pub struct Rows {
     pub families: Vec<ProfileFamily>,
     /// The profiles.
     pub profiles: Vec<Profile>,
+    /// The effects.
+    pub effects: Vec<Effect>,
 }
 
 fn table<T>(
@@ -127,11 +146,13 @@ impl Catalog {
             types: table(rows.types, "profile type", |row| (row.id, &row.name))?,
             families: table(rows.families, "profile family", |row| (row.id, &row.name))?,
             profiles: table(rows.profiles, "profile", |row| (row.id, &row.name))?,
+            effects: table(rows.effects, "effect", |row| (row.id, &row.name))?,
         };
         catalog.check_properties()?;
         catalog.check_references()?;
         catalog.check_trees()?;
         catalog.check_values()?;
+        catalog.check_effects()?;
         Ok(catalog)
     }
 
@@ -158,6 +179,16 @@ impl Catalog {
     /// The profiles, by identifier.
     pub fn profiles(&self) -> impl Iterator<Item = &Profile> {
         self.profiles.values()
+    }
+
+    /// The effects, by identifier.
+    pub fn effects(&self) -> impl Iterator<Item = &Effect> {
+        self.effects.values()
+    }
+
+    /// The effect with that identifier.
+    pub fn effect(&self, id: Id<Effect>) -> Option<&Effect> {
+        self.effects.get(&id)
     }
 
     /// The property with that identifier.
@@ -309,6 +340,65 @@ impl Catalog {
                         name: profile.name.clone(),
                     });
                 }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_effects(&self) -> Result<(), CatalogError> {
+        for effect in self.effects.values() {
+            let unknown = |table| CatalogError::Unknown {
+                name: effect.name.clone(),
+                table,
+            };
+            if effect.duration == Some(0) {
+                return Err(CatalogError::NoTime(effect.name.clone()));
+            }
+            if !effect.tags.iter().all(|id| self.tags.contains_key(id)) {
+                return Err(unknown("tag"));
+            }
+            for modifier in &effect.modifiers {
+                if let Modifier::Add { amount, .. }
+                | Modifier::AddMin { amount, .. }
+                | Modifier::AddMax { amount, .. }
+                | Modifier::AddSpeed { amount, .. } = *modifier
+                    && amount.thousandths().unsigned_abs() > LARGEST_MODIFIER
+                {
+                    return Err(CatalogError::TooLarge(effect.name.clone()));
+                }
+                let property = match *modifier {
+                    Modifier::Add { property, .. }
+                    | Modifier::AddMin { property, .. }
+                    | Modifier::AddMax { property, .. }
+                    | Modifier::AddSpeed { property, .. }
+                    | Modifier::Percent { property, .. }
+                    | Modifier::CutProperty { property } => property,
+                    Modifier::CutEffect { effect } if self.effects.contains_key(&effect) => {
+                        continue;
+                    }
+                    Modifier::CutEffect { .. } => return Err(unknown("effect")),
+                };
+                let row = self.properties.get(&property);
+                let row = row.ok_or_else(|| unknown("property"))?;
+                let percent = matches!(modifier, Modifier::Percent { .. });
+                if percent && row.kind != PropertyKind::Number {
+                    return Err(CatalogError::PercentOnBar {
+                        effect: effect.name.clone(),
+                        property: row.name.clone(),
+                    });
+                }
+            }
+        }
+        for profile in self.profiles.values() {
+            if !profile
+                .effects
+                .iter()
+                .all(|id| self.effects.contains_key(id))
+            {
+                return Err(CatalogError::Unknown {
+                    name: profile.name.clone(),
+                    table: "effect",
+                });
             }
         }
         Ok(())

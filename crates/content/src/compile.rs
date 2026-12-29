@@ -3,14 +3,15 @@
 use std::collections::BTreeMap;
 
 use sim::catalog::records::{
-    Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
+    Effect, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
+use sim::time::SECONDS_PER_DAY;
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{File, PropertyEntry, RuleEntry};
+use crate::files::{EffectEntry, File, PropertyEntry, RuleEntry};
 
 /// The identifiers of one table: a name keeps the identifier it was first given.
 #[derive(Debug)]
@@ -67,6 +68,8 @@ pub struct IdBook {
     pub families: Names<ProfileFamily>,
     /// Profiles.
     pub profiles: Names<Profile>,
+    /// Effects.
+    pub effects: Names<Effect>,
 }
 
 fn points(row: &str, points: i64) -> Result<Value, ContentError> {
@@ -94,6 +97,70 @@ fn rule(row: &str, entry: &RuleEntry) -> Result<PropertyRule, ContentError> {
         min: value(entry.min)?,
         max: value(entry.max)?,
         speed: value(entry.speed)?,
+    })
+}
+
+fn effect(entry: &EffectEntry, book: &mut IdBook) -> Result<Effect, ContentError> {
+    let name = entry.name.as_str();
+    let property = |of: &String| book.properties.find(name, "property", of);
+    let mut modifiers = Vec::new();
+    for (of, &amount) in &entry.add {
+        modifiers.push(Modifier::Add {
+            property: property(of)?,
+            amount: points(name, amount)?,
+        });
+    }
+    for (of, &percent) in &entry.percent {
+        let ratio = percent.checked_mul(100);
+        modifiers.push(Modifier::Percent {
+            property: property(of)?,
+            ratio: ratio.ok_or_else(|| ContentError::TooLarge(name.to_owned()))?,
+        });
+    }
+    for (of, &amount) in &entry.add_min {
+        modifiers.push(Modifier::AddMin {
+            property: property(of)?,
+            amount: points(name, amount)?,
+        });
+    }
+    for (of, &amount) in &entry.add_max {
+        modifiers.push(Modifier::AddMax {
+            property: property(of)?,
+            amount: points(name, amount)?,
+        });
+    }
+    for (of, &amount) in &entry.add_speed {
+        modifiers.push(Modifier::AddSpeed {
+            property: property(of)?,
+            amount: points(name, amount)?,
+        });
+    }
+    for of in &entry.cut_values {
+        modifiers.push(Modifier::CutProperty {
+            property: property(of)?,
+        });
+    }
+    for of in &entry.cut {
+        modifiers.push(Modifier::CutEffect {
+            effect: book.effects.find(name, "effect", of)?,
+        });
+    }
+    // The order in the files says nothing.
+    modifiers.sort();
+    modifiers.dedup();
+    Ok(Effect {
+        id: book.effects.give(name),
+        name: entry.name.clone(),
+        exclusive_family: entry.family.clone(),
+        strength: entry.strength,
+        duration: entry.days.map(|days| u64::from(days) * SECONDS_PER_DAY),
+        tag_mode: entry.needs,
+        tags: entry
+            .tags
+            .iter()
+            .map(|tag| book.tags.find(name, "tag", tag))
+            .collect::<Result<_, _>>()?,
+        modifiers,
     })
 }
 
@@ -134,6 +201,13 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
             name: entry.name.clone(),
         });
     }
+    // Every effect gets its identifier first: one may cancel another written after it.
+    for entry in &file.effect {
+        book.effects.give(&entry.name);
+    }
+    for entry in &file.effect {
+        rows.effects.push(effect(entry, book)?);
+    }
     // Every profile gets its identifier first: a parent may be written after its child.
     for entry in &file.profile {
         book.profiles.give(&entry.name);
@@ -171,6 +245,11 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 .transpose()?,
             values,
             tags,
+            effects: entry
+                .effects
+                .iter()
+                .map(|effect| book.effects.find(name, "effect", effect))
+                .collect::<Result<_, _>>()?,
         });
     }
     Ok(Catalog::new(rows)?)

@@ -7,17 +7,19 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::catalog::Catalog;
-use crate::catalog::records::{Profile, Property, Tag, Visibility};
+use crate::catalog::records::{Effect, Profile, Property, Tag, Visibility};
 use crate::id::{Id, RegionId};
 use crate::time::GameTime;
 use crate::value::Value;
 
+mod effects;
 pub mod entity;
 mod resolve;
 mod tags;
 
-use entity::{AddedProfile, Detail, Entity, OwnTag, OwnValue, TagChange};
+use entity::{AddedProfile, Detail, Entity, EntityEffect, OwnTag, OwnValue, TagChange};
 
+pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use resolve::{Answer, Resolution, Step};
 pub use tags::{EffectiveTag, TagSource};
 
@@ -39,6 +41,9 @@ pub enum EntityError {
     /// The catalogue holds no such tag.
     #[error("there is no tag {0:?}")]
     UnknownTag(Id<Tag>),
+    /// The catalogue holds no such effect.
+    #[error("there is no effect {0:?}")]
+    UnknownEffect(Id<Effect>),
     /// A profile made for another kind of thing.
     #[error("profile {0:?} is made for another type")]
     OtherType(Id<Profile>),
@@ -67,6 +72,7 @@ pub struct Region {
     profiles: BTreeMap<(Id<Entity>, Id<Profile>), AddedProfile>,
     tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
+    effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -99,6 +105,7 @@ impl Region {
             profiles: BTreeMap::new(),
             tags: BTreeMap::new(),
             values: BTreeMap::new(),
+            effects: BTreeMap::new(),
             saved: false,
         }
     }
@@ -221,6 +228,35 @@ impl Region {
         self.profiles.insert((id, profile), added);
         self.saved = false;
         Ok(())
+    }
+
+    /// Puts an effect on an entity, from `now` for as long as the effect lasts.
+    pub fn add_effect(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        effect: Id<Effect>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        self.entity(id)?;
+        let row = catalog
+            .effect(effect)
+            .ok_or(EntityError::UnknownEffect(effect))?;
+        let put = EntityEffect {
+            since: now,
+            until: row.duration.map(|duration| now.after(duration)),
+        };
+        self.effects.insert((id, effect), put);
+        self.saved = false;
+        Ok(())
+    }
+
+    /// Takes away the effects whose time is over at `now`.
+    pub fn end_effects(&mut self, now: GameTime) {
+        let before = self.effects.len();
+        self.effects
+            .retain(|_, effect| effect.until.is_none_or(|until| until > now));
+        self.saved &= before == self.effects.len();
     }
 
     /// Adds or removes a tag on one entity, over what its profiles say.
