@@ -1,0 +1,48 @@
+use std::path::Path;
+
+use super::*;
+
+fn measures(value: i64, times: u64) -> Measures {
+    let series = Series {
+        years: vec![(i128::from(value), 1)],
+        lowest: 0,
+        highest: value,
+        pushed: [("War <here>".to_owned(), 1)].into(),
+    };
+    Measures {
+        values: [(("Ana".to_owned(), "Anger".to_owned()), series)].into(),
+        acts: [(("Ana".to_owned(), "Shout".to_owned()), times)].into(),
+    }
+}
+
+#[test]
+fn shows_before_and_after_with_the_main_cause() {
+    let asked = Asked {
+        before: Path::new("old"),
+        after: Path::new("new"),
+        years: 1,
+        seeds: 2,
+    };
+
+    let page = page(&asked, &measures(39_400, 36), &measures(18_600, 1));
+
+    assert!(page.contains("<td>39 → <b>19</b></td>"), "{page}");
+    assert!(page.contains("<td>18,0 → <b>0,5</b></td>"), "{page}");
+    assert!(page.contains("War &lt;here&gt;"), "{page}");
+}
+
+#[test]
+fn leaves_out_a_value_that_never_moves() {
+    let asked = Asked {
+        before: Path::new("old"),
+        after: Path::new("old"),
+        years: 1,
+        seeds: 1,
+    };
+    let mut still = measures(10, 0);
+    for series in still.values.values_mut() {
+        series.lowest = series.highest;
+    }
+
+    assert!(!page(&asked, &still, &still).contains("<td>Anger</td>"));
+}

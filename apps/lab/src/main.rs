@@ -1,5 +1,6 @@
 //! Runs worlds at accelerated speed, measures them and writes a report.
 
+mod compare;
 mod day;
 mod proof;
 
@@ -10,7 +11,9 @@ use std::process::ExitCode;
 use sim::id::RegionId;
 use sim::world::World;
 
-const USAGE: &str = "usage: lab proof [seed] | lab day [people]";
+const USAGE: &str =
+    "usage: lab proof [seed] | lab day [people] | lab compare <before> <after> [years] [seeds]";
+const REPORT: &str = "target/lab/compare.html";
 const DEFAULT_SEED: u64 = 42;
 const DEFAULT_PEOPLE: usize = 5_000;
 const YEARS: u64 = 100;
@@ -22,6 +25,9 @@ fn main() -> ExitCode {
     let words: Vec<_> = args.iter().map(String::as_str).collect();
     if let ["day", ref rest @ ..] = words[..] {
         return time_a_day(rest);
+    }
+    if let ["compare", ref rest @ ..] = words[..] {
+        return compare_two(rest);
     }
     let seed = match words[..] {
         ["proof"] => Ok(DEFAULT_SEED),
@@ -39,6 +45,14 @@ fn main() -> ExitCode {
         Ok(world) => report(proof::run(&world, YEARS, Path::new(PHOTO_FOLDER))),
         Err(error) => report(Err::<String, _>(error)),
     }
+}
+
+fn compare_two(words: &[&str]) -> ExitCode {
+    let Some(asked) = compare::Asked::read(words) else {
+        eprintln!("compare takes two folders, then whole numbers from 1 if wanted\n{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    report(compare::run(&asked, Path::new(REPORT)))
 }
 
 fn time_a_day(rest: &[&str]) -> ExitCode {

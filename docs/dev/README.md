@@ -33,5 +33,6 @@ just check
 | `just types`       | Rewrite the generated TypeScript types     |
 | `just proof`       | Prove that a world replays identically     |
 | `just lab <args>`  | Run the lab: `just lab proof`, or `just lab day` to time a day |
+| `just compare <before> <after> [years] [seeds]` | Compare two folders of content |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |
