@@ -401,7 +401,7 @@ fn refuses_rules_that_values_cannot_follow() {
     assert_eq!(
         [refusal(falling), refusal(weak), refusal(none)],
         [
-            "the rules of the world: levels must rise from above zero",
+            "the rules of the world: levels must rise from above zero, fifty of them at most",
             "the rules of the world: the resistance must be past the bounds of a bar",
             "the rules of the world: links need the rules of the world",
         ]
@@ -547,6 +547,12 @@ fn refuses_levels_bounds_and_years_it_cannot_follow() {
     let found = [
         with(|rules| rules.levels = Vec::new()),
         with(|rules| rules.levels.push(Value::from_points(95).expect("small"))),
+        // One level more than the most, each with its figures.
+        with(|rules| {
+            rules.levels = (1..=51).filter_map(Value::from_points).collect();
+            rules.reactions = vec![0; 103];
+            rules.day_factors = vec![100; 103];
+        }),
         with(|rules| rules.bar[1] = Value::from_thousandths(2_000_000_000)),
         with(|rules| rules.days_per_year = 0),
     ];
@@ -554,9 +560,10 @@ fn refuses_levels_bounds_and_years_it_cannot_follow() {
     assert_eq!(
         found,
         [
-            "the rules of the world: levels must rise from above zero",
+            "the rules of the world: levels must rise from above zero, fifty of them at most",
             "the rules of the world: reactions and day_factors take one figure for each segment of a bar",
-            "the rules of the world: a bar goes from zero or less to above zero",
+            "the rules of the world: levels must rise from above zero, fifty of them at most",
+            "the rules of the world: a bar goes from zero or less to above zero, within a million points",
             "the rules of the world: a year has a day or more",
         ]
     );

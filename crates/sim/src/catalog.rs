@@ -546,7 +546,9 @@ impl Catalog {
                 .first()
                 .is_some_and(|&first| Value::ZERO < first);
             if !(above && rising && count <= MOST_LEVELS) {
-                return Err(CatalogError::Rules("levels must rise from above zero"));
+                return Err(CatalogError::Rules(
+                    "levels must rise from above zero, fifty of them at most",
+                ));
             }
             let segments = 2 * count + 1;
             if rules.reactions.len() != segments || rules.day_factors.len() != segments {
@@ -558,7 +560,7 @@ impl Catalog {
             let holds_zero = lowest <= 0 && 0 < highest;
             if !(holds_zero && lowest >= -WIDEST_BAR && highest <= WIDEST_BAR) {
                 return Err(CatalogError::Rules(
-                    "a bar goes from zero or less to above zero",
+                    "a bar goes from zero or less to above zero, within a million points",
                 ));
             }
             let farthest = highest.unsigned_abs().max(lowest.unsigned_abs());

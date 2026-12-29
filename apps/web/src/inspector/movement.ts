@@ -152,9 +152,12 @@ export function roomy(ends: number[], widths: number[]): boolean[] {
   return written;
 }
 
-/** The values written beside a curve: four steps up from zero, and as many below as needed. */
+/**
+ * The values written beside a curve: from zero, four steps to the farther end of the curve, and
+ * as many on the other side as it needs.
+ */
 export function steps(low: number, high: number): number[] {
-  const apart = high / 4;
+  const apart = Math.max(high, -low) / 4;
   const written = [];
   for (let at = -Math.floor(-low / apart) * apart; at <= high; at += apart) written.push(at);
   return written;

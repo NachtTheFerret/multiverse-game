@@ -28,4 +28,4 @@ flowchart LR
 ## Consequences
 
 - The screen is given the bounds with each value.
-- A content with other than four levels writes its nine or more `reactions` and `day_factors`.
+- A content with other than four levels writes its `reactions` and `day_factors`, one per segment.

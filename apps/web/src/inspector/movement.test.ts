@@ -164,6 +164,8 @@ describe("the marks of a curve", () => {
   it("writes four steps up from zero, and those below that are needed", () => {
     expect(steps(0, 100)).toEqual([0, 25, 50, 75, 100]);
     expect(steps(-30, 100)).toEqual([-25, 0, 25, 50, 75, 100]);
+    // A bar that goes much further down than up does not crowd the picture.
+    expect(steps(-100, 10)).toEqual([-100, -75, -50, -25, 0]);
   });
 
   it("finds the value of a day", () => {
