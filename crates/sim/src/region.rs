@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::catalog::Catalog;
-use crate::catalog::records::{Effect, Profile, Property, Tag, Visibility};
+use crate::catalog::records::{Effect, Link, Profile, Property, Tag, Visibility};
 use crate::id::{Id, RegionId};
 use crate::time::GameTime;
 use crate::value::Value;
@@ -24,6 +24,7 @@ mod reading;
 mod resolve;
 mod swing;
 mod tags;
+mod wear;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
@@ -95,6 +96,10 @@ pub struct Region {
     causes: BTreeMap<(Id<Entity>, Id<Property>), Id<Fact>>,
     // How each value that moved turns back and forth.
     swings: BTreeMap<(Id<Entity>, Id<Property>), swing::Swing>,
+    // How much of each push that wears or worsens each entity has got used to.
+    // Left out when empty, so that a world saved before it loads.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    habits: BTreeMap<(Id<Entity>, Id<Link>), i64>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -135,6 +140,7 @@ impl Region {
             waits: BTreeMap::new(),
             causes: BTreeMap::new(),
             swings: BTreeMap::new(),
+            habits: BTreeMap::new(),
             saved: false,
         }
     }

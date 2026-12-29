@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use sim::catalog::records::{
     Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
-    PropertyRule, Rules, Tag, Trigger,
+    PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -176,7 +176,32 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
     let name = entry.name.as_str();
     let property = |of: &String| book.properties.find(name, "property", of);
     let sensitivity = entry.sensitivity.as_ref().map(property).transpose()?;
+    let of = entry.days_property.as_ref().map(property).transpose()?;
+    let refuse = |reason| ContentError::Wear {
+        name: entry.name.clone(),
+        reason,
+    };
+    let days_property_id = match (of, entry.days_with) {
+        (Some(of), Some(which)) => Some((of, which)),
+        (None, None) => None,
+        _ => return Err(refuse("`days_property` and `days_with` go together")),
+    };
+    let wear = entry.days.map(|days| Wear {
+        lasting: entry.lasting.unwrap_or(100),
+        days,
+        recover_days: entry.recover_days.unwrap_or(days),
+        days_property_id,
+        theme: entry.theme.clone(),
+    });
+    let said = entry.lasting.is_some()
+        || entry.recover_days.is_some()
+        || entry.theme.is_some()
+        || days_property_id.is_some();
+    if wear.is_none() && said {
+        return Err(refuse("a push that changes needs `days`"));
+    }
     Ok(Link {
+        wear,
         intensity_property_id: property(&entry.from)?,
         sensitivity_property_id: sensitivity,
         changed_property_id: property(&entry.to)?,
@@ -201,6 +226,10 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         turn_keeps: entry.turn_keeps,
         slowest: entry.slowest,
         calm_days: entry.calm_days,
+        revive: entry.revive,
+        most_lasting: entry.most_lasting,
+        days_ratio: entry.days_ratio,
+        day_factors: entry.day_factors,
     })
 }
 

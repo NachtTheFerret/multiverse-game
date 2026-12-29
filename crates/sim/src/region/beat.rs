@@ -1,6 +1,8 @@
 //! The beat of a region, once a day: links are read on the values of the day before, effects
 //! that are over end, then every value takes one step towards its target.
 
+use std::collections::BTreeMap;
+
 use super::entity::OwnValue;
 use super::reading::Reading;
 use super::swing;
@@ -21,6 +23,8 @@ impl Region {
         // and a reaction comes one day later at the earliest.
         let mut reading = Reading::new(self, catalog);
         let mut pushes = Vec::new();
+        // What each entity has got used to by today; all that is left out is forgotten.
+        let mut habits = BTreeMap::new();
         for entity in self.entities.values() {
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
@@ -28,11 +32,15 @@ impl Region {
                 }
                 let key = (entity.id, property.id);
                 reading.amounts(entity, property.id, &mut pushes)?;
+                let worn = self.wear(&mut reading, entity, property.id, &pushes, &mut habits)?;
                 if pushes.is_empty() && !self.values.contains_key(&key) {
                     continue;
                 }
                 let found = reading.found(entity.id, property.id)?;
-                let target = aim(found.rest, pushes.iter().copied(), found.reach);
+                let felt = pushes.iter().enumerate().map(|(at, &(_, amount))| {
+                    amount.plus(worn.get(at).copied().unwrap_or(Value::ZERO))
+                });
+                let target = aim(found.rest, felt, found.reach);
                 let swing = self.swings.get(&key).copied();
                 let way = target.minus(found.moment).thousandths().signum();
                 let swing = swing::turn(catalog, swing, way, target, now);
@@ -43,6 +51,10 @@ impl Region {
                 let next = step(catalog, property.kind, found.moment, target, limits);
                 moves.push((key, next, found.rest, swing));
             }
+        }
+        if self.habits != habits {
+            self.habits = habits;
+            self.saved = false;
         }
         for (key, next, rest, swing) in moves {
             if let Some(swing) = swing

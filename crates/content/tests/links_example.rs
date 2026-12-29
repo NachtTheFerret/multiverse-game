@@ -2,8 +2,8 @@
 //! pushes its district, which pushes those who live there.
 
 use content::compile::{IdBook, compile};
-use content::parse;
 use content::world::populate;
+use content::{ContentError, parse};
 use sim::catalog::Catalog;
 use sim::id::RegionId;
 use sim::region::Region;
@@ -249,4 +249,22 @@ profile = "thing"
             ("40", "10")
         ]
     );
+}
+
+#[test]
+fn refuses_a_link_that_says_only_part_of_how_its_push_changes() {
+    for half in [
+        "lasting = 40\n",
+        "days = 5\ndays_with = \"shorter\"\n",
+        "days = 5\ndays_property = \"anger\"\n",
+    ] {
+        let file = parse(&format!("{}{half}", link(""))).expect("well written");
+
+        let refused = compile(&file, &mut IdBook::default());
+
+        assert!(
+            matches!(refused, Err(ContentError::Wear { .. })),
+            "{half}: {refused:?}"
+        );
+    }
 }

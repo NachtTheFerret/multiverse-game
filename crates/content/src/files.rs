@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use sim::catalog::records::{Carrier, Gesture, PropertyKind, Scope, TagMode, Target, Visibility};
+use sim::catalog::records::{
+    Carrier, Gesture, PropertyKind, Rules, Scope, Stretch, TagMode, Target, Visibility,
+};
 
 /// One content file, or several put together.
 #[derive(Debug, Default, Deserialize)]
@@ -257,6 +259,18 @@ pub struct LinkEntry {
     /// Whether the pushed entity stops copying this value from where it lives.
     #[serde(default)]
     pub replaces_copy: bool,
+    /// Days to get used to the push; without it the push never changes.
+    pub days: Option<u32>,
+    /// What is left of the push in the long run, in percent: 100 unless said.
+    pub lasting: Option<u16>,
+    /// Days to forget it: `days` unless said.
+    pub recover_days: Option<u32>,
+    /// What it shares with the pushes it wakes.
+    pub theme: Option<String>,
+    /// The property of the pushed entity that changes `days`.
+    pub days_property: Option<String>,
+    /// Which way it changes them: `shorter` or `longer`.
+    pub days_with: Option<Stretch>,
 }
 
 /// The settings of the whole world, in whole points.
@@ -282,6 +296,18 @@ pub struct RulesEntry {
     /// Calm days that give the pace back.
     #[serde(default = "calm_days")]
     pub calm_days: u16,
+    /// The share, in percent, of what is new in a theme that wakes its worn pushes.
+    #[serde(default = "Rules::default_revive")]
+    pub revive: u8,
+    /// The most a push can get worse, in percent.
+    #[serde(default = "Rules::default_most_lasting")]
+    pub most_lasting: u16,
+    /// The least and the most a property changes a number of days, in percent.
+    #[serde(default = "Rules::default_days_ratio")]
+    pub days_ratio: [u16; 2],
+    /// What each segment of a bar, from -4 to 4, counts for in days, in percent.
+    #[serde(default = "Rules::default_day_factors")]
+    pub day_factors: [u16; 9],
 }
 
 fn turn_keeps() -> u8 {

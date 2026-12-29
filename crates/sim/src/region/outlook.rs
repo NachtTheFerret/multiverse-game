@@ -32,7 +32,7 @@ impl Region {
     ) -> Result<Outlook, EntityError> {
         let found = self.resolve(catalog, id, property)?;
         let pushes = self.pushes(catalog, id, property)?;
-        let amounts = pushes.iter().map(|push| push.amount);
+        let amounts = pushes.iter().map(|push| push.amount.plus(push.worn));
         Ok(Outlook {
             target: beat::aim(found.rest, amounts, found.reach),
             found,

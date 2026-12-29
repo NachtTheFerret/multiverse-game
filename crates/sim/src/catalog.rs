@@ -528,10 +528,28 @@ impl Catalog {
                 return Err(CatalogError::Rules("a kept pace goes from 1 to 100 %"));
             }
         }
-        for link in self.links.values() {
-            if self.rules.is_none() {
-                return Err(CatalogError::Rules("links need the rules of the world"));
+        if let Some(rules) = &self.rules {
+            let [least, most] = rules.days_ratio;
+            // Past a hundred times its push, sums of pushes could overflow.
+            if rules.most_lasting > 10_000 {
+                return Err(CatalogError::Rules(
+                    "a push gets at most a hundred times worse",
+                ));
             }
+            if rules.revive > 100 {
+                return Err(CatalogError::Rules("a woken share goes up to 100 %"));
+            }
+            if !(1..=100).contains(&least) || most < 100 {
+                return Err(CatalogError::Rules("the bounds on days hold 100 %"));
+            }
+            if rules.day_factors.contains(&0) {
+                return Err(CatalogError::Rules("a factor on days is above 0 %"));
+            }
+        }
+        for link in self.links.values() {
+            let Some(rules) = &self.rules else {
+                return Err(CatalogError::Rules("links need the rules of the world"));
+            };
             let properties = [
                 Some(link.intensity_property_id),
                 link.sensitivity_property_id,
@@ -555,6 +573,24 @@ impl Catalog {
             }
             let copy = link.scope == Scope::Contents
                 && link.intensity_property_id == link.changed_property_id;
+            if let Some(wear) = &link.wear {
+                if wear.days == 0 || wear.recover_days == 0 {
+                    return refuse("getting used to a push and forgetting it take a day or more");
+                }
+                if wear.lasting > rules.most_lasting {
+                    return refuse("it gets worse than the rules of the world allow");
+                }
+                if wear.theme.as_deref() == Some("") {
+                    return refuse("a theme has a name");
+                }
+                let of = wear.days_property_id;
+                if of.is_some_and(|(property, _)| !self.properties.contains_key(&property)) {
+                    return Err(CatalogError::Unknown {
+                        name: link.name.clone(),
+                        table: "property",
+                    });
+                }
+            }
             if link.replaces_copy && !copy {
                 return refuse("only a link to the same property of the contents replaces a copy");
             }

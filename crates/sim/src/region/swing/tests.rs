@@ -17,6 +17,10 @@ fn catalog() -> Catalog {
             turn_keeps: 50,
             slowest: 20,
             calm_days: 5,
+            revive: 17,
+            most_lasting: 300,
+            days_ratio: Rules::default_days_ratio(),
+            day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()
     })

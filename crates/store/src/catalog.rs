@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
     Action, Condition, Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType,
-    Property, PropertyRule, Rules, Tag, Trigger,
+    Property, PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
@@ -184,6 +184,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             coefficient: Value::from_thousandths(row.try_get("coefficient")?),
             scope: read(row.try_get("scope")?)?,
             replaces_copy: row.try_get("replaces_copy")?,
+            wear: row.try_get::<Option<Json<Wear>>, _>("wear")?.map(|it| it.0),
         });
     }
     for row in sqlx::query("SELECT * FROM trigger ORDER BY id")

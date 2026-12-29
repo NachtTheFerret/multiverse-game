@@ -1,6 +1,7 @@
 use super::*;
 use crate::catalog::records::{
-    Action, Condition, Deed, Effect, Link, Rules, Scope, TagMode, Target, Test, Trigger,
+    Action, Condition, Deed, Effect, Link, Rules, Scope, Stretch, TagMode, Target, Test, Trigger,
+    Wear,
 };
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
 use crate::id::RegionId;
@@ -343,6 +344,7 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
         coefficient: points(5),
         scope: Scope::Contents,
         replaces_copy: false,
+        wear: None,
     };
     change(&mut link);
     Rows {
@@ -363,6 +365,10 @@ fn sound_rules() -> Rules {
         turn_keeps: 70,
         slowest: 10,
         calm_days: 20,
+        revive: 17,
+        most_lasting: 300,
+        days_ratio: Rules::default_days_ratio(),
+        day_factors: Rules::default_day_factors(),
     }
 }
 
@@ -549,4 +555,71 @@ fn lets_a_profile_give_or_take_away_a_property_of_its_type() {
 
     assert!(catalog.concerns(id(2), id(1)));
     assert!(!catalog.concerns(id(1), id(1)));
+}
+
+#[test]
+fn refuses_wear_rules_that_values_cannot_follow() {
+    let with = |change: fn(&mut Rules)| {
+        let mut rows = linked(|_| {});
+        let mut rules = sound_rules();
+        change(&mut rules);
+        rows.rules = Some(rules);
+        refusal(rows)
+    };
+
+    assert_eq!(
+        [
+            with(|rules| rules.most_lasting = 10_001),
+            with(|rules| rules.revive = 101),
+            with(|rules| rules.days_ratio = [0, 400]),
+            with(|rules| rules.days_ratio = [25, 99]),
+            with(|rules| rules.day_factors[2] = 0),
+        ],
+        [
+            "the rules of the world: a push gets at most a hundred times worse",
+            "the rules of the world: a woken share goes up to 100 %",
+            "the rules of the world: the bounds on days hold 100 %",
+            "the rules of the world: the bounds on days hold 100 %",
+            "the rules of the world: a factor on days is above 0 %",
+        ]
+    );
+}
+
+#[test]
+fn refuses_wear_it_cannot_follow() {
+    let worn = |change: fn(&mut Wear)| {
+        linked(|link| {
+            let mut wear = Wear {
+                lasting: 40,
+                days: 60,
+                recover_days: 180,
+                days_property_id: None,
+                theme: None,
+            };
+            change(&mut wear);
+            link.wear = Some(wear);
+        })
+    };
+    let unknown = worn(|wear| wear.days_property_id = Some((id(9), Stretch::Shorter)));
+
+    assert!(Catalog::new(worn(|_| {})).is_ok());
+    assert!(matches!(
+        Catalog::new(unknown),
+        Err(CatalogError::Unknown { .. })
+    ));
+    assert_eq!(
+        [
+            worn(|wear| wear.days = 0),
+            worn(|wear| wear.recover_days = 0),
+            worn(|wear| wear.lasting = 301),
+            worn(|wear| wear.theme = Some(String::new())),
+        ]
+        .map(refusal),
+        [
+            "link `pull`: getting used to a push and forgetting it take a day or more",
+            "link `pull`: getting used to a push and forgetting it take a day or more",
+            "link `pull`: it gets worse than the rules of the world allow",
+            "link `pull`: a theme has a name",
+        ]
+    );
 }

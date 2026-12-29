@@ -3,6 +3,7 @@
 
 use super::entity::Entity;
 use super::reading::{Crowd, Reading};
+use super::wear;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Link, Property, PropertyKind, Rules, Scope};
@@ -35,6 +36,8 @@ pub struct Push {
     pub sensitivity: i64,
     /// The points pushed.
     pub amount: Value,
+    /// What getting used to it adds to those points, or takes away.
+    pub worn: Value,
 }
 
 impl Region {
@@ -73,23 +76,37 @@ impl Region {
                 intensity,
                 sensitivity,
                 amount,
+                worn: Value::ZERO,
             });
+        }
+        let raw: Vec<_> = pushes
+            .iter()
+            .filter_map(|push| {
+                let link = catalog
+                    .links_changing(property)
+                    .find(|l| l.id == push.link)?;
+                Some((link, push.amount))
+            })
+            .collect();
+        let habits = self.habits_of(id, &raw);
+        for (push, worn) in pushes.iter_mut().zip(wear::worn(rules, &raw, &habits)) {
+            push.worn = worn;
         }
         Ok(pushes)
     }
 }
 
-impl Reading<'_> {
+impl<'a> Reading<'a> {
     /// The points of every push on a property, as `pushes` finds them, without naming the
     /// sources: a crowd is added up once for all those it pushes.
     pub(super) fn amounts(
         &mut self,
         entity: &Entity,
         property: Id<Property>,
-        amounts: &mut Vec<Value>,
+        amounts: &mut Vec<(&'a Link, Value)>,
     ) -> Result<(), EntityError> {
         amounts.clear();
-        let catalog = self.catalog;
+        let catalog: &'a Catalog = self.catalog;
         let Some(rules) = catalog.rules() else {
             return Ok(());
         };
@@ -110,7 +127,7 @@ impl Reading<'_> {
                 continue;
             };
             let sensitivity = self.sensitivity(rules, entity, link)?;
-            amounts.push(amount(link.coefficient, intensity, sensitivity));
+            amounts.push((link, amount(link.coefficient, intensity, sensitivity)));
         }
         Ok(())
     }
