@@ -84,6 +84,14 @@ pub enum CatalogError {
         /// What is wrong.
         reason: &'static str,
     },
+    /// An action that cannot be followed.
+    #[error("action of effect `{name}`: {reason}")]
+    Action {
+        /// The effect.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// A trigger that cannot be tested.
     #[error("trigger `{name}`: {reason}")]
     Trigger {
@@ -722,6 +730,22 @@ impl Catalog {
         }
         for effect in self.effects.values() {
             for action in &effect.actions {
+                if let Some(wear) = action.wears {
+                    let followed = matches!(action.deed, Deed::Change { .. })
+                        && wear.times > 0
+                        && wear.lasting <= 100
+                        && wear.recover_days > 0
+                        && wear
+                            .days_property_id
+                            .is_none_or(|(of, _)| self.properties.contains_key(&of));
+                    if !followed {
+                        return Err(CatalogError::Action {
+                            name: effect.name.clone(),
+                            reason: "only a change is got used to: after a time or more, up to 100 % \
+                                     left, forgotten over a day or more",
+                        });
+                    }
+                }
                 let deed = match action.deed {
                     Deed::Change { property, .. } => self.properties.contains_key(&property),
                     Deed::AddTag { tag } | Deed::RemoveTag { tag } => self.tags.contains_key(&tag),

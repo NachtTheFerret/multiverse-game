@@ -1,6 +1,6 @@
 //! Turns triggers and actions of the files into rows of the catalogue.
 
-use sim::catalog::records::{Action, Condition, Deed, Sway, Test, Trigger};
+use sim::catalog::records::{Action, ActionWear, Condition, Deed, Sway, Test, Trigger};
 
 use super::{IdBook, points};
 use crate::ContentError;
@@ -110,6 +110,25 @@ fn one_action(by: &str, entry: &ActionEntry, book: &IdBook) -> Result<Action, Co
     let tag = |name: &String| book.tags.find(by, "tag", name);
     let effect = |name: &String| book.effects.find(by, "effect", name);
     let profile = |name: &String| book.profiles.find(by, "profile", name);
+    let wears = entry
+        .wears
+        .as_ref()
+        .map(|wears| {
+            let of = wears.days_property.as_ref();
+            let of = of.map(|name| book.properties.find(by, "property", name));
+            let days_property_id = match (of.transpose()?, wears.days_with) {
+                (Some(of), Some(which)) => Some((of, which)),
+                (None, None) => None,
+                _ => return Err(ContentError::Unclear(by.to_owned())),
+            };
+            Ok(ActionWear {
+                times: wears.times,
+                lasting: wears.lasting,
+                recover_days: wears.recover_days,
+                days_property_id,
+            })
+        })
+        .transpose()?;
     let mut deeds = Vec::new();
     if let (Some(of), Some(amount)) = (&entry.change, entry.by) {
         deeds.push(Deed::Change {
@@ -159,5 +178,6 @@ fn one_action(by: &str, entry: &ActionEntry, book: &IdBook) -> Result<Action, Co
         on: entry.on,
         with_tag: entry.with_tag.as_ref().map(tag).transpose()?,
         deed,
+        wears,
     })
 }

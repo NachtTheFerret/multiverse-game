@@ -84,7 +84,7 @@ impl Region {
 }
 
 // A number of days, shortened or stretched by a share held within the bounds of the world.
-fn days_for(rules: &Rules, days: u32, percent: i128, stretch: Stretch) -> u32 {
+pub(super) fn days_for(rules: &Rules, days: u32, percent: i128, stretch: Stretch) -> u32 {
     let [least, most] = rules.days_ratio.map(i128::from);
     let percent = percent.clamp(least, most);
     let days = i128::from(days);

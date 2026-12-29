@@ -3,6 +3,7 @@
 //! They stay here to be replayed by the later steps.
 
 mod aim;
+mod habit;
 mod risk;
 mod settings;
 mod speed;
