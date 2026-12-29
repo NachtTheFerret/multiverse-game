@@ -22,7 +22,8 @@ pub struct Means {
     /// The number of the traveller that says how far it reaches, in light-years: without that
     /// number, it cannot. No limit without it.
     pub range: Option<Id<Property>>,
-    /// The number of the traveller that says how many others it can take. No limit without it.
+    /// The number of the traveller that says how much it can take: all that is inside it counts
+    /// one, rooms and things included. No limit without it.
     pub load: Option<Id<Property>>,
     /// How long it takes, in seconds, whatever the distance. Without it, the distance at the
     /// speed of the traveller.

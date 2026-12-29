@@ -158,7 +158,7 @@ traveller's speed, and a tag may let through closed places. Void crossing and te
 two of them; content adds others without code.
 
 - Systems have a position in the galaxy, in metres; a range is in light-years.
-- Without the number a range asks for, a traveller cannot use the means. Without the number of a
+- Without the number a range asks for, a traveller cannot use the means. All inside counts one in a load, rooms included. Without the number of a
   load, it takes no one.
 - A closed place stops every means, unless the traveller has the tag that passes it.
 
