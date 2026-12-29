@@ -13,6 +13,7 @@ const WHOLE: u16 = 1_000;
 
 /// Which way a value last moved, and how tired its turns made it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Packed", into = "Packed")]
 pub(super) struct Swing {
     // -1 down, 1 up.
     way: i8,
@@ -27,7 +28,35 @@ pub(super) struct Swing {
     high: Value,
 }
 
+// Saved without the names of its fields: there is one for every value that moves.
+type Packed = (i8, GameTime, bool, u16, Value, Value);
+
+impl From<Swing> for Packed {
+    fn from(it: Swing) -> Self {
+        (it.way, it.moved, it.turned, it.pace, it.low, it.high)
+    }
+}
+
+impl From<Packed> for Swing {
+    fn from((way, moved, turned, pace, low, high): Packed) -> Self {
+        Self {
+            way,
+            moved,
+            turned,
+            pace,
+            low,
+            high,
+        }
+    }
+}
+
 impl Swing {
+    // Still for longer than the calm days: nothing of it is worth remembering.
+    fn is_calm(self, calm_days: u16, now: GameTime) -> bool {
+        let calm = u64::from(calm_days) * SECONDS_PER_DAY;
+        now.seconds().saturating_sub(self.moved.seconds()) > calm
+    }
+
     /// The speed this value may move at.
     pub(super) fn slowed(self, speed: Value) -> Value {
         // Wider than a value, so that the product cannot overflow before the division.
@@ -36,8 +65,15 @@ impl Swing {
     }
 }
 
+/// Whether a value that stayed still is still worth remembering.
+pub(super) fn is_kept(catalog: &Catalog, swing: Swing, now: GameTime) -> bool {
+    catalog
+        .rules()
+        .is_some_and(|rules| !swing.is_calm(rules.calm_days, now))
+}
+
 /// The swing of a value that heads for `target`, `way` from where it is: -1, 1, or 0 when it is
-/// there. None until it first moves, or in a world without rules.
+/// there. None while it is calm, or in a world without rules.
 pub(super) fn turn(
     catalog: &Catalog,
     had: Option<Swing>,
@@ -51,6 +87,8 @@ pub(super) fn turn(
         down if down < 0 => Some(-1),
         _ => Some(1),
     };
+    // A calm value starts over, as one that never moved.
+    let had = had.filter(|swing| !swing.is_calm(rules.calm_days, now));
     let Some(mut swing) = had else {
         return way.map(|way| Swing {
             way,
@@ -61,14 +99,6 @@ pub(super) fn turn(
             high: target,
         });
     };
-    // Calm: it has not moved for a while. A swing that only slows down is not calm.
-    let calm = u64::from(rules.calm_days) * SECONDS_PER_DAY;
-    if now.seconds().saturating_sub(swing.moved.seconds()) > calm {
-        swing.turned = false;
-        swing.pace = WHOLE;
-        swing.low = target;
-        swing.high = target;
-    }
     // Something new happens: a war is not one more swing.
     let new = target < swing.low || target > swing.high;
     if new {

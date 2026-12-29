@@ -52,9 +52,9 @@ fn never_passes_its_target() {
     assert_eq!(moved(PropertyKind::Number, 50, 52), "52");
 }
 
-// A day that only changes how a value swings must not be skipped by the spread save.
+// A day that only forgets a swing must not be skipped by the spread save.
 #[test]
-fn leaves_the_region_to_save_when_only_a_swing_changes() {
+fn forgets_a_calm_swing_and_leaves_the_region_to_save() {
     let id = crate::id::Id::new(RegionId::default(), 1);
     let catalog = Catalog::new(Rows {
         rules: catalog().rules().cloned(),
@@ -109,6 +109,6 @@ fn leaves_the_region_to_save_when_only_a_swing_changes() {
     let now = GameTime::from_seconds(40 * SECONDS_PER_DAY);
     region.beat(&catalog, now, 1).expect("a sound region");
 
-    assert_ne!(region.swings.get(&(one, property)).copied(), turned);
+    assert!(!region.swings.contains_key(&(one, property)));
     assert!(!region.is_saved());
 }

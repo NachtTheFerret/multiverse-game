@@ -65,6 +65,13 @@ impl Region {
             };
             self.saved = false;
         }
+        // Values the loop above no longer visits are forgotten here too.
+        let held = self.swings.len();
+        self.swings
+            .retain(|_, swing| swing::is_kept(catalog, *swing, now));
+        if self.swings.len() != held {
+            self.saved = false;
+        }
         self.watch(catalog, now, seed)
     }
 }

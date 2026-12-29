@@ -54,11 +54,11 @@ fn keeps_its_pace_while_it_goes_one_way_or_stays() {
 
 #[test]
 fn has_its_pace_again_after_days_without_moving() {
-    // Still for five days is not calm yet, for six it is: the next turns cost nothing again.
+    // Still for five days is not calm yet, for six it is: it is forgotten, and starts over.
     let days = [(1, 5), (2, -5), (3, 5), (8, 0), (9, 0), (10, -5), (11, 5)];
     let still = [(1, 5), (2, -5), (3, 5), (8, -5), (14, 5), (15, -5), (16, 5)];
 
-    assert_eq!(paces(&days), [1000, 1000, 500, 500, 1000, 1000, 1000]);
+    assert_eq!(paces(&days), [1000, 1000, 500, 500, 0, 1000, 1000]);
     assert_eq!(paces(&still), [1000, 1000, 500, 250, 1000, 1000, 500]);
 }
 
