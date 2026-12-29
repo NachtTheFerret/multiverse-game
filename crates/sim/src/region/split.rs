@@ -1,0 +1,241 @@
+//! A group whose members stand in two camps splits in two, checked once in a while.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::Region;
+use super::group::{Group, Part};
+use super::packet::{shared_out, split_packets};
+use super::push::level;
+use crate::catalog::Catalog;
+use crate::catalog::records::{Property, PropertyKind, Rules};
+use crate::id::Id;
+use crate::region::entity::{Entity, EntityEffect};
+use crate::time::{GameTime, SECONDS_PER_DAY};
+
+// Writes again under another entity the rows kept for one.
+fn copy_rows<K: Ord, V: Clone>(
+    rows: &mut BTreeMap<K, V>,
+    from: Id<Entity>,
+    entity: impl Fn(&K) -> Id<Entity>,
+    renamed: impl Fn(&K) -> K,
+) {
+    let found = rows.iter().filter(|(key, _)| entity(key) == from);
+    let copies: Vec<_> = found
+        .map(|(key, value)| (renamed(key), value.clone()))
+        .collect();
+    rows.extend(copies);
+}
+
+// What leaves: from one bar, the members of the temperaments below the middle segment.
+struct Camp {
+    bar: Id<Property>,
+    leaving: BTreeSet<i8>,
+    members: u32,
+}
+
+impl Region {
+    // Splits the groups divided over a bar, on the days the world checks them.
+    pub(super) fn split_groups(&mut self, catalog: &Catalog, now: GameTime) {
+        let Some(rules) = catalog.rules().filter(|rules| rules.sorting_days > 0) else {
+            return;
+        };
+        let day = now.seconds() / SECONDS_PER_DAY;
+        if day == 0 || !day.is_multiple_of(u64::from(rules.sorting_days)) {
+            return;
+        }
+        // Found first: a group born today is not looked at before the next check.
+        let groups: Vec<_> = self.groups.keys().copied().collect();
+        for id in groups {
+            let home = self.entities.get(&id).and_then(|entity| entity.lives_in_id);
+            let there = self
+                .groups
+                .keys()
+                .filter(|other| {
+                    let other = self.entities.get(other);
+                    other.is_some_and(|other| other.lives_in_id == home)
+                })
+                .count();
+            if there >= usize::from(rules.groups_per_place) {
+                continue;
+            }
+            if let Some(camp) = self.camp(catalog, rules, id) {
+                self.split(catalog, id, &camp, now);
+            }
+        }
+    }
+
+    // The first bar a group is divided over: enough of its members far on each side.
+    fn camp(&self, catalog: &Catalog, rules: &Rules, id: Id<Entity>) -> Option<Camp> {
+        let headcount = u64::from(self.members(id));
+        let far = i64::from(rules.split_segment);
+        let enough = u64::from(rules.split_share) * headcount;
+        for property in catalog.properties() {
+            if property.kind == PropertyKind::Number {
+                continue;
+            }
+            let (mut below, mut above) = (0, 0);
+            let mut leaving = BTreeSet::new();
+            let mut members = 0;
+            for (segment, part) in self.parts(id, property.id) {
+                let at = level(rules, part.value);
+                if at < -far {
+                    below += u64::from(part.count);
+                } else if at > far {
+                    above += u64::from(part.count);
+                }
+                if at < 0 {
+                    leaving.insert(segment);
+                    members += part.count;
+                }
+            }
+            if below > 0 && above > 0 && below * 100 >= enough && above * 100 >= enough {
+                let bar = property.id;
+                return Some(Camp {
+                    bar,
+                    leaving,
+                    members,
+                });
+            }
+        }
+        None
+    }
+
+    // Makes a second group of the members who leave: alike in everything but who they are.
+    fn split(&mut self, catalog: &Catalog, id: Id<Entity>, camp: &Camp, now: GameTime) {
+        let Some(entity) = self.entities.get(&id) else {
+            return;
+        };
+        let name = entity.name.as_deref().map(|name| self.next_name(name));
+        let entity = entity.clone();
+        let headcount = self.members(id);
+        let parent_id = self.group(id).and_then(|group| group.parent_id);
+        self.created += 1;
+        let new = Id::new(self.id, self.created);
+        self.entities.insert(
+            new,
+            Entity {
+                id: new,
+                name,
+                born_at: now,
+                ..entity
+            },
+        );
+        for (of, members) in [(id, headcount - camp.members), (new, camp.members)] {
+            let group = Group {
+                headcount: members,
+                parent_id,
+            };
+            self.groups.insert(of, group);
+        }
+
+        // On each bar the members who leave are taken: those of the camp on the bar that
+        // divides them, and as many of each temperament as of the group on the others.
+        let mut taken = BTreeMap::new();
+        let mut sizes = BTreeMap::new();
+        for property in catalog.properties() {
+            let parts: Vec<(i8, Part)> = self.parts(id, property.id).collect();
+            if parts.is_empty() {
+                continue;
+            }
+            let leaving: BTreeMap<i8, u32> = if property.id == camp.bar {
+                let gone = parts.iter().filter(|(at, _)| camp.leaving.contains(at));
+                gone.map(|&(at, part)| (at, part.count)).collect()
+            } else {
+                let weights = parts.iter().map(|&(at, part)| (at, u64::from(part.count)));
+                shared_out(camp.members, weights.collect())
+            };
+            for &(segment, part) in &parts {
+                let gone = leaving.get(&segment).copied().unwrap_or(0);
+                let key = (id, property.id, segment);
+                if gone < part.count {
+                    let count = part.count - gone;
+                    self.parts.insert(key, Part { count, ..part });
+                } else {
+                    self.parts.remove(&key);
+                }
+                if gone > 0 {
+                    let count = gone;
+                    self.parts
+                        .insert((new, property.id, segment), Part { count, ..part });
+                }
+            }
+            let held = parts.iter().map(|&(at, part)| (at, part.count));
+            sizes.insert(property.id, held.collect::<BTreeMap<_, _>>());
+            taken.insert(property.id, leaving);
+        }
+
+        self.copy_to(id, new);
+        let effects: Vec<_> = self
+            .effects
+            .range((id, Id::from_bits(0))..=(id, Id::from_bits(u64::MAX)))
+            .map(|(&(_, effect), put)| (effect, put.clone()))
+            .collect();
+        for (effect, put) in effects {
+            if put.packets.is_empty() {
+                self.effects.insert((new, effect), put);
+                continue;
+            }
+            let (kept, gone) =
+                split_packets(&put.packets, &sizes, &taken, (camp.members, headcount));
+            for (of, packets) in [(id, kept), (new, gone)] {
+                // No packet left is nobody, never all of them.
+                if packets.is_empty() {
+                    self.effects.remove(&(of, effect));
+                } else {
+                    let put = EntityEffect {
+                        packets,
+                        ..put.clone()
+                    };
+                    self.effects.insert((of, effect), put);
+                }
+            }
+        }
+        // Who does an act is counted again on each.
+        self.turnouts.retain(|&(_, of), _| of != id);
+        self.saved = false;
+    }
+
+    // What the members keep when they leave: who they are and what they got used to.
+    fn copy_to(&mut self, from: Id<Entity>, to: Id<Entity>) {
+        copy_rows(&mut self.values, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.profiles, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.tags, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.causes, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.swings, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(&mut self.habits, from, |key| key.0, |&(_, of)| (to, of));
+        copy_rows(
+            &mut self.act_habits,
+            from,
+            |key| key.0,
+            |&(_, act, of)| (to, act, of),
+        );
+        copy_rows(&mut self.waits, from, |key| key.1, |&(act, _)| (act, to));
+    }
+
+    // The name of a group that splits off: the same with the first number that is free.
+    fn next_name(&self, name: &str) -> String {
+        let stem = name
+            .rsplit_once(" (")
+            .filter(|(_, rest)| {
+                let number = rest.strip_suffix(')');
+                number.is_some_and(|number| number.parse::<u32>().is_ok())
+            })
+            .map_or(name, |(stem, _)| stem);
+        let taken: BTreeSet<_> = self
+            .entities
+            .values()
+            .filter_map(|entity| entity.name.as_deref())
+            .collect();
+        let mut number = 2_u32;
+        loop {
+            let next = format!("{stem} ({number})");
+            if !taken.contains(next.as_str()) {
+                return next;
+            }
+            number += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

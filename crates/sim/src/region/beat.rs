@@ -133,6 +133,8 @@ impl Region {
         if self.swings.len() != held {
             self.saved = false;
         }
+        // Before the triggers are watched: who does an act is counted on the groups as they are.
+        self.split_groups(catalog, now);
         self.watch(catalog, now, seed)
     }
 }

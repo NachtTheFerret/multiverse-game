@@ -596,6 +596,16 @@ impl Catalog {
                     "an effect held in part is kept in a packet or more",
                 ));
             }
+            if !(1..=50).contains(&rules.split_share) {
+                return Err(CatalogError::Rules(
+                    "a camp that splits a group is from 1 to 50 percent of it",
+                ));
+            }
+            if usize::from(rules.split_segment) >= rules.levels.len() {
+                return Err(CatalogError::Rules(
+                    "members must be able to be past the split segment",
+                ));
+            }
             if rules.tally_days == 0 {
                 return Err(CatalogError::Rules(
                     "a fact of a group covers a day or more",

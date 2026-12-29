@@ -380,6 +380,10 @@ fn sound_rules() -> Rules {
         fact_years: Rules::default_fact_years(),
         tally_days: Rules::default_tally_days(),
         effect_packets: Rules::default_effect_packets(),
+        sorting_days: Rules::default_sorting_days(),
+        split_share: Rules::default_split_share(),
+        split_segment: Rules::default_split_segment(),
+        groups_per_place: Rules::default_groups_per_place(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -790,6 +794,10 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             fact_years: Rules::default_fact_years(),
             tally_days: Rules::default_tally_days(),
             effect_packets: Rules::default_effect_packets(),
+            sorting_days: Rules::default_sorting_days(),
+            split_share: Rules::default_split_share(),
+            split_segment: Rules::default_split_segment(),
+            groups_per_place: Rules::default_groups_per_place(),
             ..sound_rules()
         });
         refusal(rows)
@@ -853,6 +861,10 @@ fn refuses_an_effect_kept_in_no_packet() {
     let mut rows = rows();
     rows.rules = Some(Rules {
         effect_packets: 0,
+        sorting_days: Rules::default_sorting_days(),
+        split_share: Rules::default_split_share(),
+        split_segment: Rules::default_split_segment(),
+        groups_per_place: Rules::default_groups_per_place(),
         ..sound_rules()
     });
 

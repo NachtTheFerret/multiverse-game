@@ -29,6 +29,7 @@ mod past;
 mod push;
 mod reading;
 mod resolve;
+mod split;
 mod swing;
 mod tags;
 mod wear;
