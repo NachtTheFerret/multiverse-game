@@ -4,6 +4,7 @@
 
 mod aim;
 mod groups;
+mod groups_life;
 mod habit;
 mod past;
 mod risk;
