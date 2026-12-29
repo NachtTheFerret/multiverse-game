@@ -74,3 +74,22 @@ towards `rest + pushes`, by at most its speed. A bar leaving zero keeps `(resist
 resistance` of its speed, a slow bar does so both ways. A link with `replaces_copy` also stops
 the pushed entity from copying that value from where it lives, so that it is not counted twice:
 a district pushed by its town takes the town through the link only.
+
+## Thresholds and facts
+
+An act is a profile with a trigger. At the end of a day, every entity for which all the conditions
+hold, whose wait is over and whom chance picks is noted. The next day the act happens: a fact keeps
+what, who, where, when and the earlier fact that moved a value the conditions look at
+(the latest one; it is kept even if the value has since come back). The same act
+cannot happen again to the same actor before the wait is over. Chance is drawn from the seed of the
+world, the act, the actor and the day, so a replay draws the same.
+
+A condition is on the `actor` or its `place`: a value `at_least` or `at_most` a number of points,
+or a tag it `has` or `lacks`. A tag condition alone holds for places as well as people.
+
+The effects of an act, and of the acts above it, are put on the actor, and their `actions` are done once, in order: all the
+actions of one effect, or none. An action is on the `actor`, the `place` or everyone `present`
+(`with_tag` narrows them; among those present, one a deed does not concern is left out), and does one thing: `change` a value `by` some points, `add_tag`,
+`remove_tag`, `put_effect`, `remove_effect`, `add_profile` (with a `degree`) or `remove_profile`.
+A changed number stays changed; a changed bar comes back unless the change is `lasting`. An effect
+put by an action does not run its own actions.

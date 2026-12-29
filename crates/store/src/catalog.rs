@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
-    Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
-    PropertyRule, Rules, Tag,
+    Action, Condition, Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType,
+    Property, PropertyRule, Rules, Tag, Trigger,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
@@ -137,6 +137,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             tag_mode: read(row.try_get("tag_mode")?)?,
             tags: needed.remove(&id).unwrap_or_default(),
             modifiers: modifiers.0,
+            actions: row.try_get::<Json<Vec<Action>>, _>("actions")?.0,
             name,
         });
     }
@@ -165,6 +166,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             values: values.0,
             tags: tags.remove(&id).unwrap_or_default(),
             effects: effects.remove(&id).unwrap_or_default(),
+            trigger_id: row.try_get::<Option<i64>, _>("trigger_id")?.map(identifier),
         });
     }
     for row in sqlx::query("SELECT * FROM link ORDER BY id")
@@ -182,6 +184,23 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             coefficient: Value::from_thousandths(row.try_get("coefficient")?),
             scope: read(row.try_get("scope")?)?,
             replaces_copy: row.try_get("replaces_copy")?,
+        });
+    }
+    for row in sqlx::query("SELECT * FROM trigger ORDER BY id")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        let name: String = row.try_get("name")?;
+        let unreadable = |_| StoreError::Unreadable(name.clone());
+        let conditions: Json<Vec<Condition>> = row.try_get("conditions")?;
+        let chance: i32 = row.try_get("chance")?;
+        let cooldown: i64 = row.try_get("cooldown")?;
+        rows.triggers.push(Trigger {
+            id: identifier(row.try_get("id")?),
+            conditions: conditions.0,
+            chance: u16::try_from(chance).map_err(unreadable)?,
+            cooldown: u64::try_from(cooldown).map_err(unreadable)?,
+            name,
         });
     }
     let rules = sqlx::query("SELECT rules FROM world_rules")

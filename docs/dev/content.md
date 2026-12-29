@@ -10,11 +10,12 @@ Numbers are whole points.
 | `[[tag]]` | `name` |
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
-| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects` |
-| `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut` |
+| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act) |
+| `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`) |
+| `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
 | `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity` |
-| `[[entity]]` | `name`, `profile`, `home`, `location`, `effects`, `values` (own resting value by property) |
+| `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. Any other does not exist for its entities:
   not shown, not computed, and a profile or an entity that gives it a value is refused. A place

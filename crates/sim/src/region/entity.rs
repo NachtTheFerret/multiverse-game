@@ -46,6 +46,23 @@ pub struct EntityEffect {
     pub until: Option<GameTime>,
 }
 
+/// Something that happened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fact {
+    /// Its identifier.
+    pub id: Id<Fact>,
+    /// What was done.
+    pub act_profile_id: Id<Profile>,
+    /// By whom.
+    pub actor_id: Id<Entity>,
+    /// Where.
+    pub place_id: Option<Id<Entity>>,
+    /// When.
+    pub at: GameTime,
+    /// The fact that last moved a value this one depends on.
+    pub cause_id: Option<Id<Fact>>,
+}
+
 /// What one entity does with a tag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TagChange {

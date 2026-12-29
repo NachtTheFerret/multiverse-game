@@ -165,7 +165,7 @@ impl World {
     fn after_a_beat(&mut self, day: u64, entity: &str, property: &str) -> String {
         let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
         self.region
-            .beat(&self.catalog, now)
+            .beat(&self.catalog, now, 1)
             .expect("a sound region");
         let target = self
             .region

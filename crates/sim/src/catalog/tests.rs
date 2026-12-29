@@ -1,6 +1,8 @@
 use super::*;
+use crate::catalog::records::{
+    Action, Condition, Deed, Effect, Link, Rules, Scope, TagMode, Target, Test, Trigger,
+};
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
-use crate::catalog::records::{Link, Rules, Scope};
 use crate::id::RegionId;
 
 fn id<T>(counter: u64) -> Id<T> {
@@ -34,6 +36,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         values: BTreeMap::new(),
         tags: Vec::new(),
         effects: Default::default(),
+        trigger_id: None,
     }
 }
 
@@ -344,6 +347,7 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
     Rows {
         rules: Some(sound_rules()),
         links: vec![link],
+        triggers: Vec::new(),
         ..rows()
     }
 }
@@ -407,4 +411,108 @@ fn refuses_a_link_it_cannot_follow() {
             "link `pull`: only a link to the same property of the contents replaces a copy",
         ]
     );
+}
+
+fn triggered(change: impl FnOnce(&mut Trigger)) -> Rows {
+    let mut trigger = Trigger {
+        id: id(1),
+        name: "boil".to_owned(),
+        conditions: vec![Condition {
+            on: Target::Actor,
+            test: Test::AtLeast {
+                property: id(1),
+                value: points(70),
+            },
+        }],
+        chance: 10_000,
+        cooldown: 0,
+    };
+    change(&mut trigger);
+    Rows {
+        triggers: vec![trigger],
+        ..rows()
+    }
+}
+
+#[test]
+fn refuses_a_trigger_that_cannot_be_tested() {
+    let empty = triggered(|trigger| trigger.conditions.clear());
+    let lucky = triggered(|trigger| trigger.chance = 10_001);
+    let crowd = triggered(|trigger| trigger.conditions[0].on = Target::Present);
+    let unknown = triggered(|trigger| trigger.conditions[0].test = Test::Has { tag: id(9) });
+
+    assert_eq!(
+        [empty, lucky, crowd, unknown].map(refusal),
+        [
+            "trigger `boil`: it has no condition",
+            "trigger `boil`: a chance cannot pass 100 %",
+            "trigger `boil`: a condition is on the actor or its place",
+            "trigger `boil`: a condition names something unknown",
+        ]
+    );
+}
+
+#[test]
+fn refuses_a_profile_with_an_unknown_trigger() {
+    let mut rows = rows();
+    rows.profiles[1].trigger_id = Some(id(9));
+
+    assert!(matches!(
+        Catalog::new(rows),
+        Err(CatalogError::Unknown { .. })
+    ));
+}
+
+fn acting(action: Action) -> Rows {
+    let effect = Effect {
+        id: id(1),
+        name: "deed".to_owned(),
+        exclusive_family: None,
+        strength: 0,
+        duration: None,
+        tag_mode: TagMode::All,
+        tags: BTreeSet::new(),
+        modifiers: Vec::new(),
+        actions: vec![action],
+    };
+    Rows {
+        effects: vec![effect],
+        ..rows()
+    }
+}
+
+#[test]
+fn refuses_an_action_that_names_something_unknown() {
+    let deed = |deed, with_tag| {
+        acting(Action {
+            on: Target::Actor,
+            with_tag,
+            deed,
+        })
+    };
+    let rows = [
+        deed(Deed::AddTag { tag: id(9) }, None),
+        deed(Deed::PutEffect { effect: id(1) }, Some(id(9))),
+    ];
+
+    for rows in rows {
+        assert!(matches!(
+            Catalog::new(rows),
+            Err(CatalogError::Unknown { .. })
+        ));
+    }
+}
+
+#[test]
+fn refuses_an_added_profile_past_its_whole() {
+    let rows = acting(Action {
+        on: Target::Actor,
+        with_tag: None,
+        deed: Deed::AddProfile {
+            profile: id(2),
+            degree: 101,
+        },
+    });
+
+    assert_eq!(refusal(rows), "effect `deed`: a degree goes from 0 to 100");
 }

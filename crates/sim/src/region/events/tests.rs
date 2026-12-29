@@ -1,0 +1,118 @@
+use super::*;
+use crate::catalog::Rows;
+use crate::catalog::records::{Profile, ProfileType};
+use crate::id::RegionId;
+
+fn id<T>(counter: u64) -> Id<T> {
+    Id::new(RegionId::default(), counter)
+}
+
+fn trigger(chance: u16) -> Trigger {
+    Trigger {
+        id: id(1),
+        name: "boil".to_owned(),
+        conditions: Vec::new(),
+        chance,
+        cooldown: 0,
+    }
+}
+
+// Which of 64 days draw, for a seed, an act and an actor.
+fn drawn(seed: u64, act: u64, actor: u64) -> Vec<bool> {
+    (0..64)
+        .map(|day| {
+            let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+            draws(&trigger(5_000), seed, id(act), id(actor), now)
+        })
+        .collect()
+}
+
+#[test]
+fn draws_from_the_seed_the_act_the_actor_and_the_day() {
+    let first = drawn(1, 1, 1);
+
+    assert_eq!(first, drawn(1, 1, 1));
+    assert!(first.contains(&true) && first.contains(&false));
+    for other in [drawn(2, 1, 1), drawn(1, 2, 1), drawn(1, 1, 2)] {
+        assert_ne!(first, other);
+    }
+}
+
+// A lone actor and an act whose only condition is that it lacks a tag it never has.
+fn waiting() -> (Catalog, Region) {
+    let tag = crate::catalog::records::Tag {
+        id: id(1),
+        name: "calm".to_owned(),
+    };
+    let profile = |counter, parent: Option<u64>, trigger_id| Profile {
+        id: id(counter),
+        name: format!("profile {counter}"),
+        type_id: id(1),
+        family_id: None,
+        parent_id: parent.map(id),
+        values: Default::default(),
+        tags: Vec::new(),
+        effects: Default::default(),
+        trigger_id,
+    };
+    let mut boil = trigger(10_000);
+    boil.conditions.push(Condition {
+        on: Target::Actor,
+        test: Test::Lacks { tag: id(1) },
+    });
+    boil.cooldown = 7 * SECONDS_PER_DAY;
+    let catalog = Catalog::new(Rows {
+        tags: vec![tag],
+        types: vec![ProfileType {
+            id: id(1),
+            name: "any".to_owned(),
+            properties: Default::default(),
+        }],
+        profiles: vec![profile(1, None, None), profile(2, Some(1), Some(id(1)))],
+        triggers: vec![boil],
+        ..Rows::default()
+    })
+    .expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    region
+        .create(&catalog, None, id(1), GameTime::START)
+        .expect("a known profile");
+    (catalog, region)
+}
+
+// A day that only notes waits or facts must not be skipped by the spread save.
+#[test]
+fn leaves_the_region_to_save_after_noting_an_act_and_after_doing_it() {
+    let (catalog, mut region) = waiting();
+
+    region.mark_saved();
+    region
+        .watch(&catalog, GameTime::START, 1)
+        .expect("a sound region");
+    assert!(!region.is_saved());
+
+    region.mark_saved();
+    region
+        .happen(&catalog, GameTime::START)
+        .expect("a sound region");
+    assert!(!region.is_saved());
+}
+
+#[test]
+fn keeps_the_day_a_profile_ended_when_it_is_removed_again() {
+    let (catalog, mut region) = waiting();
+    let actor = region.entities().next().expect("one").id;
+    region
+        .add_profile_at(&catalog, actor, id(2), 100, GameTime::START)
+        .expect("a known profile");
+    let remove = Deed::RemoveProfile { profile: id(2) };
+    let day = |day| GameTime::from_seconds(day * SECONDS_PER_DAY);
+
+    for now in [day(1), day(2)] {
+        region
+            .deed(&catalog, id(9), actor, remove, now)
+            .expect("a sound deed");
+    }
+
+    assert_eq!(region.profiles[&(actor, id(2))].until, Some(day(1)));
+}

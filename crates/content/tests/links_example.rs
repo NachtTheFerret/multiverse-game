@@ -102,7 +102,7 @@ impl World {
         self.day += 1;
         let now = GameTime::from_seconds(self.day * SECONDS_PER_DAY);
         self.region
-            .beat(&self.catalog, now)
+            .beat(&self.catalog, now, 1)
             .expect("a sound region");
     }
 

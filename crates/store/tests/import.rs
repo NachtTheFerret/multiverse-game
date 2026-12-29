@@ -183,6 +183,27 @@ to = "Piété"
 coefficient = 10
 scope = "contents"
 replaces_copy = true
+
+[[trigger]]
+name = "Essai"
+when = [{ property = "Colère", at_least = 70 }, { on = "place", lacks = "vivant" }]
+chance = 40
+wait_days = 7
+
+[[profile]]
+name = "Éclat"
+type = "personnage"
+parent = "Personnage"
+trigger = "Essai"
+effects = ["Éclat"]
+
+[[effect]]
+name = "Éclat"
+family = "éclat"
+actions = [
+    { change = "Colère", by = -20, lasting = true },
+    { on = "present", with_tag = "vivant", add_profile = "Nain", degree = 30 },
+]
 "#;
 
     import(&pool, &trial_with(extra))

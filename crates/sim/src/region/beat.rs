@@ -9,10 +9,11 @@ use crate::time::GameTime;
 use crate::value::Value;
 
 impl Region {
-    /// Computes one day, at `now`.
-    pub fn beat(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+    /// Computes one day, at `now`. The seed of the world decides the chances of the triggers.
+    pub fn beat(&mut self, catalog: &Catalog, now: GameTime, seed: u64) -> Result<(), EntityError> {
         // Effects end first: one that is over weighs nothing on this day.
         self.end_effects(now);
+        self.happen(catalog, now)?;
         let mut moves = Vec::new();
         // Every target is found before any value moves, so the order of the entities says nothing
         // and a reaction comes one day later at the earliest.
@@ -51,7 +52,7 @@ impl Region {
             };
             self.saved = false;
         }
-        Ok(())
+        self.watch(catalog, now, seed)
     }
 }
 

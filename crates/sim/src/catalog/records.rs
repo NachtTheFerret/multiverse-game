@@ -150,6 +150,8 @@ pub struct Profile {
     pub tags: Vec<ProfileTag>,
     /// The effects that whoever takes this profile always has.
     pub effects: BTreeSet<Id<Effect>>,
+    /// For an act: what makes it happen by itself.
+    pub trigger_id: Option<Id<Trigger>>,
 }
 
 /// Whether an effect needs all its tags, or one of them.
@@ -214,6 +216,21 @@ pub enum Modifier {
     },
 }
 
+impl Modifier {
+    /// The property it touches, unless it cancels an effect.
+    pub fn property(&self) -> Option<Id<Property>> {
+        match *self {
+            Self::Add { property, .. }
+            | Self::AddMin { property, .. }
+            | Self::AddMax { property, .. }
+            | Self::AddSpeed { property, .. }
+            | Self::Percent { property, .. }
+            | Self::CutProperty { property } => Some(property),
+            Self::CutEffect { .. } => None,
+        }
+    }
+}
+
 /// Something that changes what an entity is for a while. It never changes what is stored:
 /// it is counted each time a value is read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -232,8 +249,10 @@ pub struct Effect {
     pub tag_mode: TagMode,
     /// The tags an entity needs for the effect to apply.
     pub tags: BTreeSet<Id<Tag>>,
-    /// What it does.
+    /// What it does as long as it lasts.
     pub modifiers: Vec<Modifier>,
+    /// What it does once, when it happens: all of it, or nothing.
+    pub actions: Vec<Action>,
 }
 
 /// Where a link reads its intensity, seen from the entity it pushes.
@@ -286,4 +305,129 @@ pub struct Rules {
     pub max_intensity: u8,
     /// The most a number makes one react, in references.
     pub max_sensitivity: u8,
+}
+
+/// Who an action is done to, seen from the one who acts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Target {
+    /// The one who acts.
+    #[default]
+    Actor,
+    /// The place where it is.
+    Place,
+    /// Everything at the same place, the actor included.
+    Present,
+}
+
+/// One thing done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Deed {
+    /// Moves a value by some points.
+    Change {
+        /// The property.
+        property: Id<Property>,
+        /// The points, which may be negative.
+        amount: Value,
+        /// Whether the value it comes back to moves too, so that the change stays.
+        lasting: bool,
+    },
+    /// Gives a tag.
+    AddTag {
+        /// The tag.
+        tag: Id<Tag>,
+    },
+    /// Takes a tag away.
+    RemoveTag {
+        /// The tag.
+        tag: Id<Tag>,
+    },
+    /// Puts an effect.
+    PutEffect {
+        /// The effect.
+        effect: Id<Effect>,
+    },
+    /// Takes away an effect that was put.
+    RemoveEffect {
+        /// The effect.
+        effect: Id<Effect>,
+    },
+    /// Adds a profile.
+    AddProfile {
+        /// The profile.
+        profile: Id<Profile>,
+        /// How much of it, from 0 to 100.
+        degree: u8,
+    },
+    /// Ends an added profile: a cure.
+    RemoveProfile {
+        /// The profile.
+        profile: Id<Profile>,
+    },
+}
+
+/// A deed and who it is done to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Action {
+    /// Who.
+    pub on: Target,
+    /// Only those with this tag.
+    pub with_tag: Option<Id<Tag>>,
+    /// What.
+    pub deed: Deed,
+}
+
+/// What a condition asks of its subject.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Test {
+    /// A value of at least that much.
+    AtLeast {
+        /// The property.
+        property: Id<Property>,
+        /// The bound.
+        value: Value,
+    },
+    /// A value of at most that much.
+    AtMost {
+        /// The property.
+        property: Id<Property>,
+        /// The bound.
+        value: Value,
+    },
+    /// The tag is there.
+    Has {
+        /// The tag.
+        tag: Id<Tag>,
+    },
+    /// The tag is not there.
+    Lacks {
+        /// The tag.
+        tag: Id<Tag>,
+    },
+}
+
+/// One thing that must hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condition {
+    /// Of whom: the actor or its place.
+    pub on: Target,
+    /// What.
+    pub test: Test,
+}
+
+/// What makes an act happen once every condition holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trigger {
+    /// Its identifier.
+    pub id: Id<Trigger>,
+    /// The name shown.
+    pub name: String,
+    /// All of these.
+    pub conditions: Vec<Condition>,
+    /// The chance each day, in ten-thousandths.
+    pub chance: u16,
+    /// Seconds of game time before the same act can happen again to the same actor.
+    pub cooldown: u64,
 }
