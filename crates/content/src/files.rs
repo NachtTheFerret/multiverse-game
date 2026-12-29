@@ -32,6 +32,8 @@ pub struct File {
     pub rules: Option<RulesEntry>,
     /// The `[[entity]]` tables: what a new world starts with.
     pub entity: Vec<EntityEntry>,
+    /// The `[[way]]` tables: the ways a new world starts with.
+    pub way: Vec<WayEntry>,
     /// Whether two files gave `[rules]`.
     #[serde(skip)]
     pub more_rules: bool,
@@ -52,6 +54,7 @@ impl File {
         self.more_rules |= other.more_rules || (self.rules.is_some() && other.rules.is_some());
         self.rules = other.rules.or(self.rules.take());
         self.entity.append(&mut other.entity);
+        self.way.append(&mut other.way);
     }
 }
 
@@ -259,6 +262,10 @@ pub struct EntityEntry {
     pub orbit: Option<OrbitEntry>,
     /// The name of the place it has set out for when it enters the world.
     pub going: Option<String>,
+    /// Whether one passes: `closed`, or `reserved` to `pass_tag`. Open without it.
+    pub access: Option<AccessEntry>,
+    /// The name of the tag that passes where it is reserved.
+    pub pass_tag: Option<String>,
     /// Profiles added to it from the start.
     #[serde(default)]
     pub profiles: Vec<AddedEntry>,
@@ -276,6 +283,34 @@ pub struct EntityEntry {
     /// middle one, `-1` below it and `1` above. The others rest in the middle. A group only.
     #[serde(default)]
     pub spread: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+/// Whether a place or a way lets one pass.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessEntry {
+    /// Anyone passes.
+    Open,
+    /// No one does.
+    Closed,
+    /// Who has the tag does.
+    Reserved,
+}
+
+/// A way between two places.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WayEntry {
+    /// The names of the places it joins.
+    pub between: [String; 2],
+    /// How long it is, in metres; without it, the straight line.
+    pub metres: Option<u64>,
+    /// How long it takes whatever the speed, in seconds.
+    pub seconds: Option<u64>,
+    /// Whether one passes, as for a place.
+    pub access: Option<AccessEntry>,
+    /// The tag that passes where it is reserved.
+    pub pass_tag: Option<String>,
 }
 
 /// How an entity turns around another one.

@@ -113,3 +113,8 @@ name = "Navette d'essai"
 profile = "Navette"
 location = "Station d'essai"
 going = "Planète d'essai"
+
+# A road joins the two districts.
+[[way]]
+between = ["Quartier d'essai", "Quartier du temple"]
+metres = 2000

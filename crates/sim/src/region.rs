@@ -12,6 +12,7 @@ use crate::id::{Id, RegionId};
 use crate::time::GameTime;
 use crate::value::Value;
 
+mod access;
 mod aim;
 mod beat;
 mod crowd;
@@ -47,6 +48,7 @@ type Pending = (
     Option<entity::Aim>,
 );
 
+pub use access::{Access, Way};
 pub use effects::{ALL_MEMBERS, ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use group::{Group, Part, Temperament};
 pub use orbit::{Orbit, Position};
@@ -117,6 +119,9 @@ pub enum EntityError {
     /// Nothing gives it a speed.
     #[error("{0:?} has no speed to travel at")]
     CannotTravel(Id<Entity>),
+    /// A place, or the way to it, is shut to whoever asks.
+    #[error("{0:?} is closed to it")]
+    Shut(Id<Entity>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -181,6 +186,12 @@ pub struct Region {
     // Who is on the way somewhere.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     trips: BTreeMap<Id<Entity>, trip::Trip>,
+    // What shuts the places that are not open.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    access: BTreeMap<Id<Entity>, access::Access>,
+    // The ways between two places, the lower identifier first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    ways: BTreeMap<(Id<Entity>, Id<Entity>), access::Way>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -230,6 +241,8 @@ impl Region {
             act_habits: BTreeMap::new(),
             orbits: BTreeMap::new(),
             trips: BTreeMap::new(),
+            access: BTreeMap::new(),
+            ways: BTreeMap::new(),
             saved: false,
         }
     }

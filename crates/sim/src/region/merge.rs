@@ -42,6 +42,11 @@ impl Region {
             if self.trips.contains_key(&id) {
                 continue;
             }
+            // A place that is shut, or a way's end, stays itself.
+            let ends = |(one, other): &(Id<Entity>, Id<Entity>)| *one == id || *other == id;
+            if self.access.contains_key(&id) || self.ways.keys().any(ends) {
+                continue;
+            }
             let entity = self.entity(id)?;
             let bits = |other: Option<Id<Entity>>| other.map_or(u64::MAX, Id::bits);
             let key = [
@@ -213,6 +218,9 @@ impl Region {
         for trip in self.trips.values_mut() {
             if trip.to_id == goes {
                 trip.to_id = stays;
+            }
+            if trip.from_id == Some(goes) {
+                trip.from_id = Some(stays);
             }
         }
         for entity in self.entities.values_mut() {
