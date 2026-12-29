@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Access, EntityError, Region};
+use super::{Access, EntityError, Region, Trip};
 use crate::catalog::Catalog;
 use crate::id::Id;
 use crate::region::entity::Entity;
@@ -24,7 +24,13 @@ impl Region {
                         aboard.contains(&trip.to_id)
                             && trip.from_id.is_some_and(|from| aboard.contains(&from))
                     }
-                    None => self.anchor(entity).is_some_and(|at| aboard.contains(&at)),
+                    None => {
+                        let centre = self.orbits.get(&entity.id).map(|orbit| orbit.centre_id);
+                        [entity.located_in_id, centre]
+                            .into_iter()
+                            .flatten()
+                            .any(|at| aboard.contains(&at))
+                    }
                 })
                 .map(|entity| entity.id)
                 .collect();
@@ -45,6 +51,8 @@ impl Region {
         now: GameTime,
     ) -> Result<Region, EntityError> {
         let aboard = self.aboard(traveller);
+        self.check_leaves_behind(&aboard, gate)?;
+        self.finish_walks(&aboard)?;
         self.remember_homes(catalog, &aboard)?;
         let gone = |id: &Id<Entity>| aboard.contains(id);
         let mut load = Region::new(self.id, now);
@@ -58,7 +66,8 @@ impl Region {
         load.turnouts = split(&mut self.turnouts, |key| gone(&key.1));
         load.effects = split(&mut self.effects, |key| gone(&key.0));
         load.waits = split(&mut self.waits, |key| gone(&key.1));
-        load.causes = split(&mut self.causes, |key| gone(&key.0));
+        // The facts stay, so what they caused goes on without its cause.
+        self.causes.retain(|key, _| !gone(&key.0));
         load.movers = split(&mut self.movers, |key| gone(&key.0));
         load.swings = split(&mut self.swings, |key| gone(&key.0));
         load.habits = split(&mut self.habits, |key| gone(&key.0));
@@ -75,6 +84,17 @@ impl Region {
             .into_iter()
             .partition(|pending| gone(&pending.1));
         (load.pending, self.pending) = (left, pending);
+        for pending in &mut load.pending {
+            pending.2 = None;
+        }
+        // One thing aboard may turn around, or be inside, what stays: it keeps only the other.
+        for entity in load.entities.values_mut() {
+            let inside = entity.located_in_id.filter(|place| gone(place));
+            if entity.id != traveller {
+                entity.located_in_id = inside;
+            }
+        }
+        load.orbits.retain(|_, orbit| gone(&orbit.centre_id));
         for trip in self.trips.values_mut() {
             if gone(&trip.to_id) {
                 trip.to_id = gate;
@@ -110,6 +130,7 @@ impl Region {
             facts: _,
             totals: _,
             saved: _,
+            causes: _,
             entities,
             profiles,
             tags,
@@ -121,7 +142,6 @@ impl Region {
             effects,
             pending,
             waits,
-            causes,
             movers,
             swings,
             habits,
@@ -143,7 +163,6 @@ impl Region {
         self.effects.extend(effects);
         self.pending.extend(pending);
         self.waits.extend(waits);
-        self.causes.extend(causes);
         self.movers.extend(movers);
         self.swings.extend(swings);
         self.habits.extend(habits);
@@ -154,8 +173,76 @@ impl Region {
         self.ways.extend(ways);
         self.zones.extend(zones);
         self.entity_mut(traveller)?.located_in_id = Some(gate);
+        self.break_home_loops();
         self.saved = false;
         Ok(())
+    }
+
+    // The gate stays, and what was flying to the traveller will be counted from it: neither
+    // may make a position counted from itself.
+    fn check_leaves_behind(
+        &self,
+        aboard: &BTreeSet<Id<Entity>>,
+        gate: Id<Entity>,
+    ) -> Result<(), EntityError> {
+        if aboard.contains(&gate) {
+            return Err(EntityError::InsideItself(gate));
+        }
+        let mut next = Some(gate);
+        while let Some(current) = next {
+            let flying = self.trips.get(&current);
+            if flying.is_some_and(|trip| aboard.contains(&trip.to_id)) {
+                return Err(EntityError::InsideItself(gate));
+            }
+            next = self.anchor(self.entity(current)?);
+        }
+        Ok(())
+    }
+
+    // Who walks from one part of the traveller to another has got there; held at a shut door,
+    // it is back where it came from. Its way was counted in a system it leaves.
+    fn finish_walks(&mut self, aboard: &BTreeSet<Id<Entity>>) -> Result<(), EntityError> {
+        let walking: Vec<_> = self
+            .trips
+            .iter()
+            .filter(|(id, _)| aboard.contains(id))
+            .map(|(&id, trip)| {
+                let held = self.shut_on(trip);
+                let at = if held { trip.from_id } else { Some(trip.to_id) };
+                (id, at)
+            })
+            .collect();
+        for (id, at) in walking {
+            self.trips.remove(&id);
+            self.entity_mut(id)?.located_in_id = at;
+        }
+        Ok(())
+    }
+
+    fn shut_on(&self, trip: &Trip) -> bool {
+        let access = self.access.get(&trip.to_id);
+        access.is_some_and(|access| matches!(access, Access::Closed))
+    }
+
+    // A home set while its own home was away may close a loop once they meet again.
+    fn break_home_loops(&mut self) {
+        let homes: Vec<_> = self.entities.keys().copied().collect();
+        for id in homes {
+            let mut seen = BTreeSet::new();
+            let mut next = Some(id);
+            while let Some(current) = next {
+                let Some(entity) = self.entities.get(&current) else {
+                    break;
+                };
+                if !seen.insert(current) {
+                    if let Some(entity) = self.entities.get_mut(&current) {
+                        entity.lives_in_id = None;
+                    }
+                    break;
+                }
+                next = entity.lives_in_id;
+            }
+        }
     }
 
     // Whoever is about to be parted from where it lives keeps what that home gives it.
@@ -164,7 +251,7 @@ impl Region {
         catalog: &Catalog,
         aboard: &BTreeSet<Id<Entity>>,
     ) -> Result<(), EntityError> {
-        let mut kept = Vec::new();
+        let (mut kept, mut left) = (Vec::new(), BTreeSet::new());
         for entity in self.entities.values() {
             let side = aboard.contains(&entity.id);
             let mut next = entity.lives_in_id;
@@ -177,6 +264,7 @@ impl Region {
             if !parted {
                 continue;
             }
+            left.insert(entity.id);
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
                     continue;
@@ -187,6 +275,8 @@ impl Region {
                 }
             }
         }
+        // What an earlier home gave goes: only what is given now is kept.
+        self.remembered.retain(|key, _| !left.contains(&key.0));
         self.remembered.extend(kept);
         Ok(())
     }

@@ -7,6 +7,7 @@ use crate::catalog::records::{
     Visibility,
 };
 use crate::photo;
+use crate::region::Orbit;
 use crate::time::SECONDS_PER_DAY;
 use crate::value::Value;
 
@@ -291,4 +292,158 @@ fn is_saved_and_read_back_between_two_systems() {
     two.days(1);
 
     assert_eq!(two.systems(two.ship), 1);
+}
+
+#[test]
+fn takes_what_turns_around_it_and_leaves_no_one_counted_from_the_other_side() {
+    let mut two = two();
+    let moon = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let probe = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let parcel = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, probe, moon);
+    inside(&mut two.world, parcel, two.ship);
+    let ship = two.ship;
+    let region = two.world.region_mut(two.here.region);
+    for (body, centre) in [(probe, ship), (parcel, moon)] {
+        let around = Orbit {
+            centre_id: centre,
+            radius: 10,
+            period: 60,
+            phase: 0,
+        };
+        region.set_orbit(body, Some(around)).expect("no loop");
+    }
+
+    two.send().expect("an open passage");
+
+    let load = two.world.voyage(ship).expect("under way").load();
+    let probe = load.entity(probe).expect("it turns around the ship");
+    assert_eq!(probe.located_in_id, None);
+    assert!(load.orbit(parcel).is_none(), "it keeps only the ship");
+    two.days(2);
+}
+
+#[test]
+fn refuses_to_leave_when_its_gate_would_be_counted_from_itself() {
+    let mut two = two();
+    let visitor = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let moon = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, visitor, moon);
+    let (ship, gate, now) = (two.ship, two.here.place, two.world.now());
+    let region = two.world.region_mut(two.here.region);
+    let around = Orbit {
+        centre_id: visitor,
+        radius: 10,
+        period: 60,
+        phase: 0,
+    };
+    region.set_orbit(gate, Some(around)).expect("no loop");
+    let way = crate::region::Way {
+        seconds: Some(SECONDS_PER_DAY),
+        ..Default::default()
+    };
+    region.set_way(moon, ship, Some(way)).expect("two places");
+    // The ship turns elsewhere while at the gate, so the visitor may be sent to it.
+    let elsewhere = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let region = two.world.region_mut(two.here.region);
+    let apart = Orbit {
+        centre_id: elsewhere,
+        ..around
+    };
+    region.set_orbit(ship, Some(apart)).expect("no loop");
+
+    region
+        .set_out(&two.catalog, visitor, ship, now)
+        .expect("a way of its own time");
+
+    assert_eq!(two.send(), Err(EntityError::InsideItself(gate)));
+}
+
+#[test]
+fn keeps_waiting_when_its_gate_has_left_and_the_world_goes_on() {
+    let mut two = two();
+    let third = RegionId::new(2).expect("a small region");
+    let far = Gate {
+        region: third,
+        place: born(&mut two.world, &two.catalog, third, PLAIN),
+    };
+    let gate = born(&mut two.world, &two.catalog, two.there.region, PLAIN);
+    let region = two.world.region_mut(two.there.region);
+    region
+        .set_location(gate, Some(two.there.place))
+        .expect("no loop");
+    let passage = Passage {
+        seconds: SECONDS_PER_DAY,
+        access: None,
+    };
+    let inner = Gate {
+        place: gate,
+        ..two.there
+    };
+    two.world
+        .set_passage(two.here, inner, Some(passage))
+        .expect("two systems");
+    two.world
+        .set_passage(two.there, far, Some(passage))
+        .expect("two systems");
+    two.there = inner;
+    two.send().expect("an open passage");
+    two.world
+        .send(&two.catalog, inner.region, gate, far)
+        .expect("the gate leaves");
+
+    two.days(3);
+
+    assert!(two.world.voyage(two.ship).is_some());
+}
+
+#[test]
+fn forgets_the_remembered_value_with_a_new_home() {
+    let mut two = two();
+    let town = born(&mut two.world, &two.catalog, two.here.region, TOWN);
+    let region = two.world.region_mut(two.here.region);
+    region.set_home(two.ship, Some(town)).expect("no loop");
+    two.send().expect("an open passage");
+    two.days(2);
+
+    let region = two.world.region_mut(two.there.region);
+    let plain = two.there.place;
+    region.set_home(two.ship, Some(plain)).expect("no loop");
+
+    assert_eq!(two.piety(two.there.region, two.ship), Value::ZERO);
+}
+
+#[test]
+fn takes_along_what_is_written_of_those_aboard() {
+    let mut two = two();
+    let ship = two.ship;
+    let region = two.world.region_mut(two.here.region);
+    region.make_group(ship, 10).expect("a group");
+    region
+        .set_access(ship, Some(Access::Reserved(id(PASS))))
+        .expect("a place");
+
+    two.send().expect("an open passage");
+    two.days(2);
+
+    let region = two.world.region(two.there.region).expect("a system");
+    assert_eq!(region.group(ship).expect("still a group").headcount, 10);
+    let here = two.world.region(two.here.region).expect("a system");
+    assert!(here.group(ship).is_none());
+}
+
+#[test]
+fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
+    let mut two = two();
+    let endless = Passage {
+        seconds: u64::MAX,
+        access: None,
+    };
+    let refused = two.world.set_passage(two.here, two.there, Some(endless));
+    assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
+
+    let region = two.world.region_mut(two.there.region);
+    region.make_group(two.there.place, 3).expect("a group");
+    let refused = two.world.set_passage(two.here, two.there, None);
+    assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
 }

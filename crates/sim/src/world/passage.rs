@@ -10,6 +10,9 @@ use crate::region::entity::Entity;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 
+// The longest a crossing may take, some thirty million years: a date past it has no sense.
+const LONGEST: u64 = 1 << 50;
+
 /// A place of a system from which, or to which, one crosses to another system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Gate {
@@ -62,7 +65,9 @@ impl World {
         self.check_gate(one)?;
         self.check_gate(other)?;
         // Within one system, it is a way of its region.
-        if one.region == other.region {
+        // Nor does a passage take for ever.
+        let endless = passage.is_some_and(|passage| passage.seconds > LONGEST);
+        if one.region == other.region || endless {
             return Err(EntityError::NoWay(other.place));
         }
         match passage {
@@ -180,7 +185,9 @@ impl World {
         let Some(there) = self.regions.get(&voyage.to.region) else {
             return Ok(false);
         };
-        if there.entity(voyage.to.place)?.ended_at.is_some() {
+        // Its gate may have ended, or gone to another system: the traveller waits.
+        let gate = there.entity(voyage.to.place);
+        if gate.map_or(true, |gate| gate.ended_at.is_some()) {
             return Ok(false);
         }
         let tags = voyage.load.tags(catalog, traveller)?;
@@ -206,6 +213,10 @@ impl World {
             .entity(gate.place)?;
         if entity.ended_at.is_some() {
             return Err(EntityError::Ended(gate.place));
+        }
+        // A group may merge into another and end: it makes no gate.
+        if self.regions[&gate.region].group(gate.place).is_some() {
+            return Err(EntityError::NoWay(gate.place));
         }
         Ok(())
     }

@@ -132,6 +132,10 @@ teleportation too. This part is what they share; each means arrives in its own c
 - A home in another system is not read. What it gave on departure is remembered, and read while
   the home is out of reach. It pushes nothing from there.
 - Nothing happens to a traveller between two systems.
+- What is inside the traveller, or turns around it, comes along. A walk from one part of it to
+  another is over when it leaves.
+- What caused a value of a traveller stays with the facts of the system it left.
+- A departure that would leave the gate counted from itself is refused; a gate is never a group.
 
 ```mermaid
 flowchart LR

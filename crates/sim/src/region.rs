@@ -348,6 +348,7 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.check_within(Within::Home, id, home)?;
         self.entity_mut(id)?.lives_in_id = home;
+        self.remembered.retain(|key, _| key.0 != id);
         self.saved = false;
         Ok(())
     }
@@ -543,7 +544,11 @@ impl Region {
             let going = going.filter(|_| matches!(within, Within::Location));
             next = match going {
                 Some(trip) => Some(trip.to_id),
-                None => within.of(self.entity(current)?),
+                // A home in another system is where the chain stops.
+                None => match (self.entities.get(&current), within) {
+                    (None, Within::Home) => None,
+                    _ => within.of(self.entity(current)?),
+                },
             };
         }
         Ok(())
