@@ -202,6 +202,8 @@ pub struct MovementView {
     pub moment: String,
     /// The most it moves in a day.
     pub speed: String,
+    /// For a bar, the most points it moves in a day.
+    pub most: String,
     /// Where the pushes send it.
     pub target: String,
     /// What pushes it.
@@ -235,6 +237,7 @@ pub(super) fn movement(
         rest: ahead.found.rest.to_string(),
         moment: ahead.found.moment.to_string(),
         speed: ahead.speed.to_string(),
+        most: ahead.most.to_string(),
         target: ahead.target.to_string(),
         pushes: pushes.collect(),
         total: total.to_string(),

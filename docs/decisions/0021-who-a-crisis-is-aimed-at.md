@@ -16,7 +16,7 @@ flowchart LR
 - Looked at on the day the trigger draws, for every value its conditions watch: pushes towards the
   bound only, after wear.
 - The fact keeps the target and the link that named it. The photo goes to version 20.
-- A place pushing with a value names whoever last moved it, only if that act moves it for good the
+- A place pushing through what it contains names whoever last moved it, only if that act moves it for good the
   way it pushes: calming a place, or stirring it for a while, names nobody else.
 - An act of another that changes the actor's own value is not a push of a link: not a target yet.
 - The same strength: the first link, then the first source.

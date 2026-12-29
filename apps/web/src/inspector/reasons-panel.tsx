@@ -73,7 +73,7 @@ export function Reasons({ view, value, today }: Props) {
       </h3>
       <div>
         {shown(movement.moment)} ·{" "}
-        {labels.pace(labels.moves[way], shown(movement.speed), value.is_bar)}
+        {labels.pace(labels.moves[way], shown(movement.speed), shown(movement.most), value.is_bar)}
       </div>
     </section>,
     <section key="effects" className="step">

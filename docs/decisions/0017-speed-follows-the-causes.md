@@ -17,6 +17,8 @@ flowchart LR
   C --> D["Slower far from zero, and after turning back<br/>again and again, as before"]
 ```
 
+- The most points a day grows with the bars: `speed` for one that reaches 100, ten times that for
+  one that reaches 1000.
 - Bars and slow bars only: a number still moves by `speed` points. A step is never rounded to
   nothing, so a value arrives.
 - The person's factor is the property against its reference, or its segment factor for a bar,

@@ -204,3 +204,19 @@ fn takes_the_first_link_and_the_first_neighbour_at_the_same_strength() {
     let first = world.catalog.links().next().expect("a link").id;
     assert_eq!(aim.link_id, first);
 }
+
+#[test]
+fn keeps_the_whole_past_when_an_act_cannot_do_what_it_says() {
+    // Nobody has a militarism of their own: the second outburst and the first can do nothing.
+    let rows = militarist_district(&link("militarism", "contents", 10))
+        .replace("wait_days = 1000", "wait_days = 5")
+        .replace(
+            "change = \"anger\", by = -50",
+            "change = \"militarism\", by = -50",
+        );
+    let mut world = World::new(&rows);
+
+    world.pass_days(60);
+
+    assert!(world.region.facts().count() > 5);
+}

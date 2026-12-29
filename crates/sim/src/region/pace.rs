@@ -96,15 +96,24 @@ fn changed(rules: &Rules, speed: Value, percent: i128, more: More) -> Value {
     Value::from_thousandths(i64::try_from(found.min(i128::from(WHOLE))).expect("held under it"))
 }
 
-// The most a bar moves today: `speed` percent of the way left, never more than `speed` points,
+// The most points a bar moves in a day: its speed, for a bar that reaches 100 either way, and in
+// proportion to the furthest bound for another. Never nothing for a bar that can move.
+pub(super) fn most(rules: &Rules, speed: i64) -> i64 {
+    let [low, high] = rules.bar.map(|bound| bound.thousandths().unsigned_abs());
+    let most = i128::from(speed) * i128::from(low.max(high)) / i128::from(WHOLE);
+    let most = i64::try_from(most).unwrap_or(i64::MAX);
+    most.max(speed.min(1))
+}
+
+// The most a bar moves today: `speed` percent of the way left, never more than `most` points,
 // and never rounded to nothing, so that it arrives.
-pub(super) fn of_the_way(gap: i64, speed: i64) -> i64 {
+pub(super) fn of_the_way(gap: i64, speed: i64, most: i64) -> i64 {
     if speed == 0 {
         return 0;
     }
     let share = i128::from(gap.unsigned_abs()) * i128::from(speed.min(WHOLE)) / i128::from(WHOLE);
-    let share = i64::try_from(share).unwrap_or(speed);
-    share.clamp(1, speed)
+    let share = i64::try_from(share).unwrap_or(most);
+    share.clamp(1, most)
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -221,6 +221,10 @@ moment: string,
  * The most it moves in a day.
  */
 speed: string, 
+/**
+ * For a bar, the most points it moves in a day.
+ */
+most: string, 
 /**
  * Where the pushes send it.
  */
