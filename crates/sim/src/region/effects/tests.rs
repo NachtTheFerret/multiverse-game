@@ -322,6 +322,27 @@ fn counts_the_same_effect_from_two_sources_once() {
 }
 
 #[test]
+fn names_every_source_of_an_effect_it_counts_once() {
+    let (catalog, mut region, someone) = world(&[VAMPIRE]);
+    region
+        .add_profile(&catalog, someone, id(VAMPIRE_KIND), GameTime::START)
+        .expect("a known profile");
+
+    let effects = region.effects(&catalog, someone).expect("a known entity");
+
+    assert_eq!(
+        effects
+            .iter()
+            .map(|e| e.sources.clone())
+            .collect::<Vec<_>>(),
+        [vec![
+            EffectSource::Profile(id(VAMPIRE_KIND)),
+            EffectSource::Own
+        ]]
+    );
+}
+
+#[test]
 fn keeps_the_latest_of_two_effects_as_strong_as_each_other() {
     let mut rows = rows();
     rows.effects[4].strength = 1;

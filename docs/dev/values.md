@@ -32,7 +32,7 @@ changes tags, and values only through its effects. `shows` and `masks` only matt
 
 An effect changes what is read, never what is stored, so it is counted once however long it
 lasts. It comes from the birth profile, from an added profile (at its degree, 30 % of each
-amount at 30) or is put on the entity; the same effect from two sources counts once, at the
+amount at 30) or is put on the entity; the same effect from two sources counts once (both stay named), at the
 highest degree.
 
 In order:
@@ -59,7 +59,8 @@ the level of a bar (-4 to 4), or a number over its reference (at most 4). The se
 for a bar, what `reactions` says of its segment (zero ignores the source, a negative one turns
 the push around); for a number, the number over its reference; 1 without one. The caps and the
 reactions are settings of the world (`[rules]`).
-Several sources of one link are averaged; several links add up.
+Several sources of one link are averaged; several links add up, also against each other. Each push
+keeps every source and what it weighs, the heaviest first.
 
 | Scope | Sources |
 | --- | --- |

@@ -11,13 +11,22 @@ use crate::value::Value;
 // Intensities and factors are counted in thousandths, like values.
 const ONE: i64 = 1_000;
 
+/// One entity a link reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Source {
+    /// The entity.
+    pub id: Id<Entity>,
+    /// What it weighs in the average, in thousandths.
+    pub intensity: i64,
+}
+
 /// One link pushing one property of one entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Push {
     /// The link.
     pub link: Id<Link>,
-    /// The entities read as sources.
-    pub sources: Vec<Id<Entity>>,
+    /// The entities read as sources, the heaviest first.
+    pub sources: Vec<Source>,
     /// Their average intensity, in thousandths.
     pub intensity: i64,
     /// How strongly the pushed entity reacts, in thousandths.
@@ -41,11 +50,14 @@ impl Region {
         };
         let links = catalog.links();
         for link in links.filter(|link| link.changed_property_id == property) {
-            let sources = self.sources(catalog, entity, link)?;
+            let mut sources = Vec::new();
             let mut total = 0;
-            for &source in &sources {
-                total += self.weight(catalog, rules, source, link.intensity_property_id)?;
+            for id in self.sources(catalog, entity, link)? {
+                let intensity = self.weight(catalog, rules, id, link.intensity_property_id)?;
+                total += intensity;
+                sources.push(Source { id, intensity });
             }
+            sources.sort_by_key(|source| (-source.intensity.abs(), source.id));
             let count = i64::try_from(sources.len()).expect("a region holds far fewer entities");
             // No source, no push.
             let Some(intensity) = total.checked_div(count) else {
