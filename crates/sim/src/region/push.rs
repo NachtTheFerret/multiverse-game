@@ -66,15 +66,30 @@ impl Region {
         };
         for link in catalog.links_changing(property) {
             let mut sources = Vec::new();
-            let mut total = 0;
-            for id in reading.sources(entity, link)? {
-                let intensity =
-                    reading.weight(rules, id, link.intensity_property_id, link.response)?;
-                total += intensity;
-                sources.push(Source { id, intensity });
+            let (mut total, mut count) = (0, 0);
+            let mut read = reading.sources(entity, link)?;
+            // The members of a group are around each other.
+            let own = link.intensity_property_id;
+            if link.scope == Scope::Contacts
+                && entity.located_in_id.is_some()
+                && self.members(id) > 1
+                && reading.has(id, own)?
+            {
+                read.push(id);
+            }
+            for source in read {
+                let intensity = reading.weight(rules, source, own, link.response)?;
+                // A member is not their own neighbour.
+                let members =
+                    self.members(source) - u32::from(source == id && link.scope == Scope::Contacts);
+                total += intensity * i64::from(members);
+                count += i64::from(members);
+                sources.push(Source {
+                    id: source,
+                    intensity,
+                });
             }
             sources.sort_by_key(|source| (-source.intensity.abs(), source.id));
-            let count = i64::try_from(sources.len()).expect("a region holds far fewer entities");
             // No source, no push.
             let Some(intensity) = total.checked_div(count) else {
                 continue;
@@ -128,9 +143,9 @@ impl<'a> Reading<'a> {
                 Scope::Itself | Scope::Contents => {
                     let mut crowd = (0, 0);
                     for id in self.sources(entity, link)? {
-                        crowd.0 +=
-                            self.weight(rules, id, link.intensity_property_id, link.response)?;
-                        crowd.1 += 1;
+                        let of = link.intensity_property_id;
+                        let weight = self.weight(rules, id, of, link.response)?;
+                        self.count(&mut crowd, id, weight);
                     }
                     crowd
                 }
@@ -142,6 +157,13 @@ impl<'a> Reading<'a> {
             amounts.push((link, amount(link.coefficient, intensity, sensitivity)));
         }
         Ok(())
+    }
+
+    // Adds an entity to a crowd, as many times as it has members.
+    fn count(&self, crowd: &mut Crowd, id: Id<Entity>, weight: i64) {
+        let members = i64::from(self.region.members(id));
+        crowd.0 += weight * members;
+        crowd.1 += members;
     }
 
     fn has(&self, id: Id<Entity>, property: Id<Property>) -> Result<bool, EntityError> {
@@ -159,14 +181,14 @@ impl<'a> Reading<'a> {
         let mut crowd = (0, 0);
         for &id in ids {
             if self.has(id, property)? {
-                crowd.0 += self.weight(rules, id, property, response)?;
-                crowd.1 += 1;
+                let weight = self.weight(rules, id, property, response)?;
+                self.count(&mut crowd, id, weight);
             }
         }
         Ok(crowd)
     }
 
-    // Everyone at the same place, the pushed one taken back out.
+    // Everyone at the same place, the pushed one taken back out: one member of it, for a group.
     fn around(
         &mut self,
         rules: &Rules,
@@ -228,6 +250,15 @@ impl<'a> Reading<'a> {
             Scope::Itself => Ok(has(entity).then_some(entity.id).into_iter().collect()),
             Scope::Contents => {
                 let mut nearest = None;
+                // The groups it is part of hold it, before its home and its place do.
+                let mut above = self
+                    .region
+                    .group(entity.id)
+                    .and_then(|group| group.parent_id);
+                while let (None, Some(id)) = (nearest, above) {
+                    nearest = has(self.region.entity(id)?).then_some(id);
+                    above = self.region.group(id).and_then(|group| group.parent_id);
+                }
                 for first in [entity.lives_in_id, entity.located_in_id] {
                     let mut next = first;
                     while let (None, Some(id)) = (nearest, next) {
@@ -260,16 +291,17 @@ impl<'a> Reading<'a> {
             .catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        let value = self.found(id, property)?.value;
-        let weight = match row.kind {
-            PropertyKind::Number => times(value, row.reference),
-            PropertyKind::Bar | PropertyKind::SlowBar => match response {
-                Response::Steps => level(rules, value) * ONE,
-                Response::Gradual => gradual_level(rules, value),
-            },
-        };
         let most = i64::from(rules.max_intensity) * ONE;
-        Ok(weight.clamp(-most, most))
+        self.averaged(id, property, |value| {
+            let weight = match row.kind {
+                PropertyKind::Number => times(value, row.reference),
+                PropertyKind::Bar | PropertyKind::SlowBar => match response {
+                    Response::Steps => level(rules, value) * ONE,
+                    Response::Gradual => gradual_level(rules, value),
+                },
+            };
+            weight.clamp(-most, most)
+        })
     }
 
     fn sensitivity(
@@ -288,8 +320,7 @@ impl<'a> Reading<'a> {
             .catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        let value = self.found(entity.id, property)?.value;
-        Ok(match row.kind {
+        self.averaged(entity.id, property, |value| match row.kind {
             PropertyKind::Number => {
                 times(value, row.reference).min(i64::from(rules.max_sensitivity) * ONE)
             }

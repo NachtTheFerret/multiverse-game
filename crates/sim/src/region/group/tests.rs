@@ -295,7 +295,7 @@ fn refuses_a_group_inside_itself_or_inside_a_person() {
 }
 
 #[test]
-fn leaves_a_group_where_it_is_while_a_person_moves_and_acts() {
+fn moves_a_group_as_a_person_but_does_not_let_it_act() {
     let (mut region, catalog, group) = group(100);
     let person = born(&mut region, &catalog);
     // Both are away from their rest, so both would come back towards it and burst out.
@@ -312,8 +312,8 @@ fn leaves_a_group_where_it_is_while_a_person_moves_and_acts() {
         region.beat(&catalog, now, 1).expect("a sound region");
     }
 
-    assert_eq!(region.values[&(group, id(ANGER))].value, points(40));
-    assert!(region.values[&(person, id(ANGER))].value < points(40));
+    let went = |of| region.values[&(of, id(ANGER))].value;
+    assert!(went(group) < points(40));
     let actors: Vec<_> = region.facts().map(|fact| fact.actor_id).collect();
     assert!(!actors.is_empty());
     assert!(actors.iter().all(|&actor| actor == person));
@@ -435,5 +435,7 @@ fn leaves_a_group_out_of_what_an_act_does_to_those_present() {
     }
 
     assert!(region.values[&(person, id(ANGER))].value <= points(30));
-    assert_eq!(region.values[&(group, id(ANGER))].value, points(40));
+    // The group only went its two days back towards rest.
+    let went = region.values[&(group, id(ANGER))].value;
+    assert_eq!(went, Value::from_thousandths(36_864));
 }

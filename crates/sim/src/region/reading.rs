@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use super::effects::ActiveEffect;
 use super::entity::Entity;
+use super::group;
 use super::{EntityError, Region};
 use crate::catalog::records::{Property, Response};
 use crate::catalog::{Catalog, Limits};
@@ -118,6 +119,27 @@ impl<'a> Reading<'a> {
         };
         self.found[row][column] = Some(found);
         Ok(found)
+    }
+
+    // What an amount read on a bar comes to for an entity: for a group spread over that bar,
+    // the average over its members, so that those at the far ends still count.
+    pub(super) fn averaged(
+        &mut self,
+        id: Id<Entity>,
+        property: Id<Property>,
+        of: impl Fn(Value) -> i64,
+    ) -> Result<i64, EntityError> {
+        let found = self.found(id, property)?;
+        let region = self.region;
+        let Some(row) = self.catalog.property(property) else {
+            return Err(EntityError::UnknownProperty(property));
+        };
+        let at = self.row(id)?;
+        let parts = region.parts(id, property).map(|(_, part)| {
+            let read = group::read_of(self.catalog, &self.on[at], row, found.limits, part.value);
+            (of(read), part.count)
+        });
+        Ok(group::average(parts).unwrap_or_else(|| of(found.value)))
     }
 }
 

@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::effects;
+use super::effects::{self, ActiveEffect};
 use super::entity::Entity;
 use super::push::level;
 use super::{EntityError, Region};
-use crate::catalog::Catalog;
 use crate::catalog::records::{Property, PropertyKind, Rules};
+use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
 use crate::value::Value;
 
@@ -37,6 +37,18 @@ pub struct Part {
 pub(super) type Segment = (Id<Entity>, Id<Property>, i8);
 
 impl Region {
+    // How many an entity stands for: one, unless it is a group.
+    pub(super) fn members(&self, id: Id<Entity>) -> u32 {
+        self.group(id).map_or(1, |group| group.headcount)
+    }
+
+    // Where the bar of a group is, taken over its members, when they are not all alike.
+    pub(super) fn mean(&self, id: Id<Entity>, property: Id<Property>) -> Option<Value> {
+        let of_parts = self.parts(id, property);
+        average(of_parts.map(|(_, part)| (part.value.thousandths(), part.count)))
+            .map(Value::from_thousandths)
+    }
+
     /// The group an entity is, if it stands for many.
     pub fn group(&self, id: Id<Entity>) -> Option<&Group> {
         self.groups.get(&id)
@@ -185,9 +197,8 @@ impl Region {
         let mut alike = true;
         for (_, part) in self.parts(id, property) {
             alike = false;
-            let (value, _) = effects::modify(catalog, &on_entity, row, part.value);
-            let value = value.clamp(found.limits.min, found.limits.max);
-            count_at(value, part.count);
+            let read = read_of(catalog, &on_entity, row, found.limits, part.value);
+            count_at(read, part.count);
         }
         if alike {
             count_at(found.value, group.headcount);
@@ -196,9 +207,32 @@ impl Region {
     }
 }
 
+// The average of amounts in thousandths, each counted as many times as said; nothing of nothing.
+pub(super) fn average(amounts: impl Iterator<Item = (i64, u32)>) -> Option<i64> {
+    let (mut sum, mut count) = (0_i128, 0_i128);
+    for (amount, times) in amounts {
+        sum += i128::from(amount) * i128::from(times);
+        count += i128::from(times);
+    }
+    let average = sum.checked_div(count)?;
+    Some(i64::try_from(average).expect("within the amounts averaged"))
+}
+
+// What is read of the bar of a part: with the effects on the group, within its limits.
+pub(super) fn read_of(
+    catalog: &Catalog,
+    on_entity: &[ActiveEffect],
+    row: &Property,
+    limits: Limits,
+    value: Value,
+) -> Value {
+    let (value, _) = effects::modify(catalog, on_entity, row, value);
+    value.clamp(limits.min, limits.max)
+}
+
 // The middle of a segment of temperament. One past the last level the rules hold counts as the
 // last.
-fn middle(rules: &Rules, segment: i8) -> Value {
+pub(super) fn middle(rules: &Rules, segment: i8) -> Value {
     let Some(last) = rules.levels.len().checked_sub(1) else {
         return Value::ZERO;
     };

@@ -152,5 +152,11 @@ On each bar its members are not all alike on, it holds at most one part per segm
 segment away from where the group rests. Counts are never rounded. A group may be part of another;
 its `headcount` counts only those in none of its subgroups.
 
-A group does not move and does not act yet: what pushes it, its acts, its split and its merge come
-with the next pieces.
+Every part takes its own step each day, towards its rest and the same pushes as the others. What
+reads the value of a group reads the average of its members; what reads how strongly a group pushes,
+or how strongly it reacts, averages the level or the reaction of each part, so that those at the far
+ends still count. A group weighs as many members among neighbours, and its members are neighbours of
+each other. The groups it is part of hold it, as a home does, for links that push by what holds one.
+It gets used to a push with one habit, and turns back and forth as one.
+
+A group does not act yet, and no act changes it: that comes with effects on a part.
