@@ -55,8 +55,8 @@ flowchart LR
   M --> R["Read: each segment averages those with and without it"]
 ```
 
-The packets are the coordinator's choice, made for the owner to override: ending day by day would
-keep one row for each day of each effect on each group. It changes nothing in the approved diagram.
+The owner approved the packets on 2026-12-29, over ending day by day, which would keep one row for
+each day of each effect on each group.
 Noting the temperament of those who did the act was decided while coding: drawn from the whole group,
 an effect meant to calm rioters would land mostly on members who were already calm.
 
