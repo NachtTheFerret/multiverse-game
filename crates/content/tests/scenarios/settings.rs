@@ -16,6 +16,7 @@ const BASE: &str = r#"
 [rules]
 levels = [16, 46, 71, 89]
 resistance = 125
+speed = "will"
 reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
 max_intensity = 4
 max_sensitivity = 2
@@ -566,6 +567,8 @@ fn cases() -> Vec<Case> {
         case("orbit", "distance", "orbit = { around = \"district\", distance = 5 }\n", "distance = 5", "distance = 6"),
         case("orbit", "days", "orbit = { around = \"district\", distance = 5, days = 4 }\n", "days = 4", "days = 8"),
         case("orbit", "angle", "orbit = { around = \"district\", distance = 5, angle = 10 }\n", "angle = 10", "angle = 20"),
+        case("rules", "speed", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "speed = \"will\"", "speed = \"pace\""),
+        case("entity", "going", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "going = \"port\"\n", ""),
         case("entity", "profile", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n", "name = \"one\"\nprofile = \"person\"", "name = \"one\"\nprofile = \"veteran\""),
         case("rules", "tally_days", "headcount = 5\nspread = { anger = { \"3\" = 2 } }\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", at_least = 40, share = 40 }]\nwait_days = 3\n[[effect]]\nname = \"riot\"\nactions = [{ change = \"anger\", by = -30 }]\n", "resistance = 125", "resistance = 125\ntally_days = 1"),
         case("rules", "effect_packets", "headcount = 1000\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 5 }]\nwait_days = 1\n[[effect]]\nname = \"riot\"\nactions = [{ put_effect = \"shaken\" }]\n[[effect]]\nname = \"shaken\"\ndays = 10\nadd = { will = 5 }\n", "resistance = 125", "resistance = 125\neffect_packets = 1"),
@@ -708,6 +711,9 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("orbit", "distance"),
     ("orbit", "days"),
     ("orbit", "angle"),
+    // A trip under way keeps the date it arrives on.
+    ("rules", "speed"),
+    ("entity", "going"),
     ("entity", "profile"),
     ("entity", "headcount"),
     ("entity", "parent"),

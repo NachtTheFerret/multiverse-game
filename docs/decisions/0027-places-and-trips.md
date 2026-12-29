@@ -55,6 +55,18 @@ flowchart TB
 - An orbit replaces where a thing is as what its position is counted from; without one, a thing
   is where its `location` is. Positions never come back to themselves.
 
+## Trips
+
+- A trip is kept with its traveller: destination, dates of departure and arrival, both ends.
+  What is aboard stays inside it and so comes along. While under way the traveller is nowhere,
+  so it meets no one outside, and it can be neither moved by hand nor sent again.
+- Speed is a number the settings name, in kilometres an hour. The date of arrival is fixed at
+  departure, aimed where the destination will be then.
+- A region ends its own trips at the daily beat, so that its photo holds all of them. This
+  replaces the event in the world's queue: the place changes at the beat that follows the date,
+  the position is exact all along.
+- A group travels whole: it neither splits nor merges on the way.
+
 ## Rejected
 
 - A fixed percentage written on each type of place, read by a rule of its own: a second way to set

@@ -24,7 +24,7 @@ pub struct Orbit {
 }
 
 /// A place in the plane of a system, in metres from what nothing holds.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Position {
     /// Towards the angle zero.
     pub x: i64,
@@ -46,6 +46,7 @@ impl Region {
     /// Puts an entity on an orbit, or takes it off.
     pub fn set_orbit(&mut self, id: Id<Entity>, orbit: Option<Orbit>) -> Result<(), EntityError> {
         self.entity(id)?;
+        self.check_still(id)?;
         match orbit {
             Some(orbit) => {
                 self.check_anchor(id, orbit.centre_id)?;
@@ -68,6 +69,13 @@ impl Region {
         let mut position = Position::default();
         let mut next = Some(id);
         while let Some(current) = next {
+            // Under way, its own trip says where it is.
+            if let Some(trip) = self.trips.get(&current) {
+                let at = trip.position(at);
+                position.x = position.x.saturating_add(at.x);
+                position.y = position.y.saturating_add(at.y);
+                break;
+            }
             if let Some(orbit) = self.orbits.get(&current) {
                 let offset = offset(orbit, at);
                 position.x = position.x.saturating_add(offset.x);

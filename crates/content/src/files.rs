@@ -257,6 +257,8 @@ pub struct EntityEntry {
     pub location: Option<String>,
     /// The body it turns around, and how.
     pub orbit: Option<OrbitEntry>,
+    /// The name of the place it has set out for when it enters the world.
+    pub going: Option<String>,
     /// Profiles added to it from the start.
     #[serde(default)]
     pub profiles: Vec<AddedEntry>,
@@ -336,6 +338,8 @@ pub struct LinkEntry {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RulesEntry {
+    /// The name of the number that says how fast something travels, in kilometres an hour.
+    pub speed: Option<String>,
     /// The lowest and the highest a bar goes.
     #[serde(default = "bar")]
     pub bar: [i64; 2],
