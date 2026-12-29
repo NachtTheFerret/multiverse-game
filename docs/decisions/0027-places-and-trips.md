@@ -189,3 +189,26 @@ flowchart TB
   the world goes on. A turn is never dated before the last change of its passage.
 - What cannot be taken is left out before leaving. What a traveller knows is read in one place,
   so that knowledge can narrow it later.
+
+## Ends and ejection
+
+Approved by the owner on 2026-12-29.
+
+```mermaid
+flowchart TB
+  come["At the entrance"] --> both{"Both ends open to it, size taken?"}
+  both -->|no| stays["It stays"]
+  both -->|yes| line["In line: those the owner lets go first, then by arrival"]
+  line --> inside["Crossing"]
+  inside -->|the passage shuts on it| thrown["Thrown out beside the way, on a drawn place"]
+  thrown --> void["On through the void to where it was going"]
+  inside --> there["It arrives"]
+```
+
+- An end is a gate: its access is that of the place, and it has an owner and a tag whose bearers
+  go first. Taking control of an end comes with organisations.
+- A passage says whether it throws out, and how far. It shuts on who is inside when it is taken
+  away, closed, or its hours end. One whose hours are known to end too soon is not entered.
+- Throwing out is one operation on a voyage, `eject`, which another cause can use.
+- A ship carries another through a passage that would not take the small one alone.
+- No order reaches a traveller between two systems: it goes on through the void.

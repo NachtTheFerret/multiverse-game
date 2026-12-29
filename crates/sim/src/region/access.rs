@@ -31,6 +31,11 @@ pub struct Way {
 }
 
 impl Region {
+    /// What shuts a place itself, if anything.
+    pub(crate) fn access(&self, place: Id<Entity>) -> Option<Access> {
+        self.access.get(&place).copied()
+    }
+
     /// Shuts a place, or opens it.
     pub fn set_access(
         &mut self,
