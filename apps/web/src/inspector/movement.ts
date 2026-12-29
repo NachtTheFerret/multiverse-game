@@ -121,10 +121,29 @@ export function valueOn(points: Point[], day: number): number {
 export function days(first: number, last: number): number[] {
   const apart = Math.max(5, Math.ceil((last - first) / 40) * 5);
   const written = [first];
-  for (let day = Math.ceil((first + 2) / apart) * apart; day < last - 1; day += apart) {
-    written.push(day);
+  for (let day = Math.ceil(first / apart) * apart; day < last; day += apart) {
+    // Too near an end, the two would be written over each other. The last one ends on its day
+    // rather than standing over it, so it needs more room.
+    if (day - first >= apart / 2 && last - day >= apart * 0.75) written.push(day);
   }
   return last > first ? [...written, last] : written;
+}
+
+/**
+ * Which names have room to be written, each ending where its mark stands: the latest first, then
+ * each one that stays clear of the one written after it. The marks may come in any order.
+ */
+export function roomy(ends: number[], widths: number[]): boolean[] {
+  const written = ends.map(() => false);
+  let taken = Infinity;
+  const latestFirst = [...ends.entries()].toSorted(([, one], [, other]) => other - one);
+  for (const [at, end] of latestFirst) {
+    const start = end - (widths[at] ?? 0);
+    if (start < 0 || end > taken) continue;
+    written[at] = true;
+    taken = start;
+  }
+  return written;
 }
 
 /** The values written beside a curve: four steps up from zero, and as many below as needed. */
