@@ -37,7 +37,7 @@ flowchart TB
 
 - `aims` on an act; `author_days` in the rules of the world, 90 by default.
 - A level is the first of `levels` for a bar, the reference for a number, read from what the act
-  says it changes, before any habit.
+  says it changes, before any habit, and only the last fact that moved the value counts (#122).
 
 ## Rejected
 
