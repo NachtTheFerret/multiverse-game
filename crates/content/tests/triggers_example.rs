@@ -292,6 +292,13 @@ fn records_the_fact_that_caused_the_next_one() {
             .iter()
             .all(|cause| facts.iter().any(|f| f.id == *cause))
     );
+    // A cause always happened before: what happens later the same day cannot be one.
+    for fact in &facts {
+        if let Some(cause) = fact.cause_id {
+            let before = facts.iter().any(|f| f.id == cause && f.at < fact.at);
+            assert!(before, "{facts:?}");
+        }
+    }
 }
 
 #[test]
@@ -678,4 +685,31 @@ fn names_the_latest_of_several_causes() {
     // Anger falls (first fact), which scares (second), which panics, naming the second.
     assert_eq!(facts.len(), 3, "{facts:?}");
     assert_eq!(facts[2].cause_id, Some(facts[1].id));
+}
+
+#[test]
+fn keeps_a_value_within_reach_before_a_later_action_widens_it() {
+    let number = "[[property]]\nname = \"will\"\nkind = \"number\"\ncarried_by = \"mind\"\n\
+                  min = 0\nmax = 100\nspeed = 50\n[[effect]]\nname = \"open\"\nfamily = \"open\"\n\
+                  add_max = { will = 1000 }\n";
+    let text = angry("{ change = \"will\", by = 500 }, { put_effect = \"open\" }").replace(
+        "properties = [\"anger\"]",
+        "properties = [\"anger\", \"will\"]",
+    );
+    let mut world = World::new(&format!("{text}{number}"));
+
+    assert_eq!(world.until_day(2).read("one", "will"), "100");
+}
+
+#[test]
+fn does_the_effects_of_an_act_that_is_the_root_of_its_type() {
+    let text = angry("{ add_tag = \"watched\" }")
+        .replace("name = \"act\"\ntype = \"act\"\n", "name = \"act\"\ntype = \"act\"\ntrigger = \"boiling over\"\neffects = [\"outburst\"]\n")
+        .replace(
+            "trigger = \"boiling over\"\neffects = [\"outburst\"]\n\n[[trigger]]",
+            "\n[[trigger]]",
+        );
+    let mut world = World::new(&text);
+
+    assert_eq!(tags_of(world.until_day(2), "one"), 1);
 }

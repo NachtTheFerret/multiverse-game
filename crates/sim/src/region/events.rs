@@ -111,8 +111,8 @@ impl Region {
             // An act brings the effects of its parents, as any profile does.
             let effects: BTreeSet<_> = catalog
                 .lineage(act)
-                .filter(|act| act.parent_id.is_some())
-                .flat_map(|act| act.effects.iter().copied())
+                .filter(|row| row.id == act || row.parent_id.is_some())
+                .flat_map(|row| row.effects.iter().copied())
                 .collect();
             for effect in effects {
                 let Some(row) = catalog.effect(effect) else {
@@ -224,8 +224,8 @@ impl Region {
                     .property(property)
                     .ok_or(EntityError::UnknownProperty(property))?;
                 let (low, high) = found.reach;
-                // Every read clamps the moment, and the beat that follows stores it clamped.
-                let value = found.moment.plus(amount);
+                // Stored within today's reach: a later action may widen it.
+                let value = found.moment.plus(amount).clamp(low, high);
                 // A number that is changed stays changed; a bar comes back unless told not to.
                 let stays = lasting || row.kind == PropertyKind::Number;
                 let own = self

@@ -97,3 +97,22 @@ fn leaves_the_region_to_save_after_noting_an_act_and_after_doing_it() {
         .expect("a sound region");
     assert!(!region.is_saved());
 }
+
+#[test]
+fn keeps_the_day_a_profile_ended_when_it_is_removed_again() {
+    let (catalog, mut region) = waiting();
+    let actor = region.entities().next().expect("one").id;
+    region
+        .add_profile_at(&catalog, actor, id(2), 100, GameTime::START)
+        .expect("a known profile");
+    let remove = Deed::RemoveProfile { profile: id(2) };
+    let day = |day| GameTime::from_seconds(day * SECONDS_PER_DAY);
+
+    for now in [day(1), day(2)] {
+        region
+            .deed(&catalog, id(9), actor, remove, now)
+            .expect("a sound deed");
+    }
+
+    assert_eq!(region.profiles[&(actor, id(2))].until, Some(day(1)));
+}
