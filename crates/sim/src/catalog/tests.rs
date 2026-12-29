@@ -32,6 +32,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         parent_id: parent.map(id),
         values: BTreeMap::new(),
         tags: Vec::new(),
+        effects: Default::default(),
     }
 }
 

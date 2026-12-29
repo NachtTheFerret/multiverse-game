@@ -30,6 +30,7 @@ fn settle(world: &mut World) {
             default_speed: Value::ZERO,
             reference: Value::from_thousandths(1_000),
         }],
+        effects: vec![],
         tags: vec![Tag {
             id: Id::new(RegionId::default(), 1),
             name: "tall".to_owned(),
@@ -47,6 +48,7 @@ fn settle(world: &mut World) {
             parent_id: None,
             values: Default::default(),
             tags: Vec::new(),
+            effects: Default::default(),
         }],
         ..Rows::default()
     })
@@ -116,7 +118,7 @@ fn refuses_a_photo_of_another_version() {
     for refused in spoiled(|photo| photo[CORE_MARK.len()] += 1) {
         assert!(matches!(
             refused,
-            Err(PhotoError::OtherVersion { found: 16 })
+            Err(PhotoError::OtherVersion { found: 17 })
         ));
     }
 }
@@ -162,8 +164,8 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            15,
-            "d5112e04c0c9fdcac4c42b5d7456c4414ef16c81f0659630d47a070e9783aea1"
+            16,
+            "dbd47aad60e8a65a14d68e7ac1865616ebc667575fe9d13eb8dd0f2063a0eced"
         )
     );
 }

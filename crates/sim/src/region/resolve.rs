@@ -1,6 +1,7 @@
 //! The value of a property for an entity, and where it comes from. The reasons are built each
 //! time they are asked for, and never kept.
 
+use super::effects::{self, Applied};
 use super::entity::Entity;
 use super::{EntityError, Region};
 use crate::catalog::records::{Profile, Property};
@@ -40,8 +41,12 @@ pub enum Step {
 /// A value with its reasons.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resolution {
-    /// What is read and shown: the current value within its limits.
+    /// What is read and shown: the current value with its effects, within its limits.
     pub value: Value,
+    /// The current value before effects.
+    pub moment: Value,
+    /// The effects that touch this property, counted or not.
+    pub effects: Vec<Applied>,
     /// The value it comes back to when nothing pushes it.
     pub rest: Value,
     /// Whether the limits changed what the answering source said.
@@ -67,7 +72,9 @@ impl Region {
         if !catalog.concerns(entity.birth_profile_id, property) {
             return Err(EntityError::NotItsProperty(property));
         }
-        let limits = catalog.limits(entity.birth_profile_id, row);
+        let on_entity = self.effects_of(catalog, entity)?;
+        let own = catalog.limits(entity.birth_profile_id, row);
+        let limits = effects::limits(catalog, &on_entity, row, own);
         let mut steps = Vec::new();
         let found = self.rest(catalog, entity, property, &mut steps)?;
         let rest = found.clamp(limits.min, limits.max);
@@ -76,8 +83,13 @@ impl Region {
             .values
             .get(&(id, property))
             .map_or(rest, |own| own.value);
+        let moment = current.clamp(limits.min, limits.max);
+        // Effects are counted here and nowhere else: they never enter what is stored.
+        let (value, effects) = effects::modify(catalog, &on_entity, row, moment);
         Ok(Resolution {
-            value: current.clamp(limits.min, limits.max),
+            value: value.clamp(limits.min, limits.max),
+            moment,
+            effects,
             rest,
             limited: found != rest,
             limits,

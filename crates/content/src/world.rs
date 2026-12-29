@@ -60,6 +60,13 @@ pub fn populate(
         draft
             .set_location(id, place)
             .map_err(|source| refused(entry, source))?;
+        for effect in &entry.effects {
+            let row = catalog.effects().find(|row| &row.name == effect);
+            let row = row.ok_or_else(|| unknown(entry, "effect", effect))?;
+            draft
+                .add_effect(catalog, id, row.id, now)
+                .map_err(|source| refused(entry, source))?;
+        }
         for (property, &points) in &entry.values {
             let row = catalog.properties().find(|p| &p.name == property);
             let row = row.ok_or_else(|| unknown(entry, "property", property))?;

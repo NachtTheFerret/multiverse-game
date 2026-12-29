@@ -78,6 +78,13 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
             |r| (r.id, &r.name),
             changed,
         ),
+        effects: new_rows(
+            "effect",
+            wanted.effects(),
+            &rows.effects,
+            |r| (r.id, &r.name),
+            changed,
+        ),
         profiles: new_rows(
             "profile",
             wanted.profiles(),
@@ -95,6 +102,7 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
             + added.families.len()
             + added.properties.len()
             + added.tags.len()
+            + added.effects.len()
             + gained.len(),
     };
     // The stored rows and the new ones must hold together, not only the files.
@@ -102,6 +110,7 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
     rows.families.extend(added.families.iter().cloned());
     rows.properties.extend(added.properties.iter().cloned());
     rows.tags.extend(added.tags.iter().cloned());
+    rows.effects.extend(added.effects.iter().cloned());
     rows.profiles.extend(added.profiles.iter().cloned());
     Catalog::new(rows)?;
 
@@ -135,6 +144,7 @@ fn book(rows: &Rows) -> IdBook {
     keep(&mut book.properties, &rows.properties, |r| (r.id, &r.name));
     keep(&mut book.tags, &rows.tags, |r| (r.id, &r.name));
     keep(&mut book.profiles, &rows.profiles, |r| (r.id, &r.name));
+    keep(&mut book.effects, &rows.effects, |r| (r.id, &r.name));
     book
 }
 
@@ -195,6 +205,26 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .execute(&mut *connection)
             .await?;
     }
+    for row in &rows.effects {
+        sqlx::query("INSERT INTO effect VALUES ($1, $2, $3, $4, $5, $6, $7)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .bind(&row.exclusive_family)
+            .bind(i32::from(row.strength))
+            // Content gives days as 32 bits: their seconds always fit.
+            .bind(row.duration.map(u64::cast_signed))
+            .bind(word(&row.tag_mode))
+            .bind(Json(&row.modifiers))
+            .execute(&mut *connection)
+            .await?;
+        for &tag in &row.tags {
+            sqlx::query("INSERT INTO effect_tag VALUES ($1, $2)")
+                .bind(stored(row.id))
+                .bind(stored(tag))
+                .execute(&mut *connection)
+                .await?;
+        }
+    }
     for row in &rows.profiles {
         sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6)")
             .bind(stored(row.id))
@@ -208,6 +238,13 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
     }
     // After every profile, so that each one exists.
     for row in &rows.profiles {
+        for &effect in &row.effects {
+            sqlx::query("INSERT INTO profile_effect VALUES ($1, $2)")
+                .bind(stored(row.id))
+                .bind(stored(effect))
+                .execute(&mut *connection)
+                .await?;
+        }
         for tag in &row.tags {
             sqlx::query("INSERT INTO profile_tag VALUES ($1, $2, $3, $4)")
                 .bind(stored(row.id))

@@ -148,4 +148,90 @@ pub struct Profile {
     pub values: BTreeMap<Id<Property>, PropertyRule>,
     /// Its tags.
     pub tags: Vec<ProfileTag>,
+    /// The effects that whoever takes this profile always has.
+    pub effects: BTreeSet<Id<Effect>>,
+}
+
+/// Whether an effect needs all its tags, or one of them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TagMode {
+    /// Every tag listed.
+    #[default]
+    All,
+    /// At least one of them.
+    Any,
+}
+
+/// What an effect does to what is read, for as long as it lasts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Modifier {
+    /// Adds points.
+    Add {
+        /// The property.
+        property: Id<Property>,
+        /// The points, which may be negative.
+        amount: Value,
+    },
+    /// Adds a percentage, on a number only.
+    Percent {
+        /// The property.
+        property: Id<Property>,
+        /// In ten-thousandths: 1 000 is 10 %.
+        ratio: i32,
+    },
+    /// Moves the lowest value an entity can have.
+    AddMin {
+        /// The property.
+        property: Id<Property>,
+        /// The points.
+        amount: Value,
+    },
+    /// Moves the highest value.
+    AddMax {
+        /// The property.
+        property: Id<Property>,
+        /// The points.
+        amount: Value,
+    },
+    /// Changes the most the value moves in a day.
+    AddSpeed {
+        /// The property.
+        property: Id<Property>,
+        /// The points.
+        amount: Value,
+    },
+    /// Cancels every other modifier of a property.
+    CutProperty {
+        /// The property.
+        property: Id<Property>,
+    },
+    /// Cancels a whole effect: an immunity.
+    CutEffect {
+        /// The effect cancelled.
+        effect: Id<Effect>,
+    },
+}
+
+/// Something that changes what an entity is for a while. It never changes what is stored:
+/// it is counted each time a value is read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Effect {
+    /// Its identifier.
+    pub id: Id<Effect>,
+    /// The name shown.
+    pub name: String,
+    /// Effects of one family do not add up.
+    pub exclusive_family: Option<String>,
+    /// Which one of a family stays: the strongest.
+    pub strength: u16,
+    /// How long it lasts in seconds of game time, or for as long as it is carried.
+    pub duration: Option<u64>,
+    /// Whether it needs all its tags or one of them.
+    pub tag_mode: TagMode,
+    /// The tags an entity needs for the effect to apply.
+    pub tags: BTreeSet<Id<Tag>>,
+    /// What it does.
+    pub modifiers: Vec<Modifier>,
 }

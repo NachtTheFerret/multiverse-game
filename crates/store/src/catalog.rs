@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
-    Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
+    Effect, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
@@ -105,6 +105,50 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
                 visibility: read(row.try_get("visibility")?)?,
             });
     }
+    let mut needed: BTreeMap<i64, BTreeSet<Id<Tag>>> = BTreeMap::new();
+    for row in sqlx::query("SELECT effect_id, tag_id FROM effect_tag")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        needed
+            .entry(row.try_get("effect_id")?)
+            .or_default()
+            .insert(identifier(row.try_get("tag_id")?));
+    }
+    for row in sqlx::query("SELECT * FROM effect ORDER BY id")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        let id: i64 = row.try_get("id")?;
+        let name: String = row.try_get("name")?;
+        let unreadable = |_| StoreError::Unreadable(name.clone());
+        let strength: i32 = row.try_get("strength")?;
+        let duration: Option<i64> = row.try_get("duration")?;
+        let modifiers: Json<Vec<Modifier>> = row.try_get("modifiers")?;
+        rows.effects.push(Effect {
+            id: identifier(id),
+            exclusive_family: row.try_get("exclusive_family")?,
+            strength: u16::try_from(strength).map_err(unreadable)?,
+            duration: duration
+                .map(u64::try_from)
+                .transpose()
+                .map_err(unreadable)?,
+            tag_mode: read(row.try_get("tag_mode")?)?,
+            tags: needed.remove(&id).unwrap_or_default(),
+            modifiers: modifiers.0,
+            name,
+        });
+    }
+    let mut effects: BTreeMap<i64, BTreeSet<Id<Effect>>> = BTreeMap::new();
+    for row in sqlx::query("SELECT profile_id, effect_id FROM profile_effect")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        effects
+            .entry(row.try_get("profile_id")?)
+            .or_default()
+            .insert(identifier(row.try_get("effect_id")?));
+    }
     for row in sqlx::query("SELECT * FROM profile ORDER BY id")
         .fetch_all(&mut *connection)
         .await?
@@ -119,6 +163,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             parent_id: row.try_get::<Option<i64>, _>("parent_id")?.map(identifier),
             values: values.0,
             tags: tags.remove(&id).unwrap_or_default(),
+            effects: effects.remove(&id).unwrap_or_default(),
         });
     }
     Ok(rows)

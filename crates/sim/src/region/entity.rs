@@ -37,6 +37,15 @@ pub struct AddedProfile {
     pub degree: u8,
 }
 
+/// An effect put on one entity. Putting it again starts it over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntityEffect {
+    /// Since when.
+    pub since: GameTime,
+    /// When it stops, if it does.
+    pub until: Option<GameTime>,
+}
+
 /// What one entity does with a tag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TagChange {

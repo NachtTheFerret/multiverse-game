@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use sim::catalog::records::{Carrier, Gesture, PropertyKind, Visibility};
+use sim::catalog::records::{Carrier, Gesture, PropertyKind, TagMode, Visibility};
 
 /// One content file, or several put together.
 #[derive(Debug, Default, Deserialize)]
@@ -19,6 +19,8 @@ pub struct File {
     pub profile_family: Vec<FamilyEntry>,
     /// The `[[profile]]` tables.
     pub profile: Vec<ProfileEntry>,
+    /// The `[[effect]]` tables.
+    pub effect: Vec<EffectEntry>,
     /// The `[[entity]]` tables: what a new world starts with.
     pub entity: Vec<EntityEntry>,
 }
@@ -31,6 +33,7 @@ impl File {
         self.profile_type.append(&mut other.profile_type);
         self.profile_family.append(&mut other.profile_family);
         self.profile.append(&mut other.profile);
+        self.effect.append(&mut other.effect);
         self.entity.append(&mut other.entity);
     }
 }
@@ -144,6 +147,51 @@ pub struct ProfileEntry {
     /// Its tags.
     #[serde(default)]
     pub tags: Vec<TagEntry>,
+    /// The names of its effects.
+    #[serde(default)]
+    pub effects: Vec<String>,
+}
+
+/// An effect. Amounts are whole points and whole percents, by property name.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectEntry {
+    /// The name shown.
+    pub name: String,
+    /// The family it cannot add up within.
+    pub family: Option<String>,
+    /// Which one of a family stays.
+    #[serde(default)]
+    pub strength: u16,
+    /// How long it lasts, in days of game time.
+    pub days: Option<u32>,
+    /// `all` or `any` of the tags.
+    #[serde(default)]
+    pub needs: TagMode,
+    /// The tags it needs.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Points added.
+    #[serde(default)]
+    pub add: BTreeMap<String, i64>,
+    /// Percentages added.
+    #[serde(default)]
+    pub percent: BTreeMap<String, i32>,
+    /// Points moving the lowest value.
+    #[serde(default)]
+    pub add_min: BTreeMap<String, i64>,
+    /// Points moving the highest value.
+    #[serde(default)]
+    pub add_max: BTreeMap<String, i64>,
+    /// Points added to the daily pace.
+    #[serde(default)]
+    pub add_speed: BTreeMap<String, i64>,
+    /// Properties whose other modifiers it cancels.
+    #[serde(default)]
+    pub cut_values: Vec<String>,
+    /// Effects it cancels.
+    #[serde(default)]
+    pub cut: Vec<String>,
 }
 
 /// An entity of the starting world.
@@ -158,6 +206,9 @@ pub struct EntityEntry {
     pub home: Option<String>,
     /// The name of the entity it is in.
     pub location: Option<String>,
+    /// The names of the effects it starts with.
+    #[serde(default)]
+    pub effects: Vec<String>,
     /// Its own resting values, in whole points, by property name.
     #[serde(default)]
     pub values: BTreeMap<String, i64>,

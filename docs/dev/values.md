@@ -18,7 +18,7 @@ The first source that answers wins:
 4. the root profile of its type, else zero.
 
 The current value is the resting one unless the entity has its own, and is read within the
-limits of its birth profile. Movement and effects come with step 2.
+limits of its birth profile. Movement comes later in step 2.
 
 `Region::resolve` returns the value and the sources it asked. They are built on demand and
 never stored.
@@ -26,4 +26,23 @@ never stored.
 ## Tags
 
 Birth profile (root first), then added profiles, then the entity's own changes. An added profile
-changes tags, not values. `shows` and `masks` only matter once characters know things.
+changes tags, and values only through its effects. `shows` and `masks` only matter once characters know things.
+
+## Effects
+
+An effect changes what is read, never what is stored, so it is counted once however long it
+lasts. It comes from the birth profile, from an added profile (at its degree, 30 % of each
+amount at 30) or is put on the entity; the same effect from two sources counts once, at the
+highest degree.
+
+In order:
+
+1. an effect whose tags the entity lacks (all of them, or any) does not count;
+2. `cut` cancels a whole effect, `cut_values` every other modifier of a property;
+3. of one `family`, only the strongest stays, then the latest.
+
+`add_min`, `add_max` and `add_speed` move the limits and the daily pace of the entity for as long
+as the effect counts.
+
+A number reads `(moment + additions) × (100 % + percentages)`, never with a negative factor. A
+bar takes additions only: a percentage on one is refused with the file. Limits apply last.

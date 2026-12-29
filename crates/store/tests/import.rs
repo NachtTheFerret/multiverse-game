@@ -140,3 +140,37 @@ async fn lets_a_stored_type_gain_a_property_and_never_lose_one(pool: PgPool) {
         "{narrower:?}"
     );
 }
+
+#[sqlx::test(migrations = false)]
+async fn gives_back_effects_and_the_profiles_that_carry_them(pool: PgPool) {
+    ready(&pool).await;
+    let extra = r#"
+[[effect]]
+name = "Essai"
+family = "essai"
+strength = 3
+days = 2
+needs = "any"
+tags = ["vivant"]
+add = { "Agilité" = 4 }
+percent = { "Agilité" = 10 }
+
+[[profile]]
+name = "Nain"
+type = "personnage"
+parent = "Personnage"
+effects = ["Essai"]
+"#;
+
+    import(&pool, &trial_with(extra))
+        .await
+        .expect("one effect more");
+    let again = import(&pool, &trial_with(extra))
+        .await
+        .expect("the same content");
+
+    let stored = load_catalog(&pool).await.expect("stored");
+    let written = content::compile::compile(&trial_with(extra), &mut Default::default());
+    assert_eq!(stored, written.expect("a sound catalogue"));
+    assert_eq!(again, Imported::default());
+}
