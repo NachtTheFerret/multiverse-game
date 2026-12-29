@@ -80,9 +80,29 @@ profile = "Système"
 name = "Planète d'essai"
 profile = "Planète"
 location = "Système d'essai"
+orbit = { around = "Soleil d'essai", distance = 150000000, days = 364 }
 
 [[entity]]
 name = "Taverne d'essai"
 profile = "Taverne"
 home = "Quartier d'essai"
 location = "Quartier d'essai"
+
+[[entity]]
+name = "Soleil d'essai"
+profile = "Étoile"
+location = "Système d'essai"
+
+# A moon turns around the planet, which itself turns around the sun.
+[[entity]]
+name = "Lune d'essai"
+profile = "Planète"
+location = "Système d'essai"
+orbit = { around = "Planète d'essai", distance = 400000, days = 28, angle = 90 }
+
+# A station that stays where it is.
+[[entity]]
+name = "Station d'essai"
+profile = "Station"
+location = "Système d'essai"
+orbit = { around = "Soleil d'essai", distance = 250000000, angle = 200 }

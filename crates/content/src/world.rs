@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim::catalog::Catalog;
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{EntityError, Region};
-use sim::time::GameTime;
+use sim::region::{EntityError, Orbit, Region};
+use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{EntityEntry, File};
+use crate::files::{EntityEntry, File, OrbitEntry};
 
 /// Adds to the region the entities it does not hold yet, by name, and returns how many.
 /// Those it holds are left as they are. On a refusal the region does not change.
@@ -84,12 +84,42 @@ pub fn populate(
                 .map_err(|source| refused(entry, source))?;
         }
     }
+    // Orbits come once everything is placed: what something turns around may itself turn.
+    for &(entry, id) in &new {
+        let Some(written) = &entry.orbit else {
+            continue;
+        };
+        let centre = ids.get(&written.around).copied();
+        let centre = centre.ok_or_else(|| unknown(entry, "entity", &written.around))?;
+        let orbit = orbit(entry, written, centre)?;
+        draft
+            .set_orbit(id, Some(orbit))
+            .map_err(|source| refused(entry, source))?;
+    }
     group(&mut draft, catalog, &new, &ids)?;
     let added = new.len();
     if added > 0 {
         *region = draft;
     }
     Ok(added)
+}
+
+// From kilometres, days and degrees to metres, seconds and 65 536ths of a turn.
+fn orbit(
+    entry: &EntityEntry,
+    written: &OrbitEntry,
+    centre_id: Id<Entity>,
+) -> Result<Orbit, ContentError> {
+    let too_large = || ContentError::TooLarge(entry.name.clone());
+    let radius = written.distance.checked_mul(1_000).ok_or_else(too_large)?;
+    let period = written.days.checked_mul(SECONDS_PER_DAY);
+    let phase = u32::from(written.angle % 360) * 65_536 / 360;
+    Ok(Orbit {
+        centre_id,
+        radius,
+        period: period.ok_or_else(too_large)?,
+        phase: u16::try_from(phase).expect("less than a turn"),
+    })
 }
 
 // Makes the groups among the new entities. Every group exists before any is put in another,

@@ -23,6 +23,7 @@ mod gained;
 mod group;
 mod habit;
 mod merge;
+mod orbit;
 mod outlook;
 mod pace;
 mod packet;
@@ -47,6 +48,7 @@ type Pending = (
 
 pub use effects::{ALL_MEMBERS, ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use group::{Group, Part, Temperament};
+pub use orbit::{Orbit, Position};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
 pub use push::{Push, Source};
@@ -162,6 +164,9 @@ pub struct Region {
     // How used each entity is to what an act changes for it.
     #[serde(default)]
     act_habits: BTreeMap<habit::Kept, habit::ActHabit>,
+    // The bodies that turn around another, or stay beside it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    orbits: BTreeMap<Id<Entity>, orbit::Orbit>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -209,6 +214,7 @@ impl Region {
             swings: BTreeMap::new(),
             habits: BTreeMap::new(),
             act_habits: BTreeMap::new(),
+            orbits: BTreeMap::new(),
             saved: false,
         }
     }
@@ -308,6 +314,12 @@ impl Region {
         place: Option<Id<Entity>>,
     ) -> Result<(), EntityError> {
         self.check_within(Within::Location, id, place)?;
+        // Without an orbit its position is counted from where it is: that must not come back.
+        if let Some(place) = place
+            && self.orbit(id).is_none()
+        {
+            self.check_anchor(id, place)?;
+        }
         self.entity_mut(id)?.located_in_id = place;
         self.saved = false;
         Ok(())

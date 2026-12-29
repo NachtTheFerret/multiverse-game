@@ -255,6 +255,8 @@ pub struct EntityEntry {
     pub home: Option<String>,
     /// The name of the entity it is in.
     pub location: Option<String>,
+    /// The body it turns around, and how.
+    pub orbit: Option<OrbitEntry>,
     /// Profiles added to it from the start.
     #[serde(default)]
     pub profiles: Vec<AddedEntry>,
@@ -272,6 +274,22 @@ pub struct EntityEntry {
     /// middle one, `-1` below it and `1` above. The others rest in the middle. A group only.
     #[serde(default)]
     pub spread: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+/// How an entity turns around another one.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrbitEntry {
+    /// The name of what it turns around.
+    pub around: String,
+    /// How far from it, in kilometres.
+    pub distance: u64,
+    /// Days for one turn; without it, it stays where it is.
+    #[serde(default)]
+    pub days: u64,
+    /// Where it was when the world was born, in degrees.
+    #[serde(default)]
+    pub angle: u16,
 }
 
 /// A link. The coefficient is in whole points.

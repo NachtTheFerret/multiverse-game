@@ -187,6 +187,16 @@ type = "lieu"
 parent = "Lieu"
 
 [[profile]]
+name = "Étoile"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Station"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
 name = "Planète"
 type = "lieu"
 parent = "Lieu"

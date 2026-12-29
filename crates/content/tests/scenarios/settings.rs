@@ -561,6 +561,11 @@ fn cases() -> Vec<Case> {
         case("link", "scope", LINK, "scope = \"contents\"", "scope = \"self\""),
         case("link", "replaces_copy", "[[link]]\nname = \"echo\"\nfrom = \"militarism\"\nto = \"militarism\"\ncoefficient = 5\nscope = \"contents\"\n[[entity]]\nname = \"town\"\nprofile = \"place\"\nvalues = { militarism = 40 }\n[[entity]]\nname = \"street\"\nprofile = \"place\"\nhome = \"town\"\n", "from = \"militarism\"\nto = \"militarism\"", "replaces_copy = true\nfrom = \"militarism\"\nto = \"militarism\""),
         case("link", "place", "[[property]]\nname = \"contact\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 400\nspeed = 400\nreference = 100\n[[profile_type]]\nname = \"tavern\"\nproperties = [\"contact\"]\n[[profile]]\nname = \"tavern\"\ntype = \"tavern\"\nvalues = { contact = { base = 150 } }\n[[entity]]\nname = \"bar\"\nprofile = \"tavern\"\n[[entity]]\nname = \"two\"\nprofile = \"person\"\nlocation = \"bar\"\nvalues = { anger = 60 }\n[[entity]]\nname = \"three\"\nprofile = \"person\"\nlocation = \"bar\"\n[[link]]\nname = \"talk\"\nfrom = \"anger\"\nto = \"anger\"\ncoefficient = 5\nscope = \"contacts\"\n", "scope = \"contacts\"", "scope = \"contacts\"\nplace = \"contact\""),
+        case("entity", "orbit", "orbit = { around = \"district\", distance = 5 }\n", "orbit = { around = \"district\", distance = 5 }\n", ""),
+        case("orbit", "around", "orbit = { around = \"district\", distance = 5 }\n[[entity]]\nname = \"rock\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 9 }\n", "around = \"district\", distance = 5", "around = \"rock\", distance = 5"),
+        case("orbit", "distance", "orbit = { around = \"district\", distance = 5 }\n", "distance = 5", "distance = 6"),
+        case("orbit", "days", "orbit = { around = \"district\", distance = 5, days = 4 }\n", "days = 4", "days = 8"),
+        case("orbit", "angle", "orbit = { around = \"district\", distance = 5, angle = 10 }\n", "angle = 10", "angle = 20"),
         case("entity", "profile", "[[profile]]\nname = \"veteran\"\ntype = \"character\"\nparent = \"person\"\nvalues = { will = { base = 30 } }\n", "name = \"one\"\nprofile = \"person\"", "name = \"one\"\nprofile = \"veteran\""),
         case("rules", "tally_days", "headcount = 5\nspread = { anger = { \"3\" = 2 } }\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", at_least = 40, share = 40 }]\nwait_days = 3\n[[effect]]\nname = \"riot\"\nactions = [{ change = \"anger\", by = -30 }]\n", "resistance = 125", "resistance = 125\ntally_days = 1"),
         case("rules", "effect_packets", "headcount = 1000\n[[profile]]\nname = \"riot\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"brim\"\neffects = [\"riot\"]\n[[trigger]]\nname = \"brim\"\nwhen = [{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 5 }]\nwait_days = 1\n[[effect]]\nname = \"riot\"\nactions = [{ put_effect = \"shaken\" }]\n[[effect]]\nname = \"shaken\"\ndays = 10\nadd = { will = 5 }\n", "resistance = 125", "resistance = 125\neffect_packets = 1"),
@@ -631,6 +636,9 @@ fn look(seen: &mut String, region: &Region, catalog: &Catalog, day: u64) {
             let row = catalog.tag(tag.tag).expect("a tag");
             write!(seen, " {}/{:?}", row.name, tag.visibility).expect("written");
         }
+        let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+        let at = region.position(entity.id, now).expect("known");
+        write!(seen, " at={},{}", at.x, at.y).expect("written");
         seen.push('\n');
     }
     let aims: Vec<_> = region.facts().map(|fact| fact.aim).collect();
@@ -695,6 +703,11 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     // An effect already running keeps the day it ends on.
     ("effect", "days"),
     // The rows of an entity say where it starts: it is not written over once alive.
+    ("entity", "orbit"),
+    ("orbit", "around"),
+    ("orbit", "distance"),
+    ("orbit", "days"),
+    ("orbit", "angle"),
     ("entity", "profile"),
     ("entity", "headcount"),
     ("entity", "parent"),
@@ -794,6 +807,10 @@ fn has_a_case_for_every_field_of_the_files() {
             "[[trigger]]\nname = \"a\"\nwhen = [{ zzz = 1 }]\n".to_owned(),
         ),
         ("link", "[[link]]\nzzz = 1\n".to_owned()),
+        (
+            "orbit",
+            "[[entity]]\nname = \"a\"\norbit = { zzz = 1 }\n".to_owned(),
+        ),
         ("entity", "[[entity]]\nzzz = 1\n".to_owned()),
         (
             "profiles",
@@ -821,7 +838,9 @@ fn has_a_case_for_every_field_of_the_files() {
     }
 
     // A new table is noticed too: those nested in another are not listed at the top.
-    let nested = ["values", "tags", "actions", "wears", "when", "profiles"];
+    let nested = [
+        "values", "tags", "actions", "wears", "when", "orbit", "profiles",
+    ];
     let top: BTreeSet<_> = tables
         .iter()
         .map(|(name, _)| (*name).to_owned())
