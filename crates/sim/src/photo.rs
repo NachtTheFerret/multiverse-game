@@ -18,7 +18,7 @@ use crate::world::World;
 const CORE_MARK: &[u8; 4] = b"MVWC";
 const REGION_MARK: &[u8; 4] = b"MVWR";
 // Raise it whenever the content of the world changes shape.
-const VERSION: u16 = 32;
+const VERSION: u16 = 33;
 const DIGEST_LENGTH: usize = 32;
 
 /// Why a photo was refused. Nothing is loaded from a refused photo.
