@@ -97,6 +97,8 @@ flowchart TB
 - The curve leans no more than needed; the quicker of the two sides is taken. Slowing alone
   curves nothing: danger will (issue 170). Caught in one that lets no one through, a ship may
   only draw away from its middle.
+- A moving zone is looked at along each of 256 pieces of the path, 128 times a turn, 1 024 times
+  a piece at most: one that turns more than eight times while a piece is flown may be missed.
 
 ## Rejected
 

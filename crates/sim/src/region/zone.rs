@@ -73,3 +73,6 @@ impl Region {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

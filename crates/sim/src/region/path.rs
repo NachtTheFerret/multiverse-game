@@ -17,8 +17,11 @@ const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
 // A curve leans to a side by sixteenths of its length: these, the gentlest first.
 const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
-// A zone may move while a piece is flown: it is looked at this many times along it.
-const LOOKS: i128 = 4;
+// A zone may move while a piece is flown: it is looked at this many times along it, and more
+// when it turns fast, this many times a turn up to the most.
+const LOOKS: u64 = 4;
+const LOOKS_A_TURN: u64 = 128;
+const MOST_LOOKS: u64 = 1_024;
 const PERCENT: u8 = 100;
 
 /// A point of a curved or slowed trip.
@@ -108,12 +111,17 @@ impl Region {
             return Ok(None);
         }
         let [a, b] = piece.ends;
-        let span = i128::from(end.seconds() - start.seconds());
-        let seen = |look: i128| {
+        let span = end.seconds() - start.seconds();
+        let turn = self.fastest_turn(met.centre)?;
+        let turning = turn.map_or(0, |turn| span.saturating_mul(LOOKS_A_TURN) / turn);
+        let looks = turning.clamp(LOOKS, MOST_LOOKS);
+        let seen = |look: u64| {
             let along = |a: i64, b: i64| {
-                narrow(i128::from(a) + (i128::from(b) - i128::from(a)) * look / LOOKS)
+                let gap = i128::from(b) - i128::from(a);
+                narrow(i128::from(a) + gap * i128::from(look) / i128::from(looks))
             };
-            let gone = u64::try_from(span * look / LOOKS).expect("within the piece");
+            let gone = u128::from(span) * u128::from(look) / u128::from(looks);
+            let gone = u64::try_from(gone).expect("within the piece");
             let centre = self.position(met.centre, start.after(gone))?;
             Ok::<_, EntityError>(Position {
                 x: along(a.x, b.x).saturating_sub(centre.x),
@@ -123,7 +131,7 @@ impl Region {
         let middle = Position::default();
         let mut found: Option<Crossing> = None;
         let mut last = seen(0)?;
-        for look in 1..=LOOKS {
+        for look in 1..=looks {
             let next = seen(look)?;
             if touches([last, next], middle, &met.zone) {
                 let crossing = found.get_or_insert_default();
@@ -133,6 +141,19 @@ impl Region {
             last = next;
         }
         Ok(found)
+    }
+
+    // The shortest turn among those that move an entity, if any turns.
+    fn fastest_turn(&self, id: Id<Entity>) -> Result<Option<u64>, EntityError> {
+        let mut fastest: Option<u64> = None;
+        let mut next = Some(id);
+        while let Some(current) = next {
+            if let Some(orbit) = self.orbits.get(&current).filter(|orbit| orbit.period > 0) {
+                fastest = Some(fastest.map_or(orbit.period, |found| found.min(orbit.period)));
+            }
+            next = self.anchor(self.entity(current)?);
+        }
+        Ok(fastest)
     }
 
     // Whether what waits at a place from one date to another is let be: nothing that lets no
@@ -297,3 +318,6 @@ pub(super) fn distance(from: Position, to: Position) -> u64 {
     let sum = square(from.x, to.x).saturating_add(square(from.y, to.y));
     u64::try_from(sum.isqrt()).unwrap_or(u64::MAX)
 }
+
+#[cfg(test)]
+mod tests;

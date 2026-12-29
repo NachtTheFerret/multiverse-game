@@ -581,7 +581,15 @@ fn never_makes_one_of_a_shut_group_or_of_a_ways_end() {
         crew("second", "[[way]]\nbetween = [\"second\", \"west\"]\n"),
     ];
 
-    for crews in [shut, joined] {
+    let stormy = [
+        crew("first", ""),
+        crew(
+            "second",
+            "[[zone]]\naround = \"second\"\nouter = 10\npace = 50\n",
+        ),
+    ];
+
+    for crews in [shut, joined, stormy] {
         let mut played = Played::with(&crews.concat());
         played.beat(1);
         let second = played.region.entity(played.id("second")).expect("known");
@@ -748,7 +756,7 @@ fn reads_a_moving_zone_where_it_is_when_it_gets_there() {
 
 #[test]
 fn keeps_the_slowest_of_two_zones_and_is_never_eased_through_a_wall() {
-    let zones = "outer = 30000\npace = 50\n[[zone]]\naround = \"star\"\nouter = 30000\npace = 25";
+    let zones = "outer = 30000\npace = 25\n[[zone]]\naround = \"star\"\nouter = 30000\npace = 50";
     let mut slowed = around_star(zones);
     let mut walled = around_star("outer = 30000\npace = 0\neased_by = \"speed\"");
 
@@ -814,5 +822,35 @@ fn keeps_zones_and_the_curve_through_a_photo() {
     assert_eq!(
         (kept.trip(ship).cloned(), kept.zones(star)),
         (trip, &zones[..])
+    );
+}
+
+// Both sides of the wall go through, but the north one is slowed: the south one is taken.
+#[test]
+fn takes_the_quicker_side_round_a_wall() {
+    let north = "[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 45000, angle = 90 }\n\
+                 [[zone]]\naround = \"cloud\"\nouter = 20000\npace = 10\n";
+    let mut played = Played::with(&format!(
+        "[[zone]]\naround = \"star\"\nouter = 30000\npace = 0\n{north}"
+    ));
+
+    let lasts = played.send("ship", "east", 0).expect("round it");
+
+    let ship = played.id("ship");
+    let at = GameTime::from_seconds(lasts / 2);
+    let middle = played.region.position(ship, at).expect("known");
+    assert!(middle.y < -20_000_000, "{}", middle.y);
+}
+
+// The storm it left in stops, then comes back on it: it is not let through a second time.
+#[test]
+fn is_not_let_through_a_storm_that_comes_back_on_it() {
+    let storm = "[[zone]]\naround = \"west\"\nouter = 100000\npace = 0\nlasts = 1\nevery = 2\n";
+    let mut played = Played::with(storm);
+    let east = played.id("east");
+
+    assert_eq!(
+        played.send("ship", "east", 0),
+        Err(EntityError::NoWay(east))
     );
 }

@@ -88,7 +88,7 @@ impl Region {
 
     // What an entity's position is counted from, now or once it has arrived: where it is going,
     // what it turns around, else what holds it.
-    fn anchor(&self, entity: &Entity) -> Option<Id<Entity>> {
+    pub(super) fn anchor(&self, entity: &Entity) -> Option<Id<Entity>> {
         if let Some(trip) = self.trips.get(&entity.id) {
             return Some(trip.to_id);
         }
