@@ -58,8 +58,8 @@ fn has_its_pace_again_after_days_without_moving() {
     let days = [(1, 5), (2, -5), (3, 5), (8, 0), (9, 0), (10, -5), (11, 5)];
     let still = [(1, 5), (2, -5), (3, 5), (8, -5), (14, 5), (15, -5), (16, 5)];
 
-    assert_eq!(paces(&days), [1000, 1000, 500, 500, 1000, 1000, 500]);
-    assert_eq!(paces(&still), [1000, 1000, 500, 250, 1000, 500, 250]);
+    assert_eq!(paces(&days), [1000, 1000, 500, 500, 1000, 1000, 1000]);
+    assert_eq!(paces(&still), [1000, 1000, 500, 250, 1000, 1000, 500]);
 }
 
 #[test]
@@ -81,4 +81,24 @@ fn has_its_pace_again_for_a_target_it_has_not_seen_lately() {
     let days = [(1, 5), (2, -5), (3, 5), (4, -5), (5, -80), (6, -80)];
 
     assert_eq!(paces(&days), [1000, 1000, 500, 250, 1000, 1000]);
+}
+
+#[test]
+fn has_its_pace_again_for_a_new_target_that_turns_it_back() {
+    let below = [(1, 5), (2, -5), (3, 5), (4, -5), (5, 5), (6, -80)];
+    let above = [(1, -5), (2, 5), (3, -5), (4, 5), (5, -5), (6, 80)];
+    // A target seen once is not new the second time.
+    let again = [(1, 5), (2, 80), (3, -5), (4, 80), (5, -5), (6, 80)];
+
+    assert_eq!(paces(&below)[5], 1000);
+    assert_eq!(paces(&above)[5], 1000);
+    assert_eq!(paces(&again), [1000, 1000, 1000, 500, 250, 200]);
+}
+
+#[test]
+fn forgets_what_it_headed_for_once_it_has_been_still() {
+    // Still from day 3 to day 10: -80 was headed for before, and is new again.
+    let days = [(1, -80), (2, 5), (10, 5), (11, -5), (12, 5), (13, -80)];
+
+    assert_eq!(paces(&days)[5], 1000);
 }

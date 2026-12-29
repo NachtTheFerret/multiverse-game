@@ -1,6 +1,8 @@
 use super::*;
 use crate::catalog::Rows;
-use crate::catalog::records::Rules;
+use crate::catalog::records::{Carrier, Profile, ProfileType, Property, Rules};
+use crate::id::RegionId;
+use crate::time::SECONDS_PER_DAY;
 
 fn points(points: i64) -> Value {
     Value::from_points(points).expect("a small number of points")
@@ -48,4 +50,65 @@ fn slows_a_slow_bar_both_ways_and_never_a_number() {
 #[test]
 fn never_passes_its_target() {
     assert_eq!(moved(PropertyKind::Number, 50, 52), "52");
+}
+
+// A day that only changes how a value swings must not be skipped by the spread save.
+#[test]
+fn leaves_the_region_to_save_when_only_a_swing_changes() {
+    let id = crate::id::Id::new(RegionId::default(), 1);
+    let catalog = Catalog::new(Rows {
+        rules: catalog().rules().cloned(),
+        properties: vec![Property {
+            id: crate::id::Id::new(RegionId::default(), 1),
+            name: "will".to_owned(),
+            kind: PropertyKind::Number,
+            carried_by: Carrier::Mind,
+            default_min: points(0),
+            default_max: points(100),
+            default_speed: points(5),
+            reference: points(10),
+        }],
+        types: vec![ProfileType {
+            id: crate::id::Id::new(RegionId::default(), 1),
+            name: "any".to_owned(),
+            properties: [crate::id::Id::new(RegionId::default(), 1)].into(),
+        }],
+        profiles: vec![Profile {
+            id,
+            name: "any".to_owned(),
+            type_id: crate::id::Id::new(RegionId::default(), 1),
+            family_id: None,
+            parent_id: None,
+            values: Default::default(),
+            tags: Vec::new(),
+            effects: Default::default(),
+            trigger_id: None,
+        }],
+        ..Rows::default()
+    })
+    .expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let one = region
+        .create(&catalog, None, id, GameTime::START)
+        .expect("a known profile");
+    let property = crate::id::Id::new(RegionId::default(), 1);
+    let own = OwnValue {
+        base: Some(points(10)),
+        value: points(10),
+    };
+    region.values.insert((one, property), own);
+    // It has turned back once, then stays where it is.
+    let first = swing::turn(&catalog, None, 1, points(10), GameTime::START);
+    let turned = swing::turn(&catalog, first, -1, points(10), GameTime::START);
+    region
+        .swings
+        .insert((one, property), turned.expect("it moved"));
+    region.mark_saved();
+
+    // Still for longer than the calm days: only the band it remembers is renewed.
+    let now = GameTime::from_seconds(40 * SECONDS_PER_DAY);
+    region.beat(&catalog, now, 1).expect("a sound region");
+
+    assert_ne!(region.swings.get(&(one, property)).copied(), turned);
+    assert!(!region.is_saved());
 }

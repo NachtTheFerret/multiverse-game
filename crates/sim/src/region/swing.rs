@@ -70,7 +70,8 @@ pub(super) fn turn(
         swing.high = target;
     }
     // Something new happens: a war is not one more swing.
-    if target < swing.low || target > swing.high {
+    let new = target < swing.low || target > swing.high;
+    if new {
         swing.pace = WHOLE;
         swing.low = swing.low.min(target);
         swing.high = swing.high.max(target);
@@ -82,7 +83,7 @@ pub(super) fn turn(
     if way != swing.way {
         // One turn after a calm is a change like any other: it costs nothing. Turning again
         // is what tires.
-        if swing.turned {
+        if swing.turned && !new {
             let kept = u32::from(swing.pace) * u32::from(rules.turn_keeps) / 100;
             let kept = u16::try_from(kept).expect("a share of the pace");
             swing.pace = kept.max(u16::from(rules.slowest) * 10);
