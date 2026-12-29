@@ -20,7 +20,7 @@ come first.
 - Every way and every place is open, closed or reserved to a tag, checked on leaving and on
   arriving.
 - A trip is timed to the second; its position is computed when asked and never stored step by
-  step. An arrival is an event of the world's queue.
+  step.
 - Between systems a traveller goes as a message: never in two systems, never in none.
 - An effect of a place says whom it reaches: the place, those who are there or those who live
   there.
@@ -63,8 +63,8 @@ flowchart TB
 - Speed is a number the settings name, in kilometres an hour. The date of arrival is fixed at
   departure, aimed where the destination will be then.
 - A region ends its own trips at the daily beat, so that its photo holds all of them. This
-  replaces the event in the world's queue: the place changes at the beat that follows the date,
-  the position is exact all along.
+  is preferred to an event in the world's queue: the place changes at the beat that follows the
+  date, and the position is already that of the destination in between.
 - A group travels whole: it neither splits nor merges on the way.
 
 ## Rejected

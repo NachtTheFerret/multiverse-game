@@ -9,8 +9,8 @@ use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
 
-// A destination moves while one is on the way: the date of arrival is aimed this many times.
-const AIMS: u8 = 8;
+// No trip is aimed past this many seconds, some thirty million years.
+const LONGEST: u64 = 1 << 50;
 
 /// A trip under way. It is forgotten on arrival.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,12 +79,7 @@ impl Region {
             return Err(EntityError::CannotTravel(id));
         }
         let from = self.position(id, now)?;
-        let mut arrives = now;
-        for _ in 0..AIMS {
-            let metres = distance(from, self.position(to, arrives)?);
-            let seconds = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
-            arrives = now.after(u64::try_from(seconds).unwrap_or(u64::MAX));
-        }
+        let arrives = now.after(self.lasting(from, to, speed, now)?);
         let trip = Trip {
             to_id: to,
             departs: now,
@@ -99,6 +94,36 @@ impl Region {
         Ok(arrives)
     }
 
+    // The destination moves on while one is on the way: the first second by which a straight
+    // line at that speed reaches where it then is, found by doubling, then halving.
+    fn lasting(
+        &self,
+        from: Position,
+        to: Id<Entity>,
+        speed: u64,
+        now: GameTime,
+    ) -> Result<u64, EntityError> {
+        let reached = |seconds: u64| {
+            let metres = distance(from, self.position(to, now.after(seconds))?);
+            let needed = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
+            Ok::<_, EntityError>(needed <= u128::from(seconds))
+        };
+        let mut high = 1;
+        while high < LONGEST && !reached(high)? {
+            high *= 2;
+        }
+        let mut low = 0;
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if reached(middle)? {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        Ok(high)
+    }
+
     // Ends the trips due by that date, the first to arrive first.
     pub(super) fn arrive_until(&mut self, now: GameTime) {
         let due = self.trips.iter().filter(|(_, trip)| trip.arrives <= now);
@@ -109,19 +134,12 @@ impl Region {
         }
     }
 
-    // A destination that is gone leaves what held it.
     fn arrive(&mut self, id: Id<Entity>) {
-        let Some(&trip) = self.trips.get(&id) else {
+        let Some(trip) = self.trips.remove(&id) else {
             return;
         };
-        self.trips.remove(&id);
-        let mut place = self.entities.get(&trip.to_id);
-        while let Some(gone) = place.filter(|place| place.ended_at.is_some()) {
-            place = gone.located_in_id.and_then(|id| self.entities.get(&id));
-        }
-        let place = place.map(|place| place.id);
         if let Some(entity) = self.entities.get_mut(&id) {
-            entity.located_in_id = place;
+            entity.located_in_id = Some(trip.to_id);
         }
         self.saved = false;
     }

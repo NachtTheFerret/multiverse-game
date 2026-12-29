@@ -210,6 +210,11 @@ impl Region {
                 group.parent_id = Some(stays);
             }
         }
+        for trip in self.trips.values_mut() {
+            if trip.to_id == goes {
+                trip.to_id = stays;
+            }
+        }
         for entity in self.entities.values_mut() {
             for within in [&mut entity.lives_in_id, &mut entity.located_in_id] {
                 if *within == Some(goes) {

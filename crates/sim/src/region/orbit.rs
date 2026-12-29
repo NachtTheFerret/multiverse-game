@@ -69,8 +69,8 @@ impl Region {
         let mut position = Position::default();
         let mut next = Some(id);
         while let Some(current) = next {
-            // Under way, its own trip says where it is.
-            if let Some(trip) = self.trips.get(&current) {
+            // Under way, its own trip says where it is; once due, it is where it was going.
+            if let Some(trip) = self.trips.get(&current).filter(|trip| at < trip.arrives) {
                 let at = trip.position(at);
                 position.x = position.x.saturating_add(at.x);
                 position.y = position.y.saturating_add(at.y);
@@ -86,8 +86,12 @@ impl Region {
         Ok(position)
     }
 
-    // What an entity's position is counted from: what it turns around, else what holds it.
+    // What an entity's position is counted from, now or once it has arrived: where it is going,
+    // what it turns around, else what holds it.
     fn anchor(&self, entity: &Entity) -> Option<Id<Entity>> {
+        if let Some(trip) = self.trips.get(&entity.id) {
+            return Some(trip.to_id);
+        }
         let orbit = self.orbits.get(&entity.id);
         orbit.map_or(entity.located_in_id, |orbit| Some(orbit.centre_id))
     }

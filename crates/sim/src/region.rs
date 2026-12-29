@@ -508,7 +508,13 @@ impl Region {
             if current == id {
                 return Err(EntityError::InsideItself(id));
             }
-            next = within.of(self.entity(current)?);
+            // What is under way will be where it is going: no loop through there either.
+            let going = self.trips.get(&current);
+            let going = going.filter(|_| matches!(within, Within::Location));
+            next = match going {
+                Some(trip) => Some(trip.to_id),
+                None => within.of(self.entity(current)?),
+            };
         }
         Ok(())
     }
