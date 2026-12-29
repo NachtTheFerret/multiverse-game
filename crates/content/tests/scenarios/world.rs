@@ -41,6 +41,7 @@ carried_by = "mind"
 min = -100
 max = 100
 speed = 4
+splits_groups = true
 
 [[property]]
 name = "piety"
