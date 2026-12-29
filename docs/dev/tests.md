@@ -32,3 +32,12 @@ changed.
 Write a new entity at the end of `world.toml`, or the two sides draw their chance differently.
 On each pull request, CI compares the trial content of the base with that of the branch over ten
 years and keeps the report as the `comparison` file of the run. A missed objective fails nothing.
+
+`content/objectives.toml` holds `[[objective]]` tables, each with a `name` shown in the report and a
+`measure` with its bound:
+
+| `measure` | Fields | Holds when |
+| --- | --- | --- |
+| `acts_a_year` | `acts`, `at_most` | the one who does these acts the most does them that often a year or less |
+| `share_beyond` | `beyond`, `at_most_percent` | no bar spends more of its days that far from zero |
+| `days_to_extreme` | `from`, `to`, `at_least` | no bar goes from within `from` of zero to `to` in fewer days |
