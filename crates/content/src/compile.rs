@@ -272,6 +272,7 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         risk_ratio: entry.risk_ratio,
         author_days: entry.author_days,
         fact_years: entry.fact_years,
+        tally_days: entry.tally_days,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
         day_factors: entry.day_factors.clone(),

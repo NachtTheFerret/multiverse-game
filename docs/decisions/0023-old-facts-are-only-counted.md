@@ -20,6 +20,7 @@ flowchart TB
 
 - `fact_years` is a rule of the world; `kept` is set on an act.
 - The totals are saved in the region. The photo goes to version 22.
+- A fact of a group counts as many times as members did it.
 
 ## Rejected
 

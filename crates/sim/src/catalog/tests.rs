@@ -378,6 +378,7 @@ fn sound_rules() -> Rules {
         risk_ratio: Rules::default_risk_ratio(),
         author_days: Rules::default_author_days(),
         fact_years: Rules::default_fact_years(),
+        tally_days: Rules::default_tally_days(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -786,6 +787,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             risk_ratio: ratio,
             author_days: Rules::default_author_days(),
             fact_years: Rules::default_fact_years(),
+            tally_days: Rules::default_tally_days(),
             ..sound_rules()
         });
         refusal(rows)
@@ -808,6 +810,20 @@ fn refuses_to_keep_facts_for_no_time() {
     assert_eq!(
         refusal(rows),
         "the rules of the world: facts are kept for a year or more"
+    );
+}
+
+#[test]
+fn refuses_a_fact_of_a_group_over_no_days() {
+    let mut rows = rows();
+    rows.rules = Some(Rules {
+        tally_days: 0,
+        ..sound_rules()
+    });
+
+    assert_eq!(
+        refusal(rows),
+        "the rules of the world: a fact of a group covers a day or more"
     );
 }
 

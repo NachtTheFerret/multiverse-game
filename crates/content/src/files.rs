@@ -357,6 +357,9 @@ pub struct RulesEntry {
     /// Years during which every fact is kept.
     #[serde(default = "Rules::default_fact_years")]
     pub fact_years: u16,
+    /// Days over which what a group does is told as one fact.
+    #[serde(default = "Rules::default_tally_days")]
+    pub tally_days: u16,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,

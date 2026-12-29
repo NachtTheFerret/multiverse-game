@@ -156,10 +156,12 @@ impl Region {
         // They happen act by act, then actor by actor.
         held.sort_by_key(|&(act, actor, ..)| (act, actor));
         for (act, actor, cause, aim, until, turnout) in held {
+            // A group does not wait: how often its members do it already counts their wait.
             if let Some(turnout) = turnout {
                 self.turnouts.insert((act, actor), turnout);
+            } else {
+                self.waits.insert((act, actor), until);
             }
-            self.waits.insert((act, actor), until);
             self.pending.push((act, actor, cause, aim));
             self.saved = false;
         }
@@ -170,23 +172,32 @@ impl Region {
     pub(super) fn happen(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
         for (act, actor, cause, aim) in std::mem::take(&mut self.pending) {
             self.saved = false;
-            self.created += 1;
-            let id = Id::new(self.id, self.created);
-            let fact = Fact {
-                id,
+            let turnout = self.turnouts.remove(&(act, actor));
+            let seen = Fact {
+                id: Id::new(self.id, self.created + 1),
                 act_profile_id: act,
                 actor_id: actor,
                 place_id: self.entity(actor)?.located_in_id,
                 at: now,
                 cause_id: cause,
                 aim,
-                members: None,
-            };
-            let turnout = self.turnouts.remove(&(act, actor));
-            let fact = Fact {
                 members: turnout.as_ref().map(Turnout::members),
-                ..fact
             };
+            // A group has one fact for each stretch of days, which counts who did it.
+            let fact = match self.tallied(catalog, &seen) {
+                Some(told) => Fact {
+                    members: told
+                        .members
+                        .zip(seen.members)
+                        .map(|(a, b)| a.saturating_add(b)),
+                    ..told
+                },
+                None => {
+                    self.created += 1;
+                    seen
+                }
+            };
+            let id = fact.id;
             // What is put on the actor as a whole takes all of its members.
             let whole = turnout
                 .as_ref()
@@ -236,6 +247,23 @@ impl Region {
             }
         }
         Ok(())
+    }
+
+    // The fact a group's act adds to: the same act, at the same place and against the same,
+    // in the same stretch of days.
+    fn tallied(&self, catalog: &Catalog, seen: &Fact) -> Option<Fact> {
+        seen.members?;
+        let days = u64::from(catalog.rules()?.tally_days);
+        let from = seen.at.seconds() / SECONDS_PER_DAY / days * days * SECONDS_PER_DAY;
+        let recent = self.facts.values().rev();
+        recent
+            .take_while(|fact| fact.at.seconds() >= from)
+            .find(|fact| {
+                fact.members.is_some()
+                    && (fact.act_profile_id, fact.actor_id) == (seen.act_profile_id, seen.actor_id)
+                    && (fact.place_id, fact.aim) == (seen.place_id, seen.aim)
+            })
+            .copied()
     }
 
     // The latest fact that moved one of the values the conditions look at.

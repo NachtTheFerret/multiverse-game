@@ -34,16 +34,16 @@ groups is written in the photo of a world without one.
 
 ```mermaid
 flowchart LR
-  P["Each part: the conditions true of it, its chance as for one person"] --> W["Over one wait of the act:<br/>how many of its members do it"]
-  W --> M{"One member or more?"}
-  M -- "yes" --> A["They act together, one fact with their number"]
-  M -- "no" --> O["One, on the days chance has it"]
+  P["Each part: the conditions true of it, its chance as for one person"] --> R["Each day: members x how often one does it,<br/>counting the wait after"]
+  R --> A["A few do it, each day"]
   A --> C["Each part feels the change by the share of it that did it"]
+  A --> F["One fact per stretch of tally_days, with the number of members"]
 ```
 
-The crisis of a group comes in waves, once a wait, not member by member each day as #112 first
-said: one member's wait cannot be held apart from the others', and waves keep the rate of people
-alone without a fact every day.
+As the owner approved with the retouches of step 2: "in a group, a few people snap each day,
+instead of 150 at once". The wait of each member is not held: a group does it at the long-run rate
+of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
+starts at that rate, where people alone would mostly do it in the first days and then wait.
 
 ## Consequences
 

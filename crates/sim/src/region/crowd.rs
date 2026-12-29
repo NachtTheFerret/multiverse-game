@@ -1,6 +1,6 @@
 //! What a group does: of its members, those the conditions are true of each have their chance,
-//! as a person has. They act together, once every wait of the act, so that a member does it
-//! about as often as a person alone would.
+//! as a person has. A few of them do it each day, as many as would in the long run of people
+//! alone, who do it and then wait.
 
 use std::collections::BTreeMap;
 
@@ -19,8 +19,6 @@ use crate::value::Value;
 
 // Chances and shares are counted here in thousand millionths.
 const ONE: u128 = 1_000_000_000;
-// Waits longer than this count as this long.
-const LONGEST_WAIT: u64 = 3_650;
 
 /// Who among a group does the act noted for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,24 +117,20 @@ impl Reading<'_> {
                 chance = chance * (chances / may) / ONE;
             }
         }
-        let wait = (trigger.cooldown / SECONDS_PER_DAY).clamp(1, LONGEST_WAIT);
-        // Each member who may has their chance each day; over a whole wait, this much.
-        let (mut waited, mut shares) = (0, Vec::new());
+        let wait = u128::from((trigger.cooldown / SECONDS_PER_DAY).max(1));
+        // A person with a daily chance who waits after doing it does it, in the long run, once
+        // in that many days: the same number of members do it each day, with no one's wait to
+        // hold.
+        let (mut today, mut shares) = (0, Vec::new());
         for (segment, count, held) in counted {
             let daily = chance * held / ONE;
-            let not = never(daily, wait);
-            waited += u128::from(count) * (ONE - not) * pool / ONE;
-            shares.push((segment, ONE - not));
+            let often = daily * ONE / (daily * (wait - 1) + ONE);
+            today += u128::from(count) * often * pool / ONE;
+            shares.push((segment, often));
         }
+        // The part of a member left over is one, on the days chance has it.
         let number = u128::from(drawn.number()) % ONE;
-        let members = if waited < ONE {
-            // Fewer than one in a whole wait: one, on the days chance has it. The wait that
-            // follows is taken off the chance of each day, so that it comes as often.
-            let days = u128::from(wait) * (ONE - waited) + waited;
-            u128::from(number < waited * ONE / days)
-        } else {
-            waited / ONE + u128::from(number < waited % ONE)
-        };
+        let members = today / ONE + u128::from(number < today % ONE);
         if members == 0 {
             return Ok(None);
         }
@@ -144,7 +138,7 @@ impl Reading<'_> {
         let parts = shares.into_iter().map(|(segment, part)| {
             // Each part is drawn towards the whole number of those who act.
             let fitted = (part * pool / ONE * members * ONE)
-                .checked_div(waited)
+                .checked_div(today)
                 .unwrap_or(part);
             (segment, share(fitted))
         });
@@ -202,19 +196,6 @@ impl Reading<'_> {
             Test::Has { .. } | Test::Lacks { .. } => ONE,
         })
     }
-}
-
-// The chance that something of that chance each day does not happen for that many days.
-fn never(daily: u128, days: u64) -> u128 {
-    let (mut not, mut of_one, mut days) = (ONE, ONE - daily, days);
-    while days > 0 && daily > 0 {
-        if days % 2 == 1 {
-            not = not * of_one / ONE;
-        }
-        of_one = of_one * of_one / ONE;
-        days /= 2;
-    }
-    not
 }
 
 fn property_of(condition: &Condition) -> Option<Id<Property>> {

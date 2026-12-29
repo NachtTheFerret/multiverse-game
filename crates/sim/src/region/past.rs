@@ -22,7 +22,7 @@ pub struct Total {
     pub act_profile_id: Id<Profile>,
     /// The year, counted from 1.
     pub year: u64,
-    /// How many times.
+    /// How many times, each member of a group who did it counted.
     pub times: u64,
 }
 
@@ -71,7 +71,7 @@ impl Region {
             let at = fact.at.year(rules.days_per_year);
             *totals
                 .entry((fact.place_id, fact.act_profile_id, at))
-                .or_default() += 1;
+                .or_default() += u64::from(fact.members.unwrap_or(1));
             false
         });
         self.saved &= held == self.facts.len();

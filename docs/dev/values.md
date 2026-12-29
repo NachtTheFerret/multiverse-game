@@ -161,9 +161,12 @@ It gets used to a push with one habit, and turns back and forth as one.
 
 A group acts through some of its members: those of each part the conditions are true of each have
 the chance a person would, and a condition with `share` asks for that much of the group at least.
-They act together, once every `wait_days`, so that over time as many do it as people alone would;
-when fewer than one would in that time, one does, on the days chance has it. The fact keeps how
-many. The first value the conditions read counts the members part by part; the others thin them out.
+A few do it each day: as many as would in the long run of people alone, who do it and then wait
+`wait_days`. With a chance `p` a day, a member does it once in `wait_days - 1 + 1/p` days; a group
+does not wait itself. The part of a member left over is one on the days chance has it. What a group
+does is told by one fact for each stretch of `tally_days` days, place and target, which counts the
+members who did it. The first value the conditions read counts the members part by part; the others
+thin them out.
 
 A change the group makes to itself reaches each part by the share of it that did it; a `lasting`
 one moves the rest of the group by the share of the whole. Anything else it does to itself (a tag, a

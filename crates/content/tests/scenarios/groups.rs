@@ -180,7 +180,7 @@ fn riot(crowd: &str, when: &str, wait: u32) -> World {
 // The same crowd past 40 of anger, doing something else.
 fn riot_with(crowd: &str, actions: &str) -> World {
     let when = "{ property = \"anger\", at_least = 40 }";
-    acting(crowd, when, 1_000, actions)
+    acting(crowd, when, 1, actions)
 }
 
 fn acting(crowd: &str, when: &str, wait: u32, actions: &str) -> World {
@@ -203,11 +203,15 @@ fn turnouts(world: &World) -> Vec<u32> {
     facts.filter_map(|fact| fact.members).collect()
 }
 
+fn members_who_did(world: &World) -> u32 {
+    turnouts(world).iter().sum()
+}
+
 const ANGRY: &str = "spread = { anger = { \"-2\" = 100, \"2\" = 150 } }";
 
 #[test]
 fn has_the_members_past_a_threshold_act_and_only_them_feel_it() {
-    let mut world = riot(ANGRY, "{ property = \"anger\", at_least = 40 }", 1_000);
+    let mut world = riot(ANGRY, "{ property = \"anger\", at_least = 40 }", 1);
 
     world.pass_days(2);
 
@@ -224,7 +228,7 @@ fn has_the_members_past_a_threshold_act_and_only_them_feel_it() {
 fn asks_the_least_share_the_condition_names() {
     for (share, expected) in [(7, vec![150]), (8, vec![])] {
         let when = format!("{{ property = \"anger\", at_least = 40, share = {share} }}");
-        let mut world = riot(ANGRY, &when, 1_000);
+        let mut world = riot(ANGRY, &when, 1);
 
         world.pass_days(2);
 
@@ -232,56 +236,53 @@ fn asks_the_least_share_the_condition_names() {
     }
 }
 
+const ONE_PERCENT: &str = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
+
 #[test]
-fn has_as_many_of_a_group_act_as_people_alone_would() {
-    // 1 % a day, over a wait of ten days: 191 of 2 000 in each wave.
-    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
-    let mut world = riot("", when, 10);
+fn has_a_few_of_a_group_act_each_day_as_often_as_people_alone_would() {
+    // 1 % a day and ten days between two: once in 109 days each, 18.35 of 2 000 a day.
+    let mut world = riot("", ONE_PERCENT, 10);
 
     world.pass_days(2);
+    let first = members_who_did(&world);
+    world.pass_days(100);
 
-    let [members] = turnouts(&world)[..] else {
-        panic!("one wave")
-    };
-    assert!((191..=192).contains(&members), "{members}");
+    assert!((18..=19).contains(&first), "{first}");
+    let done = members_who_did(&world);
+    assert!((1_840..=1_870).contains(&done), "{done}");
 }
 
 #[test]
-fn has_one_of_a_group_act_now_and_then_when_fewer_than_one_would_in_a_wait() {
-    // Three members, 1 % a day: one acts on a day in thirty-three, never three at once.
-    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
-    let mut world = riot("", when, 10);
+fn tells_what_a_group_does_in_one_fact_for_each_stretch_of_days() {
+    let mut world = riot("", ONE_PERCENT, 10);
+
+    world.pass_days(90);
+
+    // Days 1 to 29, 30 to 59, 60 to 89, and the one of day 90.
+    let done = turnouts(&world);
+    assert_eq!(done.len(), 4, "{done:?}");
+    assert!((530..=570).contains(&done[1]), "{done:?}");
+}
+
+#[test]
+fn has_one_of_a_small_group_act_now_and_then() {
+    // Three members, 1 % a day: one acts about once in thirty-six days.
+    let mut world = riot("", ONE_PERCENT, 10);
     let crowd = world.id("crowd");
     world.region.make_group(crowd, 3).expect("a group");
 
     world.pass_days(1_000);
 
-    let done = turnouts(&world);
-    assert!((10..=50).contains(&done.len()), "{}", done.len());
-    assert!(done.iter().all(|&members| members == 1), "{done:?}");
+    let done = members_who_did(&world);
+    assert!((14..=42).contains(&done), "{done}");
 }
 
 #[test]
-fn loses_nothing_of_the_rate_to_the_wait_just_below_one_member() {
-    // Ten members, 1 % a day, a wait of ten days: 0.96 of a member in each wait, so about one
-    // every ten days and a half.
-    let when = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
-    let mut world = riot("", when, 10);
-    let crowd = world.id("crowd");
-    world.region.make_group(crowd, 10).expect("a group");
-
-    world.pass_days(2_000);
-
-    let done = turnouts(&world).len();
-    assert!((160..=220).contains(&done), "{done}");
-}
-
-#[test]
-fn has_everyone_of_a_group_alike_act_when_it_is_sure() {
+fn has_everyone_of_a_group_alike_act_when_it_is_sure_and_nobody_waits() {
     let mut world = riot(
         "values = { anger = 60 }",
         "{ property = \"anger\", at_least = 40 }",
-        1_000,
+        1,
     );
 
     world.pass_days(2);
@@ -321,7 +322,7 @@ fn thins_those_who_act_by_the_other_values_asked() {
     // All past the anger, and one in four of them past the piety too.
     let crowd = "values = { anger = 60 }\nspread = { piety = { \"2\" = 500 } }";
     let when = "{ property = \"anger\", at_least = 40 }, { property = \"piety\", at_least = 40 }";
-    let mut world = riot(crowd, when, 1_000);
+    let mut world = riot(crowd, when, 1);
 
     world.pass_days(2);
 
@@ -335,11 +336,16 @@ fn keeps_the_change_an_act_of_a_group_makes_for_good() {
         "{ change = \"anger\", by = -40, lasting = true }, { add_tag = \"wolf\" }",
     );
 
-    world.pass_days(400);
+    world.pass_days(2);
 
     // 150 of 2 000 did it: all rest 3 lower, and those who did it went down by the whole 40.
-    let parts = parts(&world, "crowd");
-    assert_eq!(parts[1], (1_750, -3.0));
+    let id = world.id("crowd");
+    let anger = world.catalog.properties().find(|p| p.name == "anger");
+    let found = world
+        .region
+        .resolve(&world.catalog, id, anger.expect("anger").id)
+        .expect("a group");
+    assert_eq!(found.rest.to_string(), "-3");
     // A tag is of the whole group, which did not all take part.
     assert!(!world.tags("crowd").contains(&"wolf"));
 }
