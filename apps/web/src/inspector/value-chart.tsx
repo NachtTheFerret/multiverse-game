@@ -115,7 +115,7 @@ export function ValueChart({ value, marks, today }: Props) {
           named(
             Number(threshold.value),
             "bound",
-            labels.boundOf(threshold.act, shown(threshold.value)),
+            labels.boundOf(threshold.act, shown(threshold.value), threshold.risk),
             [false, true],
           ),
         )}

@@ -269,6 +269,7 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         revive: entry.revive,
         most_lasting: entry.most_lasting,
         days_ratio: entry.days_ratio,
+        risk_ratio: entry.risk_ratio,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
         day_factors: entry.day_factors.clone(),

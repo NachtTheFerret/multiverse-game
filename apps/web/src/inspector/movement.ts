@@ -95,7 +95,8 @@ export function effectLine(effect: EffectView): string {
 
 export function bound(threshold: ThresholdView): string {
   const property = threshold.property.toLocaleLowerCase();
-  return labels.bound(property, shown(threshold.value), threshold.at_least);
+  const value = shown(threshold.value);
+  return labels.bound(property, value, threshold.at_least, threshold.risk);
 }
 
 export function factText(fact: FactView): string {

@@ -51,12 +51,15 @@ export const labels = {
   shortDay: (day: number) => `j${day}`,
   curve: (property: string, days: number) => `${property} sur ${days} jour${days > 1 ? "s" : ""}`,
   target: (value: string) => `cible ${value}`,
-  boundOf: (act: string, value: string) => `seuil « ${act} » ${value}`,
+  boundOf: (act: string, value: string, risk: boolean) =>
+    risk ? `risque « ${act} » dès ${value}` : `seuil « ${act} » ${value}`,
   mark: (act: string, day: number) => `${act} j${day}`,
   journal: "Journal des faits",
   quiet: "Il ne s'est encore rien passé.",
-  bound: (property: string, value: string, atLeast: boolean) =>
-    `${property} d'${atLeast ? "au moins" : "au plus"} ${value}`,
+  bound: (property: string, value: string, atLeast: boolean, risk: boolean) =>
+    risk
+      ? `${property} ${atLeast ? "au-delà" : "en deçà"} de ${value}`
+      : `${property} d'${atLeast ? "au moins" : "au plus"} ${value}`,
   restStep: "Au repos",
   restSays: (value: string) => `${value} : sa valeur si rien ne la pousse`,
   pushStep: "Ce qui la pousse",

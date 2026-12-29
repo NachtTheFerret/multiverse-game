@@ -334,6 +334,9 @@ pub struct RulesEntry {
     /// The least and the most a property changes a number of days, in percent.
     #[serde(default = "Rules::default_days_ratio")]
     pub days_ratio: [u16; 2],
+    /// The least and the most a property changes a risk, in percent.
+    #[serde(default = "Rules::default_risk_ratio")]
+    pub risk_ratio: [u16; 2],
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,
@@ -425,6 +428,18 @@ pub struct ConditionEntry {
     pub at_least: Option<i64>,
     /// Its highest value.
     pub at_most: Option<i64>,
+    /// For a risk: the value where it starts.
+    pub risk_from: Option<i64>,
+    /// For a risk: the value where it is at its most, below `risk_from` when falling values risk.
+    pub risk_to: Option<i64>,
+    /// For a risk: the chance each day at `risk_to`, in percent.
+    pub percent: Option<u16>,
+    /// For a risk: 1 rises in a straight line, 2 (the default) and 3 slowly at first.
+    pub curve: Option<u8>,
+    /// For a risk: a number of the actor, the more of it the less likely.
+    pub less_with: Option<String>,
+    /// For a risk: a number of the actor, the more of it the likelier.
+    pub more_with: Option<String>,
     /// A tag that must be there.
     pub has: Option<String>,
     /// A tag that must not.

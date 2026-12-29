@@ -23,7 +23,7 @@ fn drawn(seed: u64, act: u64, actor: u64) -> Vec<bool> {
     (0..64)
         .map(|day| {
             let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
-            draws(&trigger(5_000), seed, id(act), id(actor), now)
+            draws(5_000, seed, id(act), id(actor), now)
         })
         .collect()
 }
@@ -215,4 +215,25 @@ fn names_nobody_for_a_profile_that_was_there_before_the_first_bite() {
         .expect("a sound deed");
 
     assert_eq!(region.profiles[&(actor, id(2))].origin_id, None);
+}
+
+#[test]
+fn raises_a_risk_slowly_at_first_from_where_it_starts() {
+    let points = |points| Value::from_points(points).expect("a small number");
+    let climbing = |value, curve| risk(points(value), [points(50), points(100)], 5_000, curve);
+
+    assert_eq!(
+        [40, 50, 60, 70, 80, 100, 120].map(|value| climbing(value, 2)),
+        [0, 0, 200, 800, 1_800, 5_000, 5_000]
+    );
+    assert_eq!([climbing(60, 1), climbing(60, 3)], [1_000, 40]);
+}
+
+#[test]
+fn raises_a_risk_as_a_value_falls_when_it_ends_below_where_it_starts() {
+    let points = |points| Value::from_points(points).expect("a small number");
+    let falling = |value| risk(points(value), [points(0), points(-100)], 10_000, 1);
+
+    assert_eq!([20, 0, -50, -100].map(falling), [0, 0, 5_000, 10_000]);
+    assert_eq!(share(5_000, 5_000), 2_500);
 }

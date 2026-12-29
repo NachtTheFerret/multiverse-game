@@ -19,6 +19,7 @@ fn rules() -> Rules {
         revive: 17,
         most_lasting: 300,
         days_ratio: Rules::default_days_ratio(),
+        risk_ratio: Rules::default_risk_ratio(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

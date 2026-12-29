@@ -1,6 +1,6 @@
 //! Turns triggers and actions of the files into rows of the catalogue.
 
-use sim::catalog::records::{Action, Condition, Deed, Test, Trigger};
+use sim::catalog::records::{Action, Condition, Deed, Sway, Test, Trigger};
 
 use super::{IdBook, points};
 use crate::ContentError;
@@ -31,6 +31,15 @@ fn one_condition(
     let property = |name: &String| book.properties.find(by, "property", name);
     let tag = |name: &String| book.tags.find(by, "tag", name);
     let value = |number| points(by, number);
+    let risky = entry.risk_from.is_some()
+        || entry.risk_to.is_some()
+        || entry.percent.is_some()
+        || entry.curve.is_some()
+        || entry.less_with.is_some()
+        || entry.more_with.is_some();
+    if risky {
+        return risk(by, entry, book);
+    }
     let test = match (
         &entry.property,
         entry.at_least,
@@ -49,6 +58,41 @@ fn one_condition(
         (None, None, None, Some(has), None) => Test::Has { tag: tag(has)? },
         (None, None, None, None, Some(lacks)) => Test::Lacks { tag: tag(lacks)? },
         _ => return Err(ContentError::Unclear(by.to_owned())),
+    };
+    Ok(Condition { on: entry.on, test })
+}
+
+// A condition that is a risk: a property, where it starts and ends, and the chance there.
+fn risk(by: &str, entry: &ConditionEntry, book: &IdBook) -> Result<Condition, ContentError> {
+    let unclear = || ContentError::Unclear(by.to_owned());
+    let property = |name: &String| book.properties.find(by, "property", name);
+    let with = match (&entry.less_with, &entry.more_with) {
+        (Some(of), None) => Some((property(of)?, Sway::Less)),
+        (None, Some(of)) => Some((property(of)?, Sway::More)),
+        (None, None) => None,
+        _ => return Err(unclear()),
+    };
+    let alone = entry.at_least.is_none()
+        && entry.at_most.is_none()
+        && entry.has.is_none()
+        && entry.lacks.is_none();
+    let (Some(of), Some(from), Some(to), Some(percent), true) = (
+        &entry.property,
+        entry.risk_from,
+        entry.risk_to,
+        entry.percent,
+        alone,
+    ) else {
+        return Err(unclear());
+    };
+    let most = percent.checked_mul(100);
+    let test = Test::Risk {
+        property: property(of)?,
+        from: points(by, from)?,
+        to: points(by, to)?,
+        most: most.ok_or_else(|| ContentError::TooLarge(by.to_owned()))?,
+        curve: entry.curve.unwrap_or(2),
+        with,
     };
     Ok(Condition { on: entry.on, test })
 }

@@ -172,6 +172,8 @@ pub struct ThresholdView {
     pub act: String,
     /// Whether the value must be at least the bound, rather than at most.
     pub at_least: bool,
+    /// Whether the act only gets likelier past the bound, rather than happening there.
+    pub risk: bool,
     /// The bound.
     pub value: String,
 }
@@ -262,15 +264,20 @@ fn threshold(
     if condition.on != Target::Actor {
         return None;
     }
-    let (property, value, at_least) = match condition.test {
-        Test::AtLeast { property, value } => (property, value, true),
-        Test::AtMost { property, value } => (property, value, false),
+    let (property, value, at_least, risk) = match condition.test {
+        Test::AtLeast { property, value } => (property, value, true, false),
+        Test::AtMost { property, value } => (property, value, false, false),
+        // The line where the risk starts.
+        Test::Risk {
+            property, from, to, ..
+        } => (property, from, to > from, true),
         Test::Has { .. } | Test::Lacks { .. } => return None,
     };
     let view = ThresholdView {
         property: catalog.property(property)?.name.clone(),
         act: act.to_owned(),
         at_least,
+        risk,
         value: value.to_string(),
     };
     Some((property, view))
