@@ -39,7 +39,7 @@ fn lets_anger_rise_slowly_and_fall_faster() {
     let down = world.days_until(|world| world.number("ana", "anger") <= from - 40.0);
 
     // Coming back is not slowed by the distance from zero.
-    assert!(down < up, "up {up}, down {down}");
+    assert_eq!((up, down), (32, 25));
 }
 
 #[test]
@@ -110,7 +110,7 @@ add = { horror = -90 }
     let from = world.number("ana", "karma");
     let down = world.days_until(|world| world.number("ana", "karma") >= from + 60.0);
 
-    assert!(down * 3 >= up * 2, "up {up}, down {down}");
+    assert_eq!((up, down), (50, 90));
 }
 
 const NEIGHBOURS: &str = r#"
@@ -148,7 +148,7 @@ fn adds_up_the_garrison_an_angry_neighbour_and_drink() {
     assert_eq!(world.days_of(2, "bo", "anger"), ["31.16", "2.263"]);
     // The garrison alone would stop at 20: the neighbour adds its 9.
     world.pass_days(55);
-    assert!(world.number("bo", "anger") > 20.0);
+    assert_eq!(world.read("bo", "anger"), "25.099");
 }
 
 #[test]
@@ -319,8 +319,7 @@ fn stops_at_the_end_of_the_bar_when_everything_goes_wrong_then_recovers() {
         world.put("district", "war drums");
         world.pass_days(59);
     }
-    let worst = world.number("ana", "anger");
-    assert!(worst > 90.0 && worst <= 100.0, "{worst}");
+    assert_eq!(world.read("ana", "anger"), "100");
 
     world.pass_days(600);
     assert_eq!(world.read("ana", "anger"), "0");

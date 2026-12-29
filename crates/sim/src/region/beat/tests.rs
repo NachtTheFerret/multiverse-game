@@ -33,7 +33,7 @@ fn catalog() -> Catalog {
 
 fn moved(kind: PropertyKind, from: i64, target: i64) -> String {
     let way = (points(from), points(target));
-    step(&catalog(), kind, way, points(5), points(5)).to_string()
+    step(&catalog(), kind, way, points(5)).to_string()
 }
 
 #[test]
@@ -115,12 +115,4 @@ fn forgets_a_calm_swing_and_leaves_the_region_to_save() {
 
     assert!(!region.swings.contains_key(&(one, property)));
     assert!(!region.is_saved());
-}
-
-#[test]
-fn a_tired_bar_moves_no_more_than_what_is_left_of_its_pace() {
-    let way = (points(40), points(0));
-    let tired = step(&catalog(), PropertyKind::Bar, way, points(5), points(1));
-
-    assert_eq!(tired.to_string(), "39");
 }

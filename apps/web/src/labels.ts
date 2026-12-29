@@ -65,7 +65,7 @@ export const labels = {
   moves: { up: "monte", down: "descend", still: "bouge" },
   pace: (verb: string, speed: string, isBar: boolean) =>
     isBar
-      ? `elle ${verb} de ${speed} % du chemin restant par jour, de moins en moins vite loin de zéro`
+      ? `elle ${verb} de ${speed} % du chemin restant par jour (${speed} points au plus), de moins en moins vite loin de zéro`
       : `elle ${verb} d'au plus ${speed} par jour`,
   effectStep: "Effets",
   withEffects: (value: string) => `avec les effets : ${value}`,
