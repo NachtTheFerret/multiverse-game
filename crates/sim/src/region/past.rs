@@ -77,3 +77,6 @@ impl Region {
         self.saved &= held == self.facts.len();
     }
 }
+
+#[cfg(test)]
+mod tests;

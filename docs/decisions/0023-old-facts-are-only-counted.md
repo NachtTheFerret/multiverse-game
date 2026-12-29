@@ -31,3 +31,5 @@ flowchart TB
 - The screens list recent facts and those kept, not the whole past.
 - Totals cannot be turned back into facts.
 - Totals still grow, slowly: one row for each place, act and year in which it was done.
+- A kept fact may name, as its cause, one that was dropped. Nothing follows that link back.
+- A total is filed under the year its facts were counted in, with the length of year of that day.

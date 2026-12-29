@@ -4,7 +4,7 @@
 use crate::world::World;
 
 // Someone who works every other day, in years of ten days.
-fn works(rules: &str, kept: &str) -> World {
+fn works(rules: &str, more: &str) -> World {
     let scenario = format!(
         r#"
 [[profile_type]]
@@ -21,7 +21,7 @@ type = "act"
 parent = "act"
 trigger = "morning"
 effects = ["toil"]
-{kept}
+{more}
 [[trigger]]
 name = "morning"
 when = [{{ property = "vigour", at_least = 40 }}]
@@ -75,4 +75,38 @@ fn keeps_every_fact_of_an_act_to_keep() {
 
     assert_eq!(counted, 0);
     assert!(held > 40, "{held}");
+}
+
+#[test]
+fn keeps_the_fact_that_last_caused_a_value() {
+    // A vow is made once, then work goes on around it.
+    let vow = r#"
+[[tag]]
+name = "sworn"
+
+[[profile]]
+name = "vow"
+type = "act"
+parent = "act"
+trigger = "unsworn"
+effects = ["swear"]
+
+[[trigger]]
+name = "unsworn"
+when = [{ lacks = "sworn" }]
+wait_days = 1
+
+[[effect]]
+name = "swear"
+actions = [{ add_tag = "sworn" }, { change = "karma", by = 1 }]
+"#;
+    let world = works("fact_years = 1", vow);
+
+    let vows = world
+        .region
+        .facts()
+        .filter(|fact| fact.at.year(10) == 1)
+        .count();
+
+    assert_eq!(vows, 1);
 }

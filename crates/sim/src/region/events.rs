@@ -184,6 +184,7 @@ impl Region {
                 // All of an effect or none of it: it is tried on a copy first. The past stays
                 // out of the copy, which only reads the fact being done: it grows for ever.
                 let past = std::mem::take(&mut self.facts);
+                let totals = std::mem::take(&mut self.totals);
                 let mut draft = self.clone();
                 draft.facts.insert(id, fact);
                 let put = if lasts {
@@ -198,9 +199,11 @@ impl Region {
                 });
                 if done.is_ok() {
                     draft.facts = past;
+                    draft.totals = totals;
                     *self = draft;
                 } else {
                     self.facts = past;
+                    self.totals = totals;
                 }
             }
         }
