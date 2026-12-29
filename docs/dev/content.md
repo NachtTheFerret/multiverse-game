@@ -53,7 +53,7 @@ A place without the number, or a link that names none, lets the push through in 
 An entity with `going` (the name of a place) has set out for it when it enters the world. It
 needs a speed: `speed` in `[rules]` names the number that gives it, in kilometres an hour.
 
-A traveller gets there at once at that speed, unless `[rules]` also names properties for how it
+A traveller is at that speed from the start, unless `[rules]` also names properties for how it
 handles: `acceleration` and `front_braking`, in metres a second each second, and `turn`, the
 seconds it takes to turn round. With an acceleration it pushes, coasts and brakes; without a
 `front_braking` it turns round to brake, which costs time only on a way too short to coast that

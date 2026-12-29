@@ -242,6 +242,10 @@ impl Region {
             let wait = [now.after(there.min(seconds)), now.after(seconds)];
             Ok::<_, EntityError>(there <= seconds && self.rests(met, toward, wait)?)
         };
+        // Already there, as between two places of one planet: however it moves since.
+        if reached(0)? {
+            return Ok(0);
+        }
         // Doubled from the straight line of the day, and no farther than sixty-four times it:
         // past that, nothing gets through, and looking longer costs too much.
         let straight = motion

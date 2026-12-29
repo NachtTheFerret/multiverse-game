@@ -1152,3 +1152,17 @@ fn reaches_what_is_close_by_under_thrust() {
 
     assert!(lasts < 900, "{lasts}");
 }
+
+#[test]
+fn is_there_at_once_between_two_places_of_a_moving_planet() {
+    let places: String = ["yard", "inn"]
+        .iter()
+        .map(|name| {
+            format!("[[entity]]\nname = \"{name}\"\nprofile = \"place\"\nlocation = \"planet\"\n")
+        })
+        .collect();
+    let skiff = "[[entity]]\nname = \"skiff\"\nprofile = \"ship\"\nlocation = \"yard\"\n";
+    let mut played = with_thrust(&[&places, skiff].concat());
+
+    assert_eq!(played.send("skiff", "inn", 0), Ok(0));
+}
