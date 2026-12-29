@@ -1049,3 +1049,28 @@ fn goes_round_a_danger_that_moves_with_its_destination() {
         Err(EntityError::NoWay(planet))
     );
 }
+
+#[test]
+fn refuses_a_danger_without_an_effect_and_the_reverse() {
+    for zone in ["danger = 5", "effect = \"burn\""] {
+        let text = format!(
+            "{}[[effect]]\nname = \"burn\"\nadd = {{ speed = -1 }}\n[[zone]]\naround = \"star\"\nouter = 1\npace = 100\n{zone}\n",
+            world()
+        );
+        let file = parse(&text).expect("well written");
+        let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+        let mut region = Region::new(RegionId::default(), GameTime::START);
+
+        let found = populate(&file, &catalog, &mut region, GameTime::START);
+
+        assert!(found.is_err(), "{zone}");
+    }
+}
+
+#[test]
+fn refuses_an_accepted_risk_past_a_hundred_percent() {
+    let text = world().replace("sorting_days = 1", "sorting_days = 1\naccepted_risk = 101");
+    let file = parse(&text).expect("well written");
+
+    assert!(compile(&file, &mut IdBook::default()).is_err());
+}
