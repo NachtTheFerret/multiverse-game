@@ -41,9 +41,9 @@ bound. An act, a property or an entity it names that the content does not have i
 | --- | --- | --- |
 | `acts_a_year` | `acts`, `at_most` | the one who does these acts the most does them that often a year or less |
 | `acts_in_all` | `acts`, `at_least` | everyone together does these acts that often a year or more |
-
-A group counts as one, and has done an act as many times as one of its members did it on average.
 | `share_beyond` | `beyond`, `at_most_percent` | no bar spends more of its days that far from zero |
 | `days_to_extreme` | `from`, `to`, `at_least` | no bar goes from within `from` of zero to `to` in fewer days |
 | `spread` | `property`, `of`, `at_least` | the averages over the run of those named are that far apart |
 | `swing` | `property`, `of`, `at_least` | the yearly average of each of them still changes by that much in the second half |
+
+A group counts as one, and has done an act as many times as one of its members did it on average.
