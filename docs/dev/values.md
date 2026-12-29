@@ -194,3 +194,19 @@ Three limits of this. The lowest value, highest value and pace that effects move
 the whole group, and an effect held by a part never cuts them. Past eight effects held in part, the
 smallest count for their share of everyone, and one of them that cancels another cancels it for all.
 Counting the group again (a new headcount) drops the effects held in part.
+
+### A group that splits
+
+Every `sorting_days` days (30, zero never), at the end of the beat, a group splits in two when
+its members stand in two camps on a bar: at least `split_share` percent of it (25) past the
+segment `split_segment` (1) from the middle, below, and as many above. The first such bar, in the
+order of the content, splits it; nothing else is looked at until the next check. No group splits
+at a place where `groups_per_place` (20) already live.
+
+The members who are below the middle segment that day leave, whatever their temperament, and
+those in the middle stay. Those who leave are the new group, named after the first with a number.
+Every other bar gives it as many of each temperament as its share of the group. An effect held by a
+part goes with those who have it: exactly when it notes their temperament on the bar that splits,
+in proportion otherwise. Both keep the home, the place, the profiles, the tags, the parent group and
+what the members got used to. The facts, who lives in the group and the groups inside it stay with
+the first. No member is made or lost. Groups that live nowhere count as sharing one place.

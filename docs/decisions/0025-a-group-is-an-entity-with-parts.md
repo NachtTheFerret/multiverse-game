@@ -63,12 +63,19 @@ an effect meant to calm rioters would land mostly on members who were already ca
 What a group does to its place happens each day, at full strength: how to weigh it, and how the lab
 counts the acts of a group, are left to #141.
 
+## A group that splits
+
+Checked every `sorting_days` days, a month by default, on where the members are on a bar, effects
+left aside: a passing effect does not divide a group for good. The camps are counted past the
+segment next to the middle one, as the approved mockup shows. Those below the middle that day leave;
+those in the middle stay. The thresholds are world rules.
+
 ## Consequences
 
 - A group holds the groups inside it for links of scope `contents`, the nearest holder with the
   property being read, as with homes. Whether this is all that "what pushes the parent" means is
   to be confirmed (#139).
 
-- Photo version 24, then 27 with the packets: a base saved before is recreated.
+- Photo version 24, then 27 with the packets and 28 with the splits: a base saved before is recreated.
 - Who has two traits at once is not known, except after a split.
 - Reactions of a group will be an average of its parts: half who love and half who hate give none.

@@ -444,6 +444,18 @@ pub struct Rules {
     /// The most packets the members of a group who hold an effect are kept in.
     #[serde(default = "Rules::default_effect_packets")]
     pub effect_packets: u16,
+    /// Days between two checks of the groups that split. Zero never checks.
+    #[serde(default = "Rules::default_sorting_days")]
+    pub sorting_days: u16,
+    /// The share of its members, in percent, a group needs far on each side of a bar to split.
+    #[serde(default = "Rules::default_split_share")]
+    pub split_share: u8,
+    /// How many segments from the middle one a member must be past to count as far.
+    #[serde(default = "Rules::default_split_segment")]
+    pub split_segment: u8,
+    /// The most groups that live at one place: past it, none there splits.
+    #[serde(default = "Rules::default_groups_per_place")]
+    pub groups_per_place: u16,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -499,6 +511,26 @@ impl Rules {
     /// The most packets of an effect when the content says nothing.
     pub const fn default_effect_packets() -> u16 {
         10
+    }
+
+    /// The days between two checks of the groups when the content says nothing.
+    pub const fn default_sorting_days() -> u16 {
+        30
+    }
+
+    /// The share of each camp that splits a group when the content says nothing.
+    pub const fn default_split_share() -> u8 {
+        25
+    }
+
+    /// The segments past which a member is far when the content says nothing.
+    pub const fn default_split_segment() -> u8 {
+        1
+    }
+
+    /// The most groups at a place when the content says nothing.
+    pub const fn default_groups_per_place() -> u16 {
+        20
     }
 
     /// How long an author stays one when the content says nothing.

@@ -264,8 +264,59 @@ struct Who {
     parts: BTreeMap<i8, u32>,
 }
 
+// The packets of a group that splits, of those who stay and of those who leave: `taken` says how
+// many of each temperament leave on each bar, `leaving` how many of the whole group.
+pub(super) fn split_packets(
+    packets: &[Packet],
+    sizes: &BTreeMap<Id<Property>, BTreeMap<i8, u32>>,
+    taken: &BTreeMap<Id<Property>, BTreeMap<i8, u32>>,
+    (leaving, headcount): (u32, u32),
+) -> (Vec<Packet>, Vec<Packet>) {
+    // Counted over the packets together, so that neither side holds more than it has.
+    let share = |had: u64, given: u32, among: u32| had * u64::from(given) / u64::from(among.max(1));
+    let part = |had: &mut u64, count: u32, given: u32, among: u32| {
+        let before = share(*had, given, among);
+        *had += u64::from(count);
+        let gone = share(*had, given, among) - before;
+        u32::try_from(gone).expect("no more than the packet")
+    };
+    let (mut kept, mut gone) = (Vec::new(), Vec::new());
+    let mut all = 0;
+    let mut by_segment: BTreeMap<(Id<Property>, i8), u64> = BTreeMap::new();
+    for packet in packets {
+        let (mut stays, mut leaves) = (packet.clone(), packet.clone());
+        if let Some(of) = packet.of
+            && let Some(bar) = sizes.get(&of)
+        {
+            leaves.parts.clear();
+            for (&segment, &count) in &packet.parts {
+                let among = bar.get(&segment).copied().unwrap_or(0);
+                let given = taken[&of].get(&segment).copied().unwrap_or(0);
+                let had = by_segment.entry((of, segment)).or_default();
+                let out = part(had, count, given, among);
+                if out > 0 {
+                    leaves.parts.insert(segment, out);
+                }
+                stays.parts.insert(segment, count - out);
+            }
+            stays.parts.retain(|_, count| *count > 0);
+            leaves.members = leaves.parts.values().sum();
+        } else {
+            leaves.members = part(&mut all, packet.members, leaving, headcount);
+        }
+        stays.members = packet.members - leaves.members;
+        if stays.members > 0 {
+            kept.push(stays);
+        }
+        if leaves.members > 0 {
+            gone.push(leaves);
+        }
+    }
+    (kept, gone)
+}
+
 // That many members shared out as the weights say, none lost or made up.
-fn shared_out(members: u32, weights: Vec<(i8, u64)>) -> BTreeMap<i8, u32> {
+pub(super) fn shared_out(members: u32, weights: Vec<(i8, u64)>) -> BTreeMap<i8, u32> {
     let whole: u64 = weights.iter().map(|&(_, weight)| weight).sum();
     let (mut before, mut placed) = (0, 0);
     let mut out = BTreeMap::new();

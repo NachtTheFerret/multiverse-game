@@ -363,6 +363,18 @@ pub struct RulesEntry {
     /// The most packets the members of a group who hold an effect are kept in.
     #[serde(default = "Rules::default_effect_packets")]
     pub effect_packets: u16,
+    /// Days between two checks of the groups that split.
+    #[serde(default = "Rules::default_sorting_days")]
+    pub sorting_days: u16,
+    /// The share of a group, in percent, each camp needs for it to split.
+    #[serde(default = "Rules::default_split_share")]
+    pub split_share: u8,
+    /// The segments past which a member is far.
+    #[serde(default = "Rules::default_split_segment")]
+    pub split_segment: u8,
+    /// The most groups at one place.
+    #[serde(default = "Rules::default_groups_per_place")]
+    pub groups_per_place: u16,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,
