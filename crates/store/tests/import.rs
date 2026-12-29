@@ -4,10 +4,12 @@ use std::path::Path;
 
 use content::files::File;
 use content::{parse, read_folder};
+use sim::catalog::{Catalog, Rows};
 use sim::id::RegionId;
 use sim::world::World;
 use sqlx::PgPool;
-use store::{Imported, StoreError, import, load_catalog, migrate, open};
+use sqlx::types::Json;
+use store::{Imported, StoreError, import, load, load_catalog, migrate, open, prepare, save};
 
 const EXTRA: &str = r#"
 [[profile]]
@@ -70,6 +72,7 @@ async fn adds_a_new_profile_and_keeps_the_others(pool: PgPool) {
         added,
         Imported {
             profiles: 1,
+            added: vec!["profile Nain".to_owned()],
             ..Imported::default()
         }
     );
@@ -274,4 +277,48 @@ actions = [
         load_catalog(&pool).await.expect("stored"),
         written.expect("a sound catalogue")
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn writes_neither_settings_nor_world_if_a_server_saved_meanwhile(pool: PgPool) {
+    ready(&pool).await;
+    let before = load_catalog(&pool).await.expect("stored");
+    let folder = std::env::temp_dir().join(format!("import-overtaken-{}", std::process::id()));
+    let mut world = World::new(1);
+    save(&pool, &folder, &mut world).await.expect("saved");
+    let mut ours = load(&pool, &folder).await.expect("read").expect("a world");
+
+    let pending = prepare(&pool, &trial_with(EXTRA), false, Some(&ours))
+        .await
+        .expect("sound");
+    // The running server saves while the import is under way.
+    save(&pool, &folder, &mut world).await.expect("saved");
+    let refused = pending.commit_with(&folder, &mut ours).await;
+
+    std::fs::remove_dir_all(&folder).expect("removed");
+    assert!(matches!(refused, Err(StoreError::Overtaken)), "{refused:?}");
+    assert_eq!(load_catalog(&pool).await.expect("stored"), before);
+}
+
+#[sqlx::test(migrations = false)]
+async fn keeps_what_a_database_held_before_versions_as_the_first(pool: PgPool) {
+    ready(&pool).await;
+    let before = load_catalog(&pool).await.expect("stored");
+    // As a database filled before versions were kept.
+    sqlx::query("DELETE FROM catalog_version")
+        .execute(&pool)
+        .await
+        .expect("emptied");
+
+    import(&pool, &trial_with(EXTRA), false, None)
+        .await
+        .expect("one more");
+
+    let versions: Vec<Json<Rows>> =
+        sqlx::query_scalar("SELECT settings FROM catalog_version ORDER BY version")
+            .fetch_all(&pool)
+            .await
+            .expect("read");
+    assert_eq!(versions.len(), 2);
+    assert_eq!(Catalog::new(versions[0].0.clone()).expect("sound"), before);
 }

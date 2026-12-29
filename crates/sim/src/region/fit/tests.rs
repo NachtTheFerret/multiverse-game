@@ -154,3 +154,14 @@ fn refuses_to_take_away_a_property_that_has_a_value() {
 
     assert_eq!(problems, ["property calm still has a value on ann"]);
 }
+
+// A value outlives the profile that brought its property: it holds nothing back.
+#[test]
+fn ignores_a_value_whose_property_was_already_gone() {
+    let mut bare = rows();
+    bare.types[0].properties.clear();
+    let before = catalog(bare);
+    let region = region(&catalog(rows()));
+
+    assert!(region.unfit(&before, &before).is_empty());
+}

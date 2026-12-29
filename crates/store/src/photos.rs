@@ -40,11 +40,23 @@ type Parts = BTreeMap<Option<i32>, Part>;
 /// Saves the world in `folder`. Nothing counts as saved if it fails.
 pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Saved, StoreError> {
     let mut transaction = pool.begin().await?;
+    let saved = save_in(&mut transaction, folder, world).await?;
+    transaction.commit().await?;
+    world.mark_saved(saved.pass.cast_unsigned());
+    Ok(saved)
+}
+
+// Saves within a transaction of the caller, who commits it and then marks the world saved.
+pub(crate) async fn save_in(
+    transaction: &mut PgConnection,
+    folder: &Path,
+    world: &World,
+) -> Result<Saved, StoreError> {
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(SAVE_LOCK)
         .execute(&mut *transaction)
         .await?;
-    let (previous_pass, previous) = latest(&mut transaction).await?;
+    let (previous_pass, previous) = latest(&mut *transaction).await?;
     // A region that did not change keeps its file: that of the pass this world comes from, so
     // another program having saved in between would mix two worlds.
     if previous_pass.cast_unsigned() != world.saved_pass() {
@@ -88,8 +100,6 @@ pub async fn save(pool: &PgPool, folder: &Path, world: &mut World) -> Result<Sav
         .execute(&mut *transaction)
         .await?;
     }
-    transaction.commit().await?;
-    world.mark_saved(pass.cast_unsigned());
     Ok(Saved {
         pass,
         regions_written,

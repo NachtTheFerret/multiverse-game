@@ -15,7 +15,7 @@ mod photos;
 mod text;
 
 pub use catalog::load_catalog;
-pub use import::{Imported, import};
+pub use import::{Imported, Pending, import, prepare};
 pub use photos::{Saved, load, save};
 
 static MIGRATIONS: Migrator = sqlx::migrate!();

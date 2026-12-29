@@ -3,17 +3,20 @@
 //! world could not run under.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use content::compile::{IdBook, Names, compile};
 use content::files::File;
+use serde::Deserialize;
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
 use sim::world::World;
 use sqlx::types::Json;
-use sqlx::{AssertSqlSafe, PgConnection, PgPool};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::StoreError;
 use crate::catalog::{load_rows, stored};
+use crate::photos::save_in;
 use crate::text::word;
 
 // Any number: it only has to be the same for every import.
@@ -26,6 +29,8 @@ pub struct Imported {
     pub profiles: usize,
     /// New rows of every other table.
     pub others: usize,
+    /// The names of all the new rows.
+    pub added: Vec<String>,
     /// Rows that now read otherwise.
     pub changed: Vec<String>,
     /// Rows taken away.
@@ -41,15 +46,63 @@ impl Imported {
     }
 }
 
-/// Imports the files in one transaction: all of it, or nothing. A stored row that the files no
-/// longer hold is taken away only if `remove` is asked. `world` is the living one, if any: the
-/// new settings must still allow all it uses.
+/// An import checked and written, that counts only once committed.
+pub struct Pending {
+    transaction: Transaction<'static, Postgres>,
+    catalog: Catalog,
+    report: Imported,
+}
+
+impl Pending {
+    /// The catalogue as it will be.
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
+
+    /// What the import does.
+    pub fn report(&self) -> &Imported {
+        &self.report
+    }
+
+    /// Writes the settings.
+    pub async fn commit(self) -> Result<Imported, StoreError> {
+        self.transaction.commit().await?;
+        Ok(self.report)
+    }
+
+    /// Writes the settings and saves `world` together, or neither: a save made meanwhile by a
+    /// running server refuses both.
+    pub async fn commit_with(
+        mut self,
+        folder: &Path,
+        world: &mut World,
+    ) -> Result<Imported, StoreError> {
+        let saved = save_in(&mut self.transaction, folder, world).await?;
+        let report = self.commit().await?;
+        world.mark_saved(saved.pass.cast_unsigned());
+        Ok(report)
+    }
+}
+
+/// Imports the files in one transaction: all of it, or nothing. See [`prepare`].
 pub async fn import(
     pool: &PgPool,
     file: &File,
     remove: bool,
     world: Option<&World>,
 ) -> Result<Imported, StoreError> {
+    prepare(pool, file, remove, world).await?.commit().await
+}
+
+/// Checks the files against what is stored and writes them in a transaction left open. A stored
+/// row that the files no longer hold is taken away only if `remove` is asked. `world` is the
+/// living one, if any: the new settings must still allow all it uses.
+pub async fn prepare(
+    pool: &PgPool,
+    file: &File,
+    remove: bool,
+    world: Option<&World>,
+) -> Result<Pending, StoreError> {
     let mut transaction = pool.begin().await?;
     // Two imports at once would give the same identifier to two names.
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
@@ -57,14 +110,14 @@ pub async fn import(
         .execute(&mut *transaction)
         .await?;
     let old = load_rows(&mut transaction).await?;
-    let past: Vec<Json<Rows>> =
+    let past: Vec<Json<PastNames>> =
         sqlx::query_scalar("SELECT settings FROM catalog_version ORDER BY version")
             .fetch_all(&mut *transaction)
             .await?;
     // A name keeps its identifier even once removed: what remembers it must not meet another.
     let mut names = IdBook::default();
     for version in &past {
-        book(&mut names, &version.0);
+        version.0.book(&mut names);
     }
     book(&mut names, &old);
     let wanted = compile(file, &mut names)?;
@@ -140,6 +193,7 @@ pub async fn import(
         rules: match (&old.rules, wanted.rules()) {
             (None, Some(new)) => {
                 report.others += 1;
+                report.added.push("the rules of the world".to_owned());
                 Some(new.clone())
             }
             (Some(had), Some(new)) => {
@@ -161,19 +215,20 @@ pub async fn import(
     if !problems.is_empty() {
         return Err(StoreError::InUse(problems));
     }
-    if !report.is_new_version() {
-        return Ok(std::mem::take(report));
+    if report.is_new_version() {
+        let time = world.map_or(0, |world| world.now().seconds().cast_signed());
+        // A database filled before versions were kept: what it held is the first.
+        if past.is_empty() && !old.types.is_empty() {
+            record(&mut transaction, time, &old, &Imported::default()).await?;
+        }
+        record(&mut transaction, time, &rows, report).await?;
+        replace(&mut transaction, &rows).await?;
     }
-
-    let time = world.map_or(0, |world| world.now().seconds().cast_signed());
-    // A database filled before versions were kept: what it held is the first.
-    if past.is_empty() && !old.types.is_empty() {
-        record(&mut transaction, time, &old, &Imported::default()).await?;
-    }
-    record(&mut transaction, time, &rows, report).await?;
-    replace(&mut transaction, &rows).await?;
-    transaction.commit().await?;
-    Ok(std::mem::take(report))
+    Ok(Pending {
+        transaction,
+        catalog: after,
+        report: std::mem::take(report),
+    })
 }
 
 async fn record(
@@ -182,7 +237,11 @@ async fn record(
     settings: &Rows,
     report: &Imported,
 ) -> Result<(), StoreError> {
-    let changes = BTreeMap::from([("changed", &report.changed), ("removed", &report.removed)]);
+    let changes = BTreeMap::from([
+        ("added", &report.added),
+        ("changed", &report.changed),
+        ("removed", &report.removed),
+    ]);
     sqlx::query("INSERT INTO catalog_version (world_time, settings, changes) VALUES ($1, $2, $3)")
         .bind(time)
         .bind(Json(settings))
@@ -226,6 +285,45 @@ async fn replace(connection: &mut PgConnection, rows: &Rows) -> Result<(), Store
         }
     }
     Ok(())
+}
+
+// A row of any version, read by its identifier and name only: a record that gains a field must
+// not make the older versions unreadable.
+#[derive(Deserialize)]
+struct Named {
+    id: u64,
+    name: String,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct PastNames {
+    types: Vec<Named>,
+    families: Vec<Named>,
+    properties: Vec<Named>,
+    tags: Vec<Named>,
+    profiles: Vec<Named>,
+    effects: Vec<Named>,
+    links: Vec<Named>,
+    triggers: Vec<Named>,
+}
+
+impl PastNames {
+    fn book(&self, book: &mut IdBook) {
+        fn keep<T>(names: &mut Names<T>, rows: &[Named]) {
+            for row in rows {
+                names.keep(row.name.clone(), Id::from_bits(row.id));
+            }
+        }
+        keep(&mut book.types, &self.types);
+        keep(&mut book.families, &self.families);
+        keep(&mut book.properties, &self.properties);
+        keep(&mut book.tags, &self.tags);
+        keep(&mut book.profiles, &self.profiles);
+        keep(&mut book.effects, &self.effects);
+        keep(&mut book.links, &self.links);
+        keep(&mut book.triggers, &self.triggers);
+    }
 }
 
 // The names already stored keep their identifiers.
@@ -275,6 +373,7 @@ fn merge<T: PartialEq>(
         }
     }
     for new in wanted.into_values() {
+        report.added.push(format!("{table} {}", key(&new).1));
         if table == "profile" {
             report.profiles += 1;
         } else {

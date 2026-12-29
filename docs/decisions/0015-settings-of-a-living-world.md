@@ -28,8 +28,11 @@ flowchart TB
   across versions.
 - `catalog_version` keeps each whole set of settings; each save records the one it was made
   under.
-- An import that changes the settings saves the world, so that a server still running on the
-  old ones is refused at its next save.
+- An import that changes the settings saves the world in the same transaction: both are written
+  or neither, and a server still running on the old ones is refused at its next save.
+- The rows of an entity are its starting point, and an effect already running keeps its end.
+- Older versions are read for their names and identifiers only, so a record can gain a field.
+  Whatever replays them will have to give each new field a default.
 
 ## Rejected
 

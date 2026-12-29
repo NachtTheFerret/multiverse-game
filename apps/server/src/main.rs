@@ -80,18 +80,19 @@ async fn import(folder: &Path, remove: bool) -> Result<String, ServerError> {
     let file = content::read_folder(folder)?;
     let pool = store::open(&database_url()?).await?;
     let saved = store::load(&pool, &photos).await?;
-    let done = store::import(&pool, &file, remove, saved.as_ref()).await?;
-    let catalog = store::load_catalog(&pool).await?;
+    let pending = store::prepare(&pool, &file, remove, saved.as_ref()).await?;
     let is_new = saved.is_none();
     let mut world = saved.unwrap_or_else(|| World::new(WORLD_SEED));
     let now = world.now();
     let region = world.region_mut(RegionId::default());
-    let entities = content::world::populate(&file, &catalog, region, now)?;
+    let entities = content::world::populate(&file, pending.catalog(), region, now)?;
     // Also when only the settings changed: a server still running on the old ones is then
-    // refused at its next save.
-    if is_new || entities > 0 || done.is_new_version() {
-        store::save(&pool, &photos, &mut world).await?;
-    }
+    // refused at its next save. Settings and world are written together.
+    let done = if is_new || entities > 0 || pending.report().is_new_version() {
+        pending.commit_with(&photos, &mut world).await?
+    } else {
+        pending.commit().await?
+    };
     let mut report = format!(
         "imported: {} new profiles, {} other new rows, {entities} new entities",
         done.profiles, done.others

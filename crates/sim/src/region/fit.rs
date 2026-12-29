@@ -65,8 +65,12 @@ impl Region {
             let entity = self.entities.get(&id);
             // A profile already refused above says enough.
             let known = entity.is_some_and(|it| after.profile(it.birth_profile_id).is_some());
-            let kept = entity.is_some_and(|it| self.model(after, it, property).is_some());
-            if known && !kept {
+            // A value left by a property the entity no longer has holds nothing back.
+            let taken = entity.is_some_and(|it| {
+                self.model(before, it, property).is_some()
+                    && self.model(after, it, property).is_none()
+            });
+            if known && taken {
                 let name = before
                     .property(property)
                     .map_or("?", |row| row.name.as_str());
