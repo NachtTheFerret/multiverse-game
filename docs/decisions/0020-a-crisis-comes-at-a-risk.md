@@ -33,3 +33,5 @@ flowchart TB
 - The screen draws where the risk starts, not the chance of the day (#113).
 - Groups are not built: their share of members who break will come with them (#112).
 - Who the crisis is aimed at is a change of its own (#111).
+- Since the balancing of 2026-12-29, the trial outburst rises to 6 % a day at most, so that it
+  happens less than three times a year.
