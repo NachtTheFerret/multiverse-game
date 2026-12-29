@@ -263,6 +263,8 @@ fn refuses_a_link_that_says_only_part_of_how_its_push_changes() {
         "lasting = 40\n",
         "days = 5\ndays_with = \"shorter\"\n",
         "days = 5\ndays_property = \"anger\"\n",
+        "days = 5\nlasting = 200\n",
+        "worsens = \"up\"\n",
     ] {
         let file = parse(&format!("{}{half}", link(""))).expect("well written");
 

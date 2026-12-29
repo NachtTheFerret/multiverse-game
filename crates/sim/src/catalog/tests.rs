@@ -671,6 +671,7 @@ fn refuses_wear_it_cannot_follow() {
         linked(|link| {
             let mut wear = Wear {
                 lasting: 40,
+                worsens: Default::default(),
                 days: 60,
                 recover_days: 180,
                 days_property_id: None,

@@ -395,7 +395,7 @@ fn still_settles_a_crowd_whose_pushes_wear_and_worsen() {
         )
         .replace(
             "coefficient = 25\n",
-            "coefficient = 25\ndays = 30\nlasting = 250\n",
+            "coefficient = 25\ndays = 30\nlasting = 250\nworsens = \"both\"\n",
         );
     let mut world = World::new(&worn);
     swing(&mut world, 2_000);
@@ -411,7 +411,7 @@ fn still_damps_a_loop_through_a_town_when_it_wears() {
         .replace("name = \"district\"\nprofile = \"place\"\n", "name = \"district\"\nprofile = \"place\"\nhome = \"town\"\n\n[[entity]]\nname = \"town\"\nprofile = \"place\"\n")
         .replace("coefficient = -25\n", "coefficient = -25\ndays = 30\nlasting = 40\n");
     let ring = "[[link]]\nname = \"district to town\"\nfrom = \"anger\"\nto = \"anger\"\n\
-                coefficient = 50\nscope = \"container\"\ndays = 90\nlasting = 200\n";
+                coefficient = 50\nscope = \"container\"\ndays = 90\nlasting = 200\nworsens = \"both\"\n";
     let mut world = World::new(&format!("{town}{ring}"));
     let early = swing(&mut world, 100);
     swing(&mut world, 3_000);

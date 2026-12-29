@@ -69,7 +69,7 @@ fn feels_a_garrison_again_in_full_only_after_a_long_absence() {
 #[test]
 fn grows_angrier_at_a_wrong_that_goes_on() {
     let wrong = GARRISON.replace("coefficient = 20", "coefficient = 5");
-    let mut world = World::new(&wrong.replace("lasting = 40", "lasting = 250"));
+    let mut world = World::new(&wrong.replace("lasting = 40", "lasting = 250\nworsens = \"up\""));
     world.pass_days(10);
     let early = world.number("ana", "anger");
 
@@ -139,4 +139,22 @@ fn keeps_what_one_is_used_to_across_a_save() {
         photo::take_region(&region)
     };
     assert_eq!(next(&loaded), next(&world));
+}
+
+#[test]
+fn does_not_let_calm_feed_itself_when_only_anger_gets_worse() {
+    // A push that soothes, on a link that only worsens what angers.
+    let soothing = |worsens: &str| {
+        let calm = GARRISON
+            .replace("coefficient = 20", "coefficient = -5")
+            .replace(
+                "lasting = 40",
+                &format!("lasting = 250\nworsens = \"{worsens}\""),
+            );
+        let mut world = World::new(&calm);
+        world.pass_days(700);
+        world.read("ana", "anger")
+    };
+
+    assert_eq!([soothing("up"), soothing("down")], ["-10", "-25"]);
 }

@@ -208,8 +208,14 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
         (None, None) => None,
         _ => return Err(refuse("`days_property` and `days_with` go together")),
     };
+    if entry.lasting.is_some_and(|lasting| lasting > 100) && entry.worsens.is_none() {
+        return Err(refuse(
+            "a push that gets worse says which way: `worsens` is `up`, `down` or `both`",
+        ));
+    }
     let wear = entry.days.map(|days| Wear {
         lasting: entry.lasting.unwrap_or(100),
+        worsens: entry.worsens.unwrap_or_default(),
         days,
         recover_days: entry.recover_days.unwrap_or(days),
         days_property_id,
@@ -218,7 +224,8 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
     let said = entry.lasting.is_some()
         || entry.recover_days.is_some()
         || entry.theme.is_some()
-        || days_property_id.is_some();
+        || days_property_id.is_some()
+        || entry.worsens.is_some();
     if wear.is_none() && said {
         return Err(refuse("a push that changes needs `days`"));
     }

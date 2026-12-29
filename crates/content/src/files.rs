@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use sim::catalog::records::{
     Carrier, Gesture, More, PropertyKind, Rules, Scope, Stretch, TagMode, Target, Visibility,
+    Worsens,
 };
 
 /// One content file, or several put together.
@@ -283,6 +284,8 @@ pub struct LinkEntry {
     pub recover_days: Option<u32>,
     /// What it shares with the pushes it wakes.
     pub theme: Option<String>,
+    /// Which pushes get worse: `up`, `down` or `both`. Needed when `lasting` is over 100.
+    pub worsens: Option<Worsens>,
     /// The property of the pushed entity that changes `days`.
     pub days_property: Option<String>,
     /// Which way it changes them: `shorter` or `longer`.

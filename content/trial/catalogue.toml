@@ -204,3 +204,5 @@ scope = "contacts"
 # Angry neighbours wear one down: twice as much in the long run.
 days = 90
 lasting = 200
+# Anger feeds anger; calm does not feed itself.
+worsens = "up"

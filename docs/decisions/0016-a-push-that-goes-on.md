@@ -35,6 +35,10 @@ flowchart TB
   so that a push can take centuries. A world saved before loads; an older program would load a
   newer one and forget its habits.
 
+Revised the same day, with the owner's approval: a link that gets worse says which of its pushes
+do (`worsens`: `up`, `down` or `both`). Without it a calm that goes on fed itself and could hold
+a district for a century. Wearing out applies either way. A catalogue stored before reads `both`.
+
 ## Rejected
 
 - A date per cause: more to keep, and a summary computed week by week could not use it.
