@@ -4,7 +4,8 @@ const TRIAL: &str = "../../content/trial";
 
 #[test]
 fn measures_every_year_of_every_seed() {
-    let measures = measure(Path::new(TRIAL), 2, 2).expect("the trial content");
+    let measures =
+        measure(Path::new(TRIAL), &mut IdBook::default(), 2, 2).expect("the trial content");
 
     let calm = measures
         .values
@@ -24,10 +25,25 @@ fn measures_every_year_of_every_seed() {
 
 #[test]
 fn gives_the_same_measures_for_the_same_content() {
-    let once = measure(Path::new(TRIAL), 1, 1).expect("the trial content");
+    let once = measure(Path::new(TRIAL), &mut IdBook::default(), 1, 1).expect("the trial content");
 
     assert_eq!(
         once,
-        measure(Path::new(TRIAL), 1, 1).expect("the trial content")
+        measure(Path::new(TRIAL), &mut IdBook::default(), 1, 1).expect("the trial content")
     );
+}
+
+#[test]
+fn names_the_link_that_pushed_the_most() {
+    let series = |pushed: &[(&str, i128)]| Series {
+        pushed: pushed
+            .iter()
+            .map(|&(name, by)| (name.to_owned(), by))
+            .collect(),
+        ..Series::default()
+    };
+
+    assert_eq!(series(&[("a", 1), ("b", 3)]).main_cause(), Some("b"));
+    assert_eq!(series(&[("a", 0)]).main_cause(), None);
+    assert_eq!(series(&[]).main_cause(), None);
 }

@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use content::compile::IdBook;
 use sim::catalog::Catalog;
 use sim::id::{Id, RegionId};
 use sim::region::Region;
@@ -58,10 +59,16 @@ pub struct Measures {
     pub acts: BTreeMap<(String, String), u64>,
 }
 
-/// Lives `seeds` worlds of a folder of content for `years` years each.
-pub fn measure(folder: &Path, years: u32, seeds: u32) -> Result<Measures, CompareError> {
+/// Lives `seeds` worlds of a folder of content for `years` years each. Chance is drawn from the
+/// identifiers, so two sides to compare share one `book`: a name keeps its identifier in both.
+pub fn measure(
+    folder: &Path,
+    book: &mut IdBook,
+    years: u32,
+    seeds: u32,
+) -> Result<Measures, CompareError> {
     let file = content::read_folder(folder)?;
-    let catalog = content::compile::compile(&file, &mut Default::default())?;
+    let catalog = content::compile::compile(&file, book)?;
     let mut measures = Measures::default();
     for seed in 0..seeds {
         let mut world = World::new(FIRST_SEED + u64::from(seed));
