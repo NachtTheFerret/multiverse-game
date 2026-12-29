@@ -1,5 +1,7 @@
 //! The life of groups over the years: they split, make one again and lose nobody.
 
+use std::collections::BTreeMap;
+
 use crate::world::World;
 
 const OUTBURST: &str = r#"
@@ -64,18 +66,46 @@ fn groups(world: &World) -> (usize, u32) {
     })
 }
 
-fn outbursts(world: &World) -> u32 {
-    let act = world.catalog.profiles().find(|p| p.name == "outburst");
-    let act = act.expect("the act").id;
-    let done = world
-        .region
-        .facts()
-        .filter(|fact| fact.act_profile_id == act);
-    done.map(|fact| fact.members.unwrap_or(1)).sum()
+// How many members of each temperament there are, over all the groups.
+fn temperaments(world: &World) -> BTreeMap<i8, u32> {
+    let anger = world.catalog.properties().find(|p| p.name == "anger");
+    let anger = anger.expect("anger").id;
+    let mut found = BTreeMap::new();
+    for entity in world.region.entities() {
+        let Some(group) = world.region.group(entity.id) else {
+            continue;
+        };
+        let mut parts = world.region.parts(entity.id, anger).peekable();
+        if parts.peek().is_none() {
+            *found.entry(0).or_default() += group.headcount;
+        }
+        for (segment, part) in parts {
+            *found.entry(segment).or_default() += part.count;
+        }
+    }
+    found
+}
+
+// The average anger of all the members of all the groups.
+fn anger(world: &World) -> f64 {
+    let property = world.catalog.properties().find(|p| p.name == "anger");
+    let property = property.expect("anger").id;
+    let (mut total, mut members) = (0.0, 0_u32);
+    for entity in world.region.entities() {
+        let Some(group) = world.region.group(entity.id) else {
+            continue;
+        };
+        let found = world.region.resolve(&world.catalog, entity.id, property);
+        let value = found.expect("its anger").value.to_string();
+        let value: f64 = value.parse().expect("a number");
+        total += value * f64::from(group.headcount);
+        members += group.headcount;
+    }
+    total / f64::from(members)
 }
 
 #[test]
-fn splits_two_camps_and_loses_nobody_over_years_of_war_and_peace() {
+fn splits_in_war_and_peace_and_makes_one_again_losing_nobody() {
     let war = r#"
 [[effect]]
 name = "levy"
@@ -118,16 +148,20 @@ wait_days = 1000
     ]
     .concat();
     let mut world = World::new(&rows);
-    let mut seen = std::collections::BTreeSet::new();
+    let born = temperaments(&world);
+    let mut standing = vec![1];
 
     for month in 1..=260 {
         world.pass_days(28);
-        let (standing, members) = groups(&world);
-        assert_eq!(members, 200, "month {month}");
-        seen.insert(standing);
+        assert_eq!(temperaments(&world), born, "month {month}");
+        let (count, _) = groups(&world);
+        if standing.last() != Some(&count) {
+            standing.push(count);
+        }
     }
 
-    assert_eq!(seen.into_iter().collect::<Vec<_>>(), [1, 2]);
+    // Split, made one again, and split anew.
+    assert_eq!(standing.get(..4), Some(&[1, 2, 1, 2][..]), "{standing:?}");
 }
 
 #[test]
@@ -150,8 +184,9 @@ fn changes_little_for_the_same_people_when_their_group_splits() {
 
     assert_eq!(groups(&whole), (1, 200));
     assert_eq!(groups(&split), (2, 200));
-    let (one, two) = (outbursts(&whole), outbursts(&split));
-    assert!(one.abs_diff(two) * 10 < one, "{one} against {two}");
+    assert_eq!(temperaments(&split), temperaments(&whole));
+    let (one, two) = (anger(&whole), anger(&split));
+    assert!((one - two).abs() < 3.0, "{one} against {two}");
 }
 
 #[test]
@@ -175,7 +210,7 @@ fn makes_one_of_two_groups_only_when_their_members_stand_alike() {
 }
 
 #[test]
-fn keeps_every_member_of_many_groups_of_several_districts() {
+fn keeps_every_member_of_many_groups_that_split_over_several_districts() {
     let mut rows = [
         OUTBURST.to_owned(),
         link("militarism", "contents", 20),
@@ -183,24 +218,29 @@ fn keeps_every_member_of_many_groups_of_several_districts() {
     ]
     .concat();
     let mut members = 0;
-    for (at, militarism) in [70, 30, -20].into_iter().enumerate() {
+    for (at, militarism) in [20, 0, -20].into_iter().enumerate() {
         let name = format!("district {at}");
         rows += &district(&name, militarism);
         for size in 1..=4_u32 {
             let count = 100 * size;
-            let spread = format!(
-                "spread = {{ anger = {{ \"-3\" = {}, \"-1\" = 10, \"3\" = {} }} }}",
-                20 * size,
-                25 * size
+            // Its own resting piety keeps each apart from its neighbours.
+            let apart = format!(
+                "values = {{ piety = {size} }}\n\
+                 spread = {{ anger = {{ \"-3\" = {}, \"3\" = {} }} }}",
+                40 * size,
+                40 * size
             );
-            rows += &group(&format!("crowd {at} {size}"), &name, count, &spread);
+            rows += &group(&format!("crowd {at} {size}"), &name, count, &apart);
             members += count;
         }
     }
     let mut world = World::new(&rows);
+    let born = temperaments(&world);
 
     for year in 1..=20 {
         world.pass_days(364);
+        assert_eq!(temperaments(&world), born, "year {year}");
         assert_eq!(groups(&world).1, members, "year {year}");
     }
+    assert!(groups(&world).0 > 12, "{}", groups(&world).0);
 }
