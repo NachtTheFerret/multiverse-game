@@ -56,6 +56,8 @@ flowchart LR
 ## Consequences
 
 - Reading a value walks the effects of the entity. To be timed against the step 0 threshold.
+- A day of 5,000 people takes 0.17 s with 8 properties and 3 links, and 18 s with 40 and 200:
+  far above the 0.2 s of step 0 at that load (issue 83).
 - One lock holds the running world: a day and its save block the readers for that time.
 - A place pushed by its town through a link stops copying that value from it, so it is not
   counted twice.
