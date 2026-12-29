@@ -1,6 +1,8 @@
 use super::*;
+use crate::catalog::records::{
+    Action, Condition, Deed, Effect, Link, Rules, Scope, TagMode, Target, Test, Trigger,
+};
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
-use crate::catalog::records::{Condition, Link, Rules, Scope, Target, Test, Trigger};
 use crate::id::RegionId;
 
 fn id<T>(counter: u64) -> Id<T> {
@@ -459,4 +461,58 @@ fn refuses_a_profile_with_an_unknown_trigger() {
         Catalog::new(rows),
         Err(CatalogError::Unknown { .. })
     ));
+}
+
+fn acting(action: Action) -> Rows {
+    let effect = Effect {
+        id: id(1),
+        name: "deed".to_owned(),
+        exclusive_family: None,
+        strength: 0,
+        duration: None,
+        tag_mode: TagMode::All,
+        tags: BTreeSet::new(),
+        modifiers: Vec::new(),
+        actions: vec![action],
+    };
+    Rows {
+        effects: vec![effect],
+        ..rows()
+    }
+}
+
+#[test]
+fn refuses_an_action_that_names_something_unknown() {
+    let deed = |deed, with_tag| {
+        acting(Action {
+            on: Target::Actor,
+            with_tag,
+            deed,
+        })
+    };
+    let rows = [
+        deed(Deed::AddTag { tag: id(9) }, None),
+        deed(Deed::PutEffect { effect: id(1) }, Some(id(9))),
+    ];
+
+    for rows in rows {
+        assert!(matches!(
+            Catalog::new(rows),
+            Err(CatalogError::Unknown { .. })
+        ));
+    }
+}
+
+#[test]
+fn refuses_an_added_profile_past_its_whole() {
+    let rows = acting(Action {
+        on: Target::Actor,
+        with_tag: None,
+        deed: Deed::AddProfile {
+            profile: id(2),
+            degree: 101,
+        },
+    });
+
+    assert_eq!(refusal(rows), "effect `deed`: a degree goes from 0 to 100");
 }

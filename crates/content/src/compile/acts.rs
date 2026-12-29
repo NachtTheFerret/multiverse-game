@@ -102,7 +102,9 @@ fn one_action(by: &str, entry: &ActionEntry, book: &IdBook) -> Result<Action, Co
         });
     }
     // A degree says how much of an added profile: it means nothing elsewhere.
-    let stray = entry.degree.is_some() && entry.add_profile.is_none();
+    let stray = entry.degree.is_some() && entry.add_profile.is_none()
+        || entry.change.is_none() && (entry.by.is_some() || entry.lasting)
+        || entry.change.is_some() && entry.by.is_none();
     let [deed] = deeds[..] else {
         return Err(ContentError::Unclear(by.to_owned()));
     };

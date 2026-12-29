@@ -1,6 +1,8 @@
 //! Thresholds and what follows: triggers are watched at the end of a beat, the act happens at
 //! the next one, and waits before it can happen again.
 
+use std::collections::BTreeSet;
+
 use sha2::{Digest, Sha256};
 
 use super::entity::{Entity, Fact, OwnValue, TagChange};
@@ -37,13 +39,15 @@ impl Region {
                 if self.holds(catalog, actor, &trigger.conditions)?
                     && draws(trigger, seed, act.id, actor.id, now)
                 {
-                    held.push((act.id, actor.id, now.after(trigger.cooldown)));
+                    // Found now: what happens later the same day cannot have caused it.
+                    let cause = self.cause(actor, &trigger.conditions);
+                    held.push((act.id, actor.id, cause, now.after(trigger.cooldown)));
                 }
             }
         }
-        for (act, actor, until) in held {
+        for (act, actor, cause, until) in held {
             self.waits.insert((act, actor), until);
-            self.pending.push((act, actor));
+            self.pending.push((act, actor, cause));
             self.saved = false;
         }
         Ok(())
@@ -56,11 +60,7 @@ impl Region {
         conditions: &[Condition],
     ) -> Result<bool, EntityError> {
         for condition in conditions {
-            let subject = match condition.on {
-                Target::Place => actor.located_in_id,
-                Target::Actor | Target::Present => Some(actor.id),
-            };
-            let Some(subject) = subject else {
+            let Some(subject) = subject(actor, condition.on) else {
                 return Ok(false);
             };
             let holds = match condition.test {
@@ -95,9 +95,8 @@ impl Region {
 
     // Does the acts noted at the last beat, and keeps a fact of each.
     pub(super) fn happen(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
-        for (act, actor) in std::mem::take(&mut self.pending) {
+        for (act, actor, cause) in std::mem::take(&mut self.pending) {
             self.saved = false;
-            let cause = self.cause(catalog, act, actor);
             self.created += 1;
             let id = Id::new(self.id, self.created);
             let fact = Fact {
@@ -109,20 +108,31 @@ impl Region {
                 cause_id: cause,
             };
             self.facts.insert(id, fact);
-            let effects = catalog.profile(act).map(|act| act.effects.clone());
-            for effect in effects.unwrap_or_default() {
+            // An act brings the effects of its parents, as any profile does.
+            let effects: BTreeSet<_> = catalog
+                .lineage(act)
+                .filter(|act| act.parent_id.is_some())
+                .flat_map(|act| act.effects.iter().copied())
+                .collect();
+            for effect in effects {
                 let Some(row) = catalog.effect(effect) else {
                     continue;
                 };
+                let lasts = !row.modifiers.is_empty();
+                if row.actions.is_empty() {
+                    if lasts {
+                        self.add_effect(catalog, actor, effect, now)?;
+                    }
+                    continue;
+                }
                 // All of an effect or none of it: it is tried on a copy first.
                 let mut draft = self.clone();
-                let lasts = !row.modifiers.is_empty();
-                let done = if lasts {
+                let put = if lasts {
                     draft.add_effect(catalog, actor, effect, now)
                 } else {
                     Ok(())
                 };
-                let done = done.and_then(|()| {
+                let done = put.and_then(|()| {
                     row.actions
                         .iter()
                         .try_for_each(|action| draft.act(catalog, fact, action, now))
@@ -135,15 +145,14 @@ impl Region {
         Ok(())
     }
 
-    // The latest fact behind the values the conditions of this act look at.
-    fn cause(&self, catalog: &Catalog, act: Id<Profile>, actor: Id<Entity>) -> Option<Id<Fact>> {
-        let trigger = catalog.profile(act)?.trigger_id?;
-        let conditions = &catalog.trigger(trigger)?.conditions;
+    // The latest fact that moved one of the values the conditions look at.
+    fn cause(&self, actor: &Entity, conditions: &[Condition]) -> Option<Id<Fact>> {
         conditions
             .iter()
             .filter_map(|condition| match condition.test {
                 Test::AtLeast { property, .. } | Test::AtMost { property, .. } => {
-                    self.causes.get(&(actor, property)).copied()
+                    let subject = subject(actor, condition.on)?;
+                    self.causes.get(&(subject, property)).copied()
                 }
                 Test::Has { .. } | Test::Lacks { .. } => None,
             })
@@ -171,6 +180,10 @@ impl Region {
             }
         };
         for target in targets {
+            // Among those present, what does not concern one is not done to it.
+            if action.on == Target::Present && !self.concerns(catalog, target, action.deed)? {
+                continue;
+            }
             if let Some(tag) = action.with_tag
                 && !self.tags(catalog, target)?.iter().any(|t| t.tag == tag)
             {
@@ -179,6 +192,17 @@ impl Region {
             self.deed(catalog, fact.id, target, action.deed, now)?;
         }
         Ok(())
+    }
+
+    // Whether an entity can be given what a deed does.
+    fn concerns(&self, catalog: &Catalog, id: Id<Entity>, deed: Deed) -> Result<bool, EntityError> {
+        let birth = self.entity(id)?.birth_profile_id;
+        let kind = |id| catalog.profile(id).map(|profile| profile.type_id);
+        Ok(match deed {
+            Deed::Change { property, .. } => catalog.concerns(birth, property),
+            Deed::AddProfile { profile, .. } => kind(profile) == kind(birth),
+            _ => true,
+        })
     }
 
     fn deed(
@@ -200,7 +224,8 @@ impl Region {
                     .property(property)
                     .ok_or(EntityError::UnknownProperty(property))?;
                 let (low, high) = found.reach;
-                let value = found.moment.plus(amount).clamp(low, high);
+                // Every read clamps the moment, and the beat that follows stores it clamped.
+                let value = found.moment.plus(amount);
                 // A number that is changed stays changed; a bar comes back unless told not to.
                 let stays = lasting || row.kind == PropertyKind::Number;
                 let own = self
@@ -244,12 +269,21 @@ impl Region {
                 self.add_profile_at(catalog, target, profile, degree, now)?;
             }
             Deed::RemoveProfile { profile } => {
-                if let Some(added) = self.profiles.get_mut(&(target, profile)) {
+                let added = self.profiles.get_mut(&(target, profile));
+                if let Some(added) = added.filter(|added| added.until.is_none()) {
                     added.until = Some(now);
                 }
             }
         }
         Ok(())
+    }
+}
+
+// Whom a condition is about.
+fn subject(actor: &Entity, on: Target) -> Option<Id<Entity>> {
+    match on {
+        Target::Place => actor.located_in_id,
+        Target::Actor | Target::Present => Some(actor.id),
     }
 }
 
@@ -272,3 +306,6 @@ fn draws(trigger: &Trigger, seed: u64, act: Id<Profile>, actor: Id<Entity>, now:
     first.copy_from_slice(&digest[..8]);
     u64::from_le_bytes(first) % u64::from(CERTAIN) < u64::from(trigger.chance)
 }
+
+#[cfg(test)]
+mod tests;

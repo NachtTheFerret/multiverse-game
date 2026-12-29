@@ -69,6 +69,9 @@ pub enum CatalogError {
     /// World settings that values cannot follow.
     #[error("the rules of the world: {0}")]
     Rules(&'static str),
+    /// A degree past the whole.
+    #[error("effect `{0}`: a degree goes from 0 to 100")]
+    Degree(String),
     /// A link that cannot be followed.
     #[error("link `{name}`: {reason}")]
     Link {
@@ -557,6 +560,11 @@ impl Catalog {
                         self.profiles.contains_key(&profile)
                     }
                 };
+                if let Deed::AddProfile { degree, .. } = action.deed
+                    && degree > 100
+                {
+                    return Err(CatalogError::Degree(effect.name.clone()));
+                }
                 let tag = action
                     .with_tag
                     .is_none_or(|tag| self.tags.contains_key(&tag));

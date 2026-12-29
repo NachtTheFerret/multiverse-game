@@ -22,8 +22,11 @@ mod tags;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
+// An act noted, who does it and the fact behind it.
+type Pending = (Id<Profile>, Id<Entity>, Option<Id<Fact>>);
+
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
-pub use push::Push;
+pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use tags::{EffectiveTag, TagSource};
 
@@ -82,7 +85,7 @@ pub struct Region {
     effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
     facts: BTreeMap<Id<Fact>, Fact>,
     // Acts whose triggers held at the last beat: they happen at the next.
-    pending: Vec<(Id<Profile>, Id<Entity>)>,
+    pending: Vec<Pending>,
     // Until when an act cannot happen again to an actor.
     waits: BTreeMap<(Id<Profile>, Id<Entity>), GameTime>,
     // The last fact that moved a property of an entity.
