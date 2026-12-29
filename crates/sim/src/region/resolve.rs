@@ -37,8 +37,23 @@ pub enum Step {
         /// Its profiles, without the root of its type.
         profiles: Vec<Answer>,
     },
+    /// What a home left in another system gave.
+    Remembered(Value),
     /// The root profile of the type, or zero.
     Default(Answer),
+}
+
+impl Resolution {
+    // What a home answered, if the value comes from one.
+    pub(super) fn home_value(&self) -> Option<Value> {
+        match self.steps.last()? {
+            Step::Home { own, profiles, .. } => {
+                own.or_else(|| profiles.iter().find_map(|answer| answer.base))
+            }
+            Step::Remembered(value) => Some(*value),
+            _ => None,
+        }
+    }
 }
 
 /// A value with its reasons.
@@ -166,7 +181,14 @@ impl Region {
             .lives_in_id
             .filter(|_| !catalog.replaces_copy(property));
         while let Some(id) = next {
-            let home = self.entity(id)?;
+            // A home in another system is not read: what it gave is remembered.
+            let Some(home) = self.entities.get(&id) else {
+                if let Some(&value) = self.remembered.get(&(entity.id, property)) {
+                    steps.push(Step::Remembered(value));
+                    return Ok(value);
+                }
+                break;
+            };
             // A home that lacks the property answers nothing.
             let model = self.model(catalog, home, property);
             let own = self.own_base(id, property).filter(|_| model.is_some());

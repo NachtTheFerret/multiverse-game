@@ -35,6 +35,7 @@ export const labels = {
   silent: (property: string) => `ne dit rien sur « ${property} »`,
   nothing: "rien",
   homeless: "ne vit nulle part",
+  remembered: "Retenu de son foyer, resté ailleurs",
   notAsked: "pas consultée",
   limited: (min: string, max: string) => `Ramenée dans les limites : ${min} à ${max}.`,
   time: "Le temps",

@@ -200,6 +200,11 @@ pub enum StepView {
         /// What it said.
         place: HomeView,
     },
+    /// What a home left in another system gave.
+    Remembered {
+        /// It.
+        value: String,
+    },
     /// The default of the type, else zero.
     Default {
         /// What the root profile said.
@@ -388,6 +393,9 @@ fn step_view(region: &Region, catalog: &Catalog, step: &Step) -> Option<StepView
                 own: shown(*own),
                 profiles: profiles.iter().map(answer).collect(),
             },
+        },
+        Step::Remembered(value) => StepView::Remembered {
+            value: value.to_string(),
         },
         // Zero when the root profile says nothing: the browser shows what sim answers.
         Step::Default(said) => StepView::Default {

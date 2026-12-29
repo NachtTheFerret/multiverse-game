@@ -114,3 +114,32 @@ flowchart TB
 ## Consequences
 
 - A place declares the number in its type like any other value, so the inspector shows it.
+
+## Between systems
+
+The owner approved on 2026-12-29 four means of crossing (the void, portals, wormholes,
+teleportation), one kind of trip told apart by settings, and that a shut place stops a
+teleportation too. This part is what they share; each means arrives in its own change.
+
+- A passage joins a place of a system to a place of another, takes a fixed time and may be shut.
+  It belongs to the world: a region never reads another.
+- A departure takes the traveller out of its region with all that is aboard and what is written
+  of them. The world holds it until a day finds it due, then hands it over.
+- A shut door keeps it between the two; it can only be sent back the way it came.
+- Facts stay in the region where they happened.
+- What was flying to the traveller, or from it, now flies to the gate it left by, or from it.
+- A group whose other part stays behind is a group of its own.
+- A home in another system is not read. What it gave on departure is remembered, and read while
+  the home is out of reach. It pushes nothing from there.
+- Nothing happens to a traveller between two systems.
+
+```mermaid
+flowchart LR
+  gate["Region A: at the gate"] --> leave{"Passage and place let it out?"}
+  leave -->|no| stays["It stays"]
+  leave -->|yes| mail["World: a voyage with all aboard, in no region"]
+  mail --> due{"Due, and the door lets it in?"}
+  due -->|yes| there["Region B: at the other gate"]
+  due -->|no| held["It waits, or turns back"]
+  held --> mail
+```

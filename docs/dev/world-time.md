@@ -25,8 +25,8 @@ photos to `target/lab/halfway/` and reloads them. Both fingerprints must be equa
 `crates/store` saves a world as a pass: the clock and events, then every region that changed, one
 file each in `PHOTO_DIR`, named after its content. The pass is recorded in the `backup` table in
 one transaction, so a crash leaves the previous pass whole. A damaged or missing file refuses
-the load. Nothing travels between regions yet; when it does, it waits with the events, in the
-part every pass writes. Old passes are not deleted yet.
+the load. What is between two regions (`World::send`) is in none of them: it is written with the
+events, in the part every pass writes. Old passes are not deleted yet.
 
 ## Adding a rule
 

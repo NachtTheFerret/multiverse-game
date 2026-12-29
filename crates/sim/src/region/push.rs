@@ -268,7 +268,10 @@ impl<'a> Reading<'a> {
                 for first in [entity.lives_in_id, entity.located_in_id] {
                     let mut next = first;
                     while let (None, Some(id)) = (nearest, next) {
-                        let container = self.region.entity(id)?;
+                        // A home in another system is out of reach.
+                        let Ok(container) = self.region.entity(id) else {
+                            break;
+                        };
                         nearest = has(container).then_some(id);
                         // The same way up as the first step: homes, or places.
                         next = if first == entity.lives_in_id {

@@ -5,12 +5,17 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;
-use crate::id::RegionId;
+use crate::id::{Id, RegionId};
 
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
+use crate::region::entity::Entity;
 use crate::region::{EntityError, Region};
 use crate::time::{GameTime, SECONDS_PER_DAY};
+
+mod passage;
+
+pub use passage::{Gate, Passage, Voyage};
 
 const PULSES: u32 = 16;
 const LONGEST_WAIT: u32 = 86_400;
@@ -34,6 +39,11 @@ pub struct World {
     // The pass it was last saved or loaded as; 0 if never. Not part of the world.
     #[serde(skip)]
     saved_pass: u64,
+    // The ways between systems, and who is between two of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    passages: BTreeMap<(Gate, Gate), Passage>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    voyages: BTreeMap<Id<Entity>, Voyage>,
     // Each region has a photo of its own.
     #[serde(skip)]
     regions: BTreeMap<RegionId, Region>,
@@ -49,6 +59,8 @@ impl World {
             events_applied: 0,
             last_order: 0,
             saved_pass: 0,
+            passages: BTreeMap::new(),
+            voyages: BTreeMap::new(),
             regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {
@@ -120,6 +132,7 @@ impl World {
     pub fn pass_day(&mut self, catalog: &Catalog) -> Result<(), EntityError> {
         let next = self.now.after(SECONDS_PER_DAY);
         self.run_until(next);
+        self.deliver(catalog, next)?;
         let seed = self.randomness.seed();
         for region in self.regions.values_mut() {
             region.beat(catalog, next, seed)?;
