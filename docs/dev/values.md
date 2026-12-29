@@ -195,6 +195,14 @@ the whole group, and an effect held by a part never cuts them. Past eight effect
 smallest count for their share of everyone, and one of them that cancels another cancels it for all.
 Counting the group again (a new headcount) drops the effects held in part.
 
+### What acts do to others
+
+A change an act makes on the place or on those present is made once for each who did it that
+day: a group whose 30 members did it weighs as 30 people, and getting used to the act counts
+each of them. At most `most_acting` (10) count in one act on one target in a day, people and
+groups together, so splitting or merging groups changes nothing. What an act does to the actor
+itself, and what it does that is not a change (an effect, a tag), is done as before.
+
 ### A group that splits
 
 Every `sorting_days` days (30, zero never), at the end of the beat, a group splits in two when

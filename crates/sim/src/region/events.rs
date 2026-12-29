@@ -1,7 +1,7 @@
 //! Thresholds and what follows: triggers are watched at the end of a beat, the act happens at
 //! the next one, and waits before it can happen again.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sha2::{Digest, Sha256};
 
@@ -19,6 +19,14 @@ use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::value::Value;
 
 pub(super) const CERTAIN: u16 = 10_000;
+
+// How many already count today in each action of an effect of an act, on each target.
+type Counted = BTreeMap<(Id<Profile>, Id<Effect>, usize, Id<Entity>), u32>;
+
+struct Tally<'a> {
+    counted: &'a mut Counted,
+    of: (Id<Profile>, Id<Effect>, usize),
+}
 
 impl Reading<'_> {
     // The chance today that a trigger fires for an actor, in ten-thousandths: nothing unless
@@ -171,6 +179,7 @@ impl Region {
 
     // Does the acts noted at the last beat, and keeps a fact of each.
     pub(super) fn happen(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        let mut counted = Counted::new();
         for (act, actor, cause, aim) in std::mem::take(&mut self.pending) {
             self.saved = false;
             let turnout = self.turnouts.remove(&(act, actor));
@@ -230,12 +239,18 @@ impl Region {
                 } else {
                     Ok(())
                 };
+                let mut counting = counted.clone();
                 let done = put.and_then(|()| {
-                    row.actions.iter().try_for_each(|action| {
-                        draft.act(catalog, fact, turnout.as_ref(), action, now)
+                    row.actions.iter().enumerate().try_for_each(|(at, action)| {
+                        let tally = Tally {
+                            counted: &mut counting,
+                            of: (act, effect, at),
+                        };
+                        draft.act(catalog, fact, turnout.as_ref(), (action, tally), now)
                     })
                 });
                 if done.is_ok() {
+                    counted = counting;
                     draft.facts = past;
                     draft.totals = totals;
                     *self = draft;
@@ -286,7 +301,7 @@ impl Region {
         catalog: &Catalog,
         fact: Fact,
         turnout: Option<&Turnout>,
-        action: &Action,
+        (action, tally): (&Action, Tally<'_>),
         now: GameTime,
     ) -> Result<(), EntityError> {
         let actor = self.entity(fact.actor_id)?;
@@ -313,16 +328,23 @@ impl Region {
             {
                 continue;
             }
-            let mut deed = action.deed;
-            if let (
-                Some(wear),
-                Deed::Change {
-                    property, amount, ..
-                },
-            ) = (action.wears, &mut deed)
-            {
-                let of = (fact.act_profile_id, *property);
-                *amount = self.get_used(catalog, target, of, wear, *amount, now)?;
+            let deed = action.deed;
+            // What a change does to others is done once for each who did it, up to the most
+            // that count in a day, whether they are one group, two halves of it or people.
+            let times = match deed {
+                Deed::Change { .. } if action.on != Target::Actor => {
+                    let actors = turnout.map_or(1, Turnout::members);
+                    let most = catalog.rules().map_or(1, |rules| rules.most_acting.max(1));
+                    let (act, effect, at) = tally.of;
+                    let before = tally.counted.entry((act, effect, at, target)).or_default();
+                    let times = actors.min(u32::from(most) - *before);
+                    *before += times;
+                    times
+                }
+                _ => 1,
+            };
+            if times == 0 {
+                continue;
             }
             // What a place gets for good, to say later who it was.
             let watched = match deed {
@@ -337,22 +359,36 @@ impl Region {
                 }
                 _ => None,
             };
-            if let (
-                true,
-                Deed::Change {
-                    property,
-                    amount,
-                    lasting,
-                },
-            ) = (self.groups.contains_key(&target), deed)
-            {
-                let change = (property, amount, lasting);
-                self.change_group(catalog, fact.id, target, change, own)?;
-            } else if let (Deed::PutEffect { effect }, Some(turnout)) = (deed, own) {
-                self.put_by_fact(catalog, fact.id, target, effect, Some(turnout), now)?;
-            } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
-                // Anything else is of the group as a whole: all of it did this, or none does.
-                self.deed(catalog, fact.id, target, deed, now)?;
+            for _ in 0..times {
+                // Getting used to it counts each of them too.
+                let mut deed = deed;
+                if let (
+                    Some(wear),
+                    Deed::Change {
+                        property, amount, ..
+                    },
+                ) = (action.wears, &mut deed)
+                {
+                    let of = (fact.act_profile_id, *property);
+                    *amount = self.get_used(catalog, target, of, wear, *amount, now)?;
+                }
+                if let (
+                    true,
+                    Deed::Change {
+                        property,
+                        amount,
+                        lasting,
+                    },
+                ) = (self.groups.contains_key(&target), deed)
+                {
+                    let change = (property, amount, lasting);
+                    self.change_group(catalog, fact.id, target, change, own)?;
+                } else if let (Deed::PutEffect { effect }, Some(turnout)) = (deed, own) {
+                    self.put_by_fact(catalog, fact.id, target, effect, Some(turnout), now)?;
+                } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
+                    // Anything else is of the group as a whole: all of it did this, or none does.
+                    self.deed(catalog, fact.id, target, deed, now)?;
+                }
             }
             if let Some((property, before)) = watched
                 && let Some(own) = self.values.get(&(target, property))

@@ -463,6 +463,10 @@ pub struct Rules {
     /// between two groups that make one.
     #[serde(default = "Rules::default_merge_gap")]
     pub merge_gap: u8,
+    /// The most who count among those doing the same act on the same target in a day: each
+    /// one up to there has the effect of one person.
+    #[serde(default = "Rules::default_most_acting")]
+    pub most_acting: u16,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -537,6 +541,11 @@ impl Rules {
 
     /// The difference two groups that make one have at most, when the content says nothing.
     pub const fn default_merge_gap() -> u8 {
+        10
+    }
+
+    /// How many count in one act when the content says nothing.
+    pub const fn default_most_acting() -> u16 {
         10
     }
 

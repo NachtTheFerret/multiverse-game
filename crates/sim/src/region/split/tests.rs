@@ -68,6 +68,7 @@ fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Cat
         split_segment: 1,
         groups_per_place: 20,
         merge_gap: 10,
+        most_acting: Rules::default_most_acting(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

@@ -386,6 +386,7 @@ fn sound_rules() -> Rules {
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
         merge_gap: Rules::default_merge_gap(),
+        most_acting: Rules::default_most_acting(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -801,6 +802,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             split_segment: Rules::default_split_segment(),
             groups_per_place: Rules::default_groups_per_place(),
             merge_gap: Rules::default_merge_gap(),
+            most_acting: Rules::default_most_acting(),
             ..sound_rules()
         });
         refusal(rows)
@@ -869,6 +871,7 @@ fn refuses_an_effect_kept_in_no_packet() {
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
         merge_gap: Rules::default_merge_gap(),
+        most_acting: Rules::default_most_acting(),
         ..sound_rules()
     });
 

@@ -46,6 +46,11 @@ instead of 150 at once". The wait of each member is not held: a group does it at
 of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
 starts at that rate, where people alone would mostly do it in the first days and then wait.
 
+A change made to others (the place, those present) is made once for each member who did it,
+up to `most_acting` for one act on one target in a day, counted over groups and people together.
+The owner approved on 2026-12-29 that it depends on how many act, with a ceiling: done once
+whatever the number, 100 officiants calmed a room like one, and twice as much once split.
+
 ## An effect on a part
 
 ```mermaid
