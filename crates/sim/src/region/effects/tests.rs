@@ -105,6 +105,7 @@ fn profile(counter: u64, parent: Option<u64>, effects: &[u64]) -> Profile {
         effects: effects.iter().map(|&effect| id(effect)).collect(),
         trigger_id: None,
         aims: false,
+        kept: false,
     }
 }
 

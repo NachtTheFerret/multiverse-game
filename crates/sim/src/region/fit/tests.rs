@@ -26,6 +26,7 @@ fn profile(number: u64, name: &str, kind: u64, parent: Option<u64>) -> Profile {
         effects: Default::default(),
         trigger_id: None,
         aims: false,
+        kept: false,
     }
 }
 
@@ -166,4 +167,20 @@ fn ignores_a_value_whose_property_was_already_gone() {
     let region = region(&catalog(rows()));
 
     assert!(region.unfit(&before, &before).is_empty());
+}
+
+#[test]
+fn keeps_an_act_that_is_only_counted_now() {
+    let before = catalog(rows());
+    let mut region = region(&before);
+    region.totals.insert((None, id(2), 1), 3);
+    let mut fewer = rows();
+    fewer.profiles.retain(|row| row.name != "monk");
+
+    let problems = region.unfit(&before, &catalog(fewer));
+
+    assert!(
+        problems.contains(&"profile monk is still used by what was done long ago".to_owned()),
+        "{problems:?}"
+    );
 }

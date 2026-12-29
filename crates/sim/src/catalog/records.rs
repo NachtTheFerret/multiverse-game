@@ -191,6 +191,9 @@ pub struct Profile {
     /// For an act: whether it is aimed at someone. A vigil or a day of work is not.
     #[serde(default)]
     pub aims: bool,
+    /// For an act: whether its facts are kept one by one for ever.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 /// Whether an effect needs all its tags, or one of them.
@@ -432,6 +435,9 @@ pub struct Rules {
     /// Days during which whoever moved a place can still be blamed for what it pushes.
     #[serde(default = "Rules::default_author_days")]
     pub author_days: u32,
+    /// Years during which every fact is kept; older ones are only counted.
+    #[serde(default = "Rules::default_fact_years")]
+    pub fact_years: u16,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -472,6 +478,11 @@ impl Rules {
     /// The bounds on a number of days when the content says nothing.
     pub const fn default_days_ratio() -> [u16; 2] {
         [25, 400]
+    }
+
+    /// How long facts are kept one by one when the content says nothing.
+    pub const fn default_fact_years() -> u16 {
+        10
     }
 
     /// How long an author stays one when the content says nothing.

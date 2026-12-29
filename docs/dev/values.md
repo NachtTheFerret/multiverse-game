@@ -131,3 +131,11 @@ a third after twice that. Without `wears` a change is felt in full every time.
 
 A changed number stays changed; a changed bar comes back unless the change is `lasting`. An effect
 put by an action does not run its own actions.
+
+## What is kept of the past
+
+Each act that happens is a fact: who, where, when. Facts are kept one by one for `fact_years`
+years. On the first day of each year, the older ones are added up, one total for each place, act and
+year, and dropped. A fact stays whole when its act says `kept`, or while it is still the last cause
+of a value or of an act on its way. What was added up does not come back when `fact_years` grows,
+and the screens only list the facts still kept.

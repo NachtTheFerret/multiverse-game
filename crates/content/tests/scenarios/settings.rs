@@ -152,6 +152,18 @@ struct Case {
     rows: String,
     from: String,
     to: String,
+    // Whether the years are a few days long and only one is kept.
+    short: bool,
+}
+
+// The shared rows a case is played on.
+fn base(case: &Case) -> String {
+    if case.short {
+        let rules = "resistance = 125\ndays_per_year = 5\nfact_years = 1";
+        BASE.replacen("resistance = 125", rules, 1)
+    } else {
+        BASE.to_owned()
+    }
 }
 
 fn case(table: &'static str, field: &'static str, rows: &str, from: &str, to: &str) -> Case {
@@ -162,6 +174,7 @@ fn case(table: &'static str, field: &'static str, rows: &str, from: &str, to: &s
         rows,
         from: from.to_owned(),
         to: to.to_owned(),
+        short: false,
     }
 }
 
@@ -340,6 +353,39 @@ fn aim_cases() -> Vec<Case> {
             "resistance = 125",
             "resistance = 125\nauthor_days = 1",
         ),
+    ]
+}
+
+// What is kept of the past, in years short enough to see it.
+fn past_cases() -> Vec<Case> {
+    let text = act("{ change = \"karma\", by = 1 }").replace("wait_days = 3", "wait_days = 1");
+    let kept = text.replace("trigger = \"ready\"", "trigger = \"ready\"\nkept = false");
+    let short = |case| Case {
+        short: true,
+        ..case
+    };
+    vec![
+        short(case(
+            "rules",
+            "fact_years",
+            &text,
+            "fact_years = 1",
+            "fact_years = 1000",
+        )),
+        short(case(
+            "rules",
+            "days_per_year",
+            &text,
+            "days_per_year = 5",
+            "days_per_year = 500",
+        )),
+        short(case(
+            "profile",
+            "kept",
+            &kept,
+            "kept = false",
+            "kept = true",
+        )),
     ]
 }
 
@@ -526,8 +572,6 @@ fn cases() -> Vec<Case> {
 
 // Fields that move nothing on purpose, and why.
 const EXEMPT: &[(&str, &str)] = &[
-    // Nothing in a world reads a year yet: covered by the unit test of the calendar.
-    ("rules", "days_per_year"),
     // A bound the links are checked against: a link past it is refused.
     ("rules", "most_lasting"),
     // Names only tell rows apart.
@@ -601,9 +645,10 @@ fn changes_the_world_with_every_setting() {
         .chain(risk_cases())
         .chain(habit_cases())
         .chain(aim_cases())
+        .chain(past_cases())
     {
         // The rows of a case go after the last entity, so that they can begin with its fields.
-        let before = format!("{BASE}{}", case.rows);
+        let before = format!("{}{}", base(&case), case.rows);
         assert!(
             before.contains(&case.from),
             "{}.{}: nothing to change",
@@ -666,8 +711,9 @@ fn takes_every_setting_into_a_living_world() {
         .chain(risk_cases())
         .chain(habit_cases())
         .chain(aim_cases())
+        .chain(past_cases())
     {
-        let before = format!("{BASE}{}", case.rows);
+        let before = format!("{}{}", base(&case), case.rows);
         let after = before.replacen(&case.from, &case.to, 1);
         println!("{}.{}", case.table, case.field);
         if lived(&before, &before) == lived(&before, &after) {
@@ -736,6 +782,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(risk_cases())
         .chain(habit_cases())
         .chain(aim_cases())
+        .chain(past_cases())
     {
         covered
             .entry(case.table)

@@ -23,6 +23,7 @@ fn rules() -> Rules {
         days_ratio: Rules::default_days_ratio(),
         risk_ratio: Rules::default_risk_ratio(),
         author_days: Rules::default_author_days(),
+        fact_years: Rules::default_fact_years(),
         arrived: 1,
         speed_ratio: Rules::default_speed_ratio(),
         day_factors: Rules::default_day_factors(),

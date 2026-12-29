@@ -43,6 +43,9 @@ impl Region {
         for fact in self.facts.values() {
             used(fact.act_profile_id, entity_name(fact.actor_id));
         }
+        for &(_, act, _) in self.totals.keys() {
+            used(act, "what was done long ago");
+        }
         for &(act, actor, ..) in &self.pending {
             used(act, entity_name(actor));
         }
