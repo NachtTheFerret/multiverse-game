@@ -26,3 +26,4 @@ To see what a change of settings does, copy `content/trial`, change a figure and
 Both sides live with the same chance. The report, `target/lab/compare.html`, shows the average of
 each value in years 1, 10 and the last one, its lowest and highest, the link that pushed it the
 most, and how often each entity acted.
+Write a new entity at the end of `world.toml`, or the two sides draw their chance differently.

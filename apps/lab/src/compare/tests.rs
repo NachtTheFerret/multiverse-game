@@ -22,7 +22,7 @@ fn reads_what_is_asked() {
 
 #[test]
 fn gives_both_sides_the_same_chance() {
-    // The same content with one more act that nobody can do, named before the others.
+    // The same content with one more profile that nobody has, named before the others.
     let folder = std::env::temp_dir().join(format!("lab-compare-{}", std::process::id()));
     fs::create_dir_all(&folder).expect("a folder");
     for file in ["catalogue.toml", "world.toml"] {
