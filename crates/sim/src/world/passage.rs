@@ -14,7 +14,7 @@ use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 
 // The longest a crossing may take, some thirty million years: a date past it has no sense.
-const LONGEST: u64 = 1 << 50;
+pub(super) const LONGEST: u64 = 1 << 50;
 
 /// A place of a system from which, or to which, one crosses to another system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -116,6 +116,7 @@ impl World {
             Some(passage) => self.passages.insert(both(one, other), passage),
             None => self.passages.remove(&both(one, other)),
         };
+        self.change_lines(one, other);
         Ok(())
     }
 

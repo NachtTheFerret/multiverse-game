@@ -1164,3 +1164,232 @@ fn is_saved_and_read_back_with_a_line() {
 
     assert_eq!(line(&two), ships[1..]);
 }
+
+#[test]
+fn lets_in_by_order_of_arrival_whatever_the_identifiers() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 2);
+    let order = [ships[0], ships[2], ships[1]];
+
+    for ship in order {
+        send(&mut two, ship).expect("in line");
+    }
+
+    assert_eq!(line(&two), order[1..]);
+    assert_eq!(send(&mut two, ships[2]), Ok(HOUR + 1), "its place is kept");
+}
+
+#[test]
+fn counts_the_opening_hours_in_the_wait_of_each_in_line() {
+    let mut two = two();
+    let passage = Passage {
+        seconds: 1,
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(0),
+            lasts: Some(HOUR),
+            every: Some(SECONDS_PER_DAY),
+        }),
+        flow: Some(Flow {
+            at_once: 1,
+            every: HOUR,
+        }),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let ships = ships(&mut two, 2);
+
+    let due: Vec<_> = ships.iter().map(|&ship| send(&mut two, ship)).collect();
+
+    let day = SECONDS_PER_DAY;
+    assert_eq!(due, [Ok(1), Ok(day + 1), Ok(2 * day + 1)]);
+}
+
+#[test]
+fn goes_on_when_patience_names_an_unknown_value() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    two.world.set_transit(Transit {
+        patience: Some(id(99)),
+        ..Transit::default()
+    });
+
+    two.days(1);
+
+    assert!(line(&two).is_empty());
+}
+
+#[test]
+fn offers_an_endless_crossing_without_stopping() {
+    let mut two = two();
+    let jumper = teleport(&mut two, 9);
+    let endless = Means {
+        seconds: Some(u64::MAX),
+        ..Means::default()
+    };
+    two.world.set_means("void", Some(endless));
+    two.world.set_means("teleport", None);
+    two.world.run_until(GameTime::from_seconds(5));
+    let (region, to) = (two.here.region, two.there);
+
+    let offers = two.world.offers(&two.catalog, region, jumper, to);
+
+    assert!(!offers.expect("a traveller").is_empty());
+}
+
+#[test]
+fn a_new_order_takes_a_traveller_out_of_its_line() {
+    let mut two = two();
+    narrow(&mut two);
+    let jumper = teleport(&mut two, 9);
+    let ship = two.ship;
+    send(&mut two, ship).expect("free");
+    send(&mut two, jumper).expect("in line");
+
+    jump(&mut two, jumper).expect("within range");
+
+    assert!(line(&two).is_empty());
+}
+
+#[test]
+fn lets_in_as_many_at_once_as_it_says() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    passage.flow = Some(Flow {
+        at_once: 2,
+        every: HOUR,
+    });
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let ships = ships(&mut two, 2);
+
+    let due: Vec<_> = ships.iter().map(|&ship| send(&mut two, ship)).collect();
+
+    assert_eq!(due, [Ok(1), Ok(1), Ok(HOUR + 1)]);
+}
+
+#[test]
+fn gives_up_the_line_when_the_passage_slows_past_its_patience() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    two.world.set_transit(Transit {
+        usual_patience: Some(HOUR),
+        ..Transit::default()
+    });
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    passage.flow = Some(Flow {
+        at_once: 1,
+        every: 3 * SECONDS_PER_DAY,
+    });
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+
+    two.days(1);
+
+    assert!(line(&two).is_empty());
+    assert_eq!(two.systems(ships[1]), 1);
+}
+
+#[test]
+fn loses_its_place_when_it_has_gone_elsewhere() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    let aside = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, ships[1], aside);
+    let (region, to) = (two.here.region, two.there);
+    let offered = two.world.offers(&two.catalog, region, ships[1], to);
+    offered.expect("a traveller");
+    inside(&mut two.world, ships[1], two.here.place);
+
+    two.days(1);
+
+    assert!(line(&two).is_empty());
+    assert!(two.world.voyage(ships[1]).is_none());
+}
+
+#[test]
+fn dates_no_turn_before_the_passage_was_changed() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    passage.open = Some(Schedule {
+        starts: GameTime::from_seconds(10 * SECONDS_PER_DAY),
+        lasts: None,
+        every: None,
+    });
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let ships = ships(&mut two, 1);
+    send(&mut two, ships[0]).expect("in line");
+    two.days(5);
+    passage.open = None;
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+
+    send(&mut two, ships[1]).expect("in line");
+
+    let departs = two.world.voyage(ships[0]).map(|voyage| voyage.departs);
+    assert_eq!(departs, Some(GameTime::from_seconds(5 * SECONDS_PER_DAY)));
+}
+
+#[test]
+fn stays_when_the_passage_it_waits_for_is_taken_away() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    two.world
+        .set_passage(two.here, two.there, None)
+        .expect("a passage to take away");
+
+    two.days(1);
+
+    assert!(line(&two).is_empty());
+    assert_eq!(two.systems(ships[1]), 1);
+}
+
+#[test]
+fn leaves_a_line_for_another_passage() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    let third = RegionId::new(2).expect("a small region");
+    let far = Gate {
+        region: third,
+        place: born(&mut two.world, &two.catalog, third, PLAIN),
+    };
+    let passage = Passage {
+        seconds: 1,
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, far, Some(passage))
+        .expect("two systems");
+
+    let region = two.here.region;
+    let sent = two.world.send(&two.catalog, region, ships[1], far);
+
+    sent.expect("a free passage");
+    assert!(line(&two).is_empty());
+}

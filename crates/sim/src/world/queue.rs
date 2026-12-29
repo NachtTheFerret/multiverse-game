@@ -1,10 +1,9 @@
 //! The line at the entrance of a passage, and the choice of how to cross before leaving. What a
 //! traveller knows of a passage is read in one place, here: for now, all of it.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 
+use super::passage::LONGEST;
 use super::{Gate, Passage, Schedule, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
@@ -44,12 +43,15 @@ pub struct Transit {
     pub usual_patience: Option<u64>,
 }
 
-// Who waits at one entrance, the first come first, and how many entered in the current time.
+// Who waits at one entrance, the first come first, each with when it joined; and how many
+// entered in the current time.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Line {
     since: GameTime,
+    // When the passage was last changed: no turn is dated before what it is now.
+    changed: GameTime,
     used: u32,
-    waiting: BTreeSet<(GameTime, Id<Entity>)>,
+    waiting: Vec<(GameTime, Id<Entity>)>,
 }
 
 /// One way of crossing open to a traveller.
@@ -103,7 +105,7 @@ impl World {
             if let Ok((_, lasting)) = self.quote_means(catalog, region, traveller, name, to) {
                 offers.push(Offer {
                     means: Some(name.clone()),
-                    arrives: self.now.after(lasting),
+                    arrives: self.now.after(lasting.min(LONGEST)),
                 });
             }
         }
@@ -142,17 +144,13 @@ impl World {
         let passage = *self.passage(from, to).ok_or(EntityError::NoWay(to.place))?;
         self.check_gate(to)?;
         self.check_entry(catalog, here, traveller, (from, to), &passage)?;
-        let shut = EntityError::Shut(to.place);
         let line = self.queues.get(&(from, to));
+        // Those before it: all who wait, or those before its place when it has one.
         let ahead = line.map_or(0, |line| {
-            let others = line.waiting.iter().filter(|(_, id)| *id != traveller);
-            others.count() as u64
+            let held = line.waiting.iter().position(|&(_, id)| id == traveller);
+            held.unwrap_or(line.waiting.len())
         });
-        let opening = next_open(passage.open, self.now).ok_or(shut)?;
-        let turn = passage
-            .flow
-            .map_or(opening, |flow| turn(line, flow, opening, ahead));
-        let turn = next_open(passage.open, turn).ok_or(EntityError::Shut(to.place))?;
+        let turn = turn(line, &passage, self.now, ahead).ok_or(EntityError::Shut(to.place))?;
         let patience = self.patience(catalog, here, traveller)?;
         if patience.is_some_and(|most| turn.seconds() - self.now.seconds() > most) {
             return Err(EntityError::TooLong(traveller));
@@ -223,18 +221,20 @@ impl World {
         let now = self.now;
         let line = self.queues.entry((from, to)).or_insert_with(|| Line {
             since: now,
+            changed: now,
             used: 0,
-            waiting: BTreeSet::new(),
+            waiting: Vec::new(),
         });
-        line.waiting.insert((now, traveller));
+        line.waiting.push((now, traveller));
     }
 
     // Counts one that enters now.
     pub(super) fn enter(&mut self, from: Gate, to: Gate, flow: Flow, at: GameTime) {
         let line = self.queues.entry((from, to)).or_insert_with(|| Line {
             since: at,
+            changed: at,
             used: 0,
-            waiting: BTreeSet::new(),
+            waiting: Vec::new(),
         });
         if at >= line.since.after(flow.every) || line.used == 0 {
             (line.since, line.used) = (at, 0);
@@ -243,88 +243,122 @@ impl World {
     }
 
     // Lets in, each at the date of its turn, those whose turn has come by `now`. One who can no
-    // longer enter, or would wait too long, leaves the line for another way, or stays.
+    // longer enter, or would wait too long, leaves the line for another way, or stays. Nothing
+    // of one traveller stops the world.
     pub(super) fn serve(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        self.drop_gone();
         let entrances: Vec<_> = self.queues.keys().copied().collect();
         let mut gave_up = Vec::new();
         for (from, to) in entrances {
             while let Some(line) = self.queues.get(&(from, to))
-                && let Some(&head) = line.waiting.first()
+                && let Some(&(joined, traveller)) = line.waiting.first()
             {
-                let (since, traveller) = head;
-                let passage = self.passage(from, to).copied();
-                let flow = passage.and_then(|passage| passage.flow);
-                let slot = flow.map_or(since.max(line.since), |flow| {
-                    turn(Some(line), flow, since, 0)
-                });
-                if slot > now {
+                let turn = self.due(catalog, (from, to), line, (joined, traveller));
+                if turn.is_some_and(|(_, slot)| slot > now) {
                     break;
                 }
                 let line = self.queues.get_mut(&(from, to)).expect("just read");
-                line.waiting.remove(&head);
-                // Gone elsewhere since: its place is lost.
-                let stands = self.ready(from.region, traveller);
-                let Ok((here, place)) = stands else {
-                    continue;
-                };
-                if place != from.place {
-                    continue;
-                }
-                let allowed = passage.filter(|passage| {
-                    let entry = self.check_entry(catalog, here, traveller, (from, to), passage);
-                    entry.is_ok() && self.check_gate(to).is_ok()
-                });
-                let patience = self.patience(catalog, here, traveller)?;
-                let open = allowed.and_then(|passage| next_open(passage.open, slot));
-                let too_long = open.is_none_or(|open| {
-                    patience.is_some_and(|most| open.seconds() - slot.seconds() > most)
-                });
-                let (Some(passage), Some(open), false) = (allowed, open, too_long) else {
+                line.waiting.remove(0);
+                let Some((passage, slot)) = turn else {
                     gave_up.push((from.region, traveller, to));
                     continue;
                 };
-                let line = self.queues.get_mut(&(from, to)).expect("just read");
-                if open > slot {
-                    // Shut for a while: the line waits for it.
-                    (line.since, line.used) = (open, 0);
-                    line.waiting.insert(head);
-                    continue;
-                }
                 if let Some(flow) = passage.flow {
                     self.enter(from, to, flow, slot);
                 }
                 let risk = (None, passage.hazard);
-                self.depart(
-                    catalog,
-                    (from, to),
-                    traveller,
-                    (slot, passage.seconds),
-                    risk,
-                )?;
+                let when = (slot, passage.seconds);
+                // One that cannot be taken out of its system stays in it.
+                if self
+                    .depart(catalog, (from, to), traveller, when, risk)
+                    .is_err()
+                {
+                    continue;
+                }
             }
         }
         for (region, traveller, to) in gave_up {
             // With no other way, it stays where it is.
-            match self.travel(catalog, region, traveller, to) {
-                Ok(_) | Err(EntityError::NoWay(_) | EntityError::Shut(_)) => {}
-                Err(EntityError::WrongSize(_) | EntityError::TooLong(_)) => {}
-                Err(error) => return Err(error),
+            if self.travel(catalog, region, traveller, to).is_err() {
+                continue;
             }
         }
         Ok(())
     }
+
+    // Notes on the lines of a passage that it is not what it was.
+    pub(super) fn change_lines(&mut self, one: Gate, other: Gate) {
+        for entrance in [(one, other), (other, one)] {
+            if let Some(line) = self.queues.get_mut(&entrance) {
+                line.changed = self.now;
+            }
+        }
+    }
+
+    // Who has gone from its gate since it lined up has lost its place.
+    fn drop_gone(&mut self) {
+        let mut lines = std::mem::take(&mut self.queues);
+        for (&(from, _), line) in &mut lines {
+            line.waiting.retain(|&(_, id)| {
+                let stands = self.ready(from.region, id);
+                stands.is_ok_and(|(_, place)| place == from.place)
+            });
+        }
+        self.queues = lines;
+    }
+
+    // The passage and the date at which the first of a line enters; none when it cannot, or
+    // would have waited longer than it accepts.
+    fn due(
+        &self,
+        catalog: &Catalog,
+        (from, to): (Gate, Gate),
+        line: &Line,
+        (joined, traveller): (GameTime, Id<Entity>),
+    ) -> Option<(Passage, GameTime)> {
+        let passage = *self.passage(from, to)?;
+        let (here, _) = self.ready(from.region, traveller).ok()?;
+        self.check_gate(to).ok()?;
+        let entry = self.check_entry(catalog, here, traveller, (from, to), &passage);
+        entry.ok()?;
+        let slot = turn(Some(line), &passage, joined.max(line.changed), 0)?;
+        let patience = self.patience(catalog, here, traveller).ok()?;
+        let waited = slot.seconds().saturating_sub(joined.seconds());
+        if patience.is_some_and(|most| waited > most) {
+            return None;
+        }
+        Some((passage, slot))
+    }
 }
 
-// When the turn comes of one who has `ahead` before it and could enter from `date`.
-fn turn(line: Option<&Line>, flow: Flow, date: GameTime, ahead: u64) -> GameTime {
+// When the turn comes of one who has `ahead` before it and could enter from `date`: each time
+// the passage lets in, while it is there. None when it never is again.
+fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) -> Option<GameTime> {
+    let Some(flow) = passage.flow else {
+        return next_open(passage.open, date);
+    };
     let current = line.filter(|line| date < line.since.after(flow.every));
-    let (since, used) = current.map_or((date, 0), |line| (line.since, line.used));
-    let free = u64::from(flow.at_once.saturating_sub(used));
-    if ahead < free {
-        return since.max(date);
+    let (mut since, mut used) = current.map_or((date, 0), |line| (line.since, line.used));
+    let mut ahead = ahead;
+    loop {
+        if used < flow.at_once {
+            let at = next_open(passage.open, since.max(date))?;
+            if used > 0 && at >= since.after(flow.every) {
+                (since, used) = (at, 0);
+                continue;
+            }
+            if used == 0 {
+                since = at;
+            }
+            let Some(left) = ahead.checked_sub(1) else {
+                return Some(at);
+            };
+            ahead = left;
+            used += 1;
+        } else {
+            (since, used) = (since.after(flow.every), 0);
+        }
     }
-    let times = 1 + (ahead - free) / u64::from(flow.at_once.max(1));
-    since.after(flow.every.saturating_mul(times)).max(date)
 }
 
 // The first date from `at` on that a passage is there.
