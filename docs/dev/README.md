@@ -32,6 +32,6 @@ just check
 | `just e2e`         | Browser journeys                           |
 | `just types`       | Rewrite the generated TypeScript types     |
 | `just proof`       | Prove that a world replays identically     |
-| `just lab <args>`  | Run the lab, for example `just lab proof`  |
+| `just lab <args>`  | Run the lab: `just lab proof`, or `just lab day` to time a day |
 | `pnpm format`      | Format TypeScript and JSON                 |
 | `cargo fmt --all`  | Format Rust                                |

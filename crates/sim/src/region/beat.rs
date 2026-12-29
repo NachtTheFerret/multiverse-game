@@ -2,6 +2,7 @@
 //! that are over end, then every value takes one step towards its target.
 
 use super::entity::OwnValue;
+use super::reading::Reading;
 use super::swing;
 use super::{EntityError, Region};
 use crate::catalog::records::PropertyKind;
@@ -18,20 +19,22 @@ impl Region {
         let mut moves = Vec::new();
         // Every target is found before any value moves, so the order of the entities says nothing
         // and a reaction comes one day later at the earliest.
+        let mut reading = Reading::new(self, catalog);
+        let mut pushes = Vec::new();
         for entity in self.entities.values() {
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
                     continue;
                 }
                 let key = (entity.id, property.id);
-                let pushes = self.pushes(catalog, entity.id, property.id)?;
+                reading.amounts(entity, property.id, &mut pushes)?;
                 if pushes.is_empty() && !self.values.contains_key(&key) {
                     continue;
                 }
-                let found = self.resolve(catalog, entity.id, property.id)?;
+                let found = reading.found(entity.id, property.id)?;
                 let target = pushes
                     .iter()
-                    .fold(found.rest, |sum, push| sum.plus(push.amount))
+                    .fold(found.rest, |sum, &push| sum.plus(push))
                     // Not the limits of the moment: an effect that narrows them changes what is
                     // read, never what is stored.
                     .clamp(found.reach.0, found.reach.1);

@@ -2,6 +2,7 @@
 //! one pushed.
 
 use super::entity::Entity;
+use super::reading::{Crowd, Reading};
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Link, Property, PropertyKind, Rules, Scope};
@@ -45,16 +46,16 @@ impl Region {
         property: Id<Property>,
     ) -> Result<Vec<Push>, EntityError> {
         let entity = self.entity(id)?;
+        let mut reading = Reading::new(self, catalog);
         let mut pushes = Vec::new();
         let Some(rules) = catalog.rules() else {
             return Ok(pushes);
         };
-        let links = catalog.links();
-        for link in links.filter(|link| link.changed_property_id == property) {
+        for link in catalog.links_changing(property) {
             let mut sources = Vec::new();
             let mut total = 0;
-            for id in self.sources(catalog, entity, link)? {
-                let intensity = self.weight(catalog, rules, id, link.intensity_property_id)?;
+            for id in reading.sources(entity, link)? {
+                let intensity = reading.weight(rules, id, link.intensity_property_id)?;
                 total += intensity;
                 sources.push(Source { id, intensity });
             }
@@ -64,7 +65,7 @@ impl Region {
             let Some(intensity) = total.checked_div(count) else {
                 continue;
             };
-            let sensitivity = self.sensitivity(catalog, rules, entity, link)?;
+            let sensitivity = reading.sensitivity(rules, entity, link)?;
             let amount = amount(link.coefficient, intensity, sensitivity);
             pushes.push(Push {
                 link: link.id,
@@ -76,27 +77,129 @@ impl Region {
         }
         Ok(pushes)
     }
+}
+
+impl Reading<'_> {
+    /// The points of every push on a property, as `pushes` finds them, without naming the
+    /// sources: a crowd is added up once for all those it pushes.
+    pub(super) fn amounts(
+        &mut self,
+        entity: &Entity,
+        property: Id<Property>,
+        amounts: &mut Vec<Value>,
+    ) -> Result<(), EntityError> {
+        amounts.clear();
+        let catalog = self.catalog;
+        let Some(rules) = catalog.rules() else {
+            return Ok(());
+        };
+        for link in catalog.links_changing(property) {
+            let (total, count) = match link.scope {
+                Scope::Contacts => self.around(rules, entity, link.intensity_property_id)?,
+                Scope::Container => self.within(rules, entity.id, link.intensity_property_id)?,
+                Scope::Itself | Scope::Contents => {
+                    let mut crowd = (0, 0);
+                    for id in self.sources(entity, link)? {
+                        crowd.0 += self.weight(rules, id, link.intensity_property_id)?;
+                        crowd.1 += 1;
+                    }
+                    crowd
+                }
+            };
+            let Some(intensity) = total.checked_div(count) else {
+                continue;
+            };
+            let sensitivity = self.sensitivity(rules, entity, link)?;
+            amounts.push(amount(link.coefficient, intensity, sensitivity));
+        }
+        Ok(())
+    }
+
+    fn has(&self, id: Id<Entity>, property: Id<Property>) -> Result<bool, EntityError> {
+        let entity = self.region.entity(id)?;
+        Ok(self.region.model(self.catalog, entity, property).is_some())
+    }
+
+    fn crowd(
+        &mut self,
+        rules: &Rules,
+        ids: &[Id<Entity>],
+        property: Id<Property>,
+    ) -> Result<Crowd, EntityError> {
+        let mut crowd = (0, 0);
+        for &id in ids {
+            if self.has(id, property)? {
+                crowd.0 += self.weight(rules, id, property)?;
+                crowd.1 += 1;
+            }
+        }
+        Ok(crowd)
+    }
+
+    // Everyone at the same place, the pushed one taken back out.
+    fn around(
+        &mut self,
+        rules: &Rules,
+        entity: &Entity,
+        property: Id<Property>,
+    ) -> Result<Crowd, EntityError> {
+        let Some(place) = entity.located_in_id else {
+            return Ok((0, 0));
+        };
+        let mut crowd = match self.places.get(&(place, property)) {
+            Some(&crowd) => crowd,
+            None => {
+                let there = self.at.get(&place).cloned().unwrap_or_default();
+                let crowd = self.crowd(rules, &there, property)?;
+                self.places.insert((place, property), crowd);
+                crowd
+            }
+        };
+        if self.has(entity.id, property)? {
+            crowd.0 -= self.weight(rules, entity.id, property)?;
+            crowd.1 -= 1;
+        }
+        Ok(crowd)
+    }
+
+    fn within(
+        &mut self,
+        rules: &Rules,
+        container: Id<Entity>,
+        property: Id<Property>,
+    ) -> Result<Crowd, EntityError> {
+        if let Some(&crowd) = self.guests.get(&(container, property)) {
+            return Ok(crowd);
+        }
+        let there = self.inside.get(&container).cloned().unwrap_or_default();
+        let crowd = self.crowd(rules, &there, property)?;
+        self.guests.insert((container, property), crowd);
+        Ok(crowd)
+    }
 
     // The entities a link reads for the one it pushes, among those that have the property.
-    fn sources(
-        &self,
-        catalog: &Catalog,
-        entity: &Entity,
-        link: &Link,
-    ) -> Result<Vec<Id<Entity>>, EntityError> {
+    fn sources(&self, entity: &Entity, link: &Link) -> Result<Vec<Id<Entity>>, EntityError> {
         let has = |other: &Entity| {
-            self.model(catalog, other, link.intensity_property_id)
-                .is_some()
+            let property = link.intensity_property_id;
+            self.region.model(self.catalog, other, property).is_some()
         };
-        let others = || self.entities().filter(|other| other.id != entity.id);
-        Ok(match link.scope {
-            Scope::Itself => has(entity).then_some(entity.id).into_iter().collect(),
+        let those = |ids: Option<&Vec<Id<Entity>>>| {
+            let mut found = Vec::new();
+            for &id in ids.into_iter().flatten() {
+                if id != entity.id && self.has(id, link.intensity_property_id)? {
+                    found.push(id);
+                }
+            }
+            Ok(found)
+        };
+        match link.scope {
+            Scope::Itself => Ok(has(entity).then_some(entity.id).into_iter().collect()),
             Scope::Contents => {
                 let mut nearest = None;
                 for first in [entity.lives_in_id, entity.located_in_id] {
                     let mut next = first;
                     while let (None, Some(id)) = (nearest, next) {
-                        let container = self.entity(id)?;
+                        let container = self.region.entity(id)?;
                         nearest = has(container).then_some(id);
                         // The same way up as the first step: homes, or places.
                         next = if first == entity.lives_in_id {
@@ -106,37 +209,25 @@ impl Region {
                         };
                     }
                 }
-                nearest.into_iter().collect()
+                Ok(nearest.into_iter().collect())
             }
-            Scope::Contacts => others()
-                .filter(|other| {
-                    entity.located_in_id.is_some() && other.located_in_id == entity.located_in_id
-                })
-                .filter(|other| has(other))
-                .map(|other| other.id)
-                .collect(),
-            Scope::Container => others()
-                .filter(|other| {
-                    other.lives_in_id == Some(entity.id) || other.located_in_id == Some(entity.id)
-                })
-                .filter(|other| has(other))
-                .map(|other| other.id)
-                .collect(),
-        })
+            Scope::Contacts => those(entity.located_in_id.and_then(|place| self.at.get(&place))),
+            Scope::Container => those(self.inside.get(&entity.id)),
+        }
     }
 
     // A bar weighs its level, a number how many times the reference it is; capped either way.
     fn weight(
-        &self,
-        catalog: &Catalog,
+        &mut self,
         rules: &Rules,
         id: Id<Entity>,
         property: Id<Property>,
     ) -> Result<i64, EntityError> {
-        let row = catalog
+        let row = self
+            .catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        let value = self.resolve(catalog, id, property)?.value;
+        let value = self.found(id, property)?.value;
         let weight = match row.kind {
             PropertyKind::Number => times(value, row.reference),
             PropertyKind::Bar | PropertyKind::SlowBar => level(rules, value) * ONE,
@@ -146,22 +237,22 @@ impl Region {
     }
 
     fn sensitivity(
-        &self,
-        catalog: &Catalog,
+        &mut self,
         rules: &Rules,
         entity: &Entity,
         link: &Link,
     ) -> Result<i64, EntityError> {
         let property = link
             .sensitivity_property_id
-            .filter(|&property| self.model(catalog, entity, property).is_some());
+            .filter(|&property| self.region.model(self.catalog, entity, property).is_some());
         let Some(property) = property else {
             return Ok(ONE);
         };
-        let row = catalog
+        let row = self
+            .catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        let value = self.resolve(catalog, entity.id, property)?.value;
+        let value = self.found(entity.id, property)?.value;
         Ok(match row.kind {
             PropertyKind::Number => {
                 times(value, row.reference).min(i64::from(rules.max_sensitivity) * ONE)

@@ -1,0 +1,211 @@
+use super::super::entity::OwnValue;
+use super::*;
+use crate::catalog::Rows;
+use crate::catalog::records::{
+    Carrier, Link, Profile, ProfileType, Property, PropertyKind, PropertyRule, Rules, Scope,
+};
+use crate::id::RegionId;
+use crate::time::GameTime;
+
+fn id<T>(counter: u64) -> Id<T> {
+    Id::new(RegionId::default(), counter)
+}
+
+fn points(points: i64) -> Value {
+    Value::from_points(points).expect("a small number of points")
+}
+
+// Properties 1 and 3 give intensity, 2 receives, 3 is also how much one cares. Places lack 3.
+fn catalog() -> Catalog {
+    let property = |number: u64| Property {
+        id: id(number),
+        name: format!("p{number}"),
+        kind: PropertyKind::Bar,
+        carried_by: Carrier::Mind,
+        default_min: points(-100),
+        default_max: points(100),
+        default_speed: points(4),
+        reference: points(10),
+    };
+    let kind = |number: u64, properties: &[u64]| ProfileType {
+        id: id(number),
+        name: format!("t{number}"),
+        properties: properties.iter().map(|&p| id(p)).collect(),
+    };
+    let profile = |number: u64| Profile {
+        id: id(number),
+        name: format!("profile {number}"),
+        type_id: id(number),
+        family_id: None,
+        parent_id: None,
+        values: Default::default(),
+        tags: Vec::new(),
+        effects: Default::default(),
+        trigger_id: None,
+    };
+    let scopes = [
+        Scope::Itself,
+        Scope::Contents,
+        Scope::Contacts,
+        Scope::Container,
+    ];
+    // Two properties give intensity, so that a crowd of one is not taken for the other's.
+    let both = [1, 3]
+        .into_iter()
+        .flat_map(|from| scopes.map(|scope| (from, scope)));
+    let links = both.zip(1..).map(|((from, scope), number)| Link {
+        id: id(number),
+        name: format!("l{number}"),
+        intensity_property_id: id(from),
+        sensitivity_property_id: Some(id(3)),
+        changed_property_id: id(2),
+        coefficient: points(number.cast_signed()),
+        scope,
+        replaces_copy: false,
+    });
+    // Takes away the property that gives the intensity, once gained.
+    let mut numbed = Profile {
+        parent_id: Some(id(1)),
+        ..profile(1)
+    };
+    (numbed.id, numbed.name) = (id(4), "numbed".into());
+    let without = PropertyRule {
+        has: Some(false),
+        ..PropertyRule::default()
+    };
+    numbed.values.insert(id(1), without);
+    Catalog::new(Rows {
+        properties: (1..=3).map(property).collect(),
+        types: vec![kind(1, &[1, 2, 3]), kind(2, &[1, 2]), kind(3, &[2])],
+        profiles: (1..=3).map(profile).chain([numbed]).collect(),
+        links: links.collect(),
+        rules: Some(Rules {
+            levels: [points(16), points(46), points(71), points(89)],
+            resistance: points(125),
+            reactions: [-2_000, -1_500, -1_000, -500, 0, 500, 1_000, 1_500, 2_000],
+            max_intensity: 4,
+            max_sensitivity: 2,
+            turn_keeps: 70,
+            slowest: 10,
+            calm_days: 20,
+        }),
+        ..Rows::default()
+    })
+    .expect("a sound catalogue")
+}
+
+// Places, people who live in one and are in another or nowhere, and things without the property
+// that gives the intensity.
+fn region(catalog: &Catalog) -> (Region, Vec<Id<Entity>>) {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let mut born: Vec<Id<Entity>> = Vec::new();
+    for number in 0..24_u64 {
+        let profile = match number {
+            0..4 => 2,
+            _ if number % 7 == 0 => 3,
+            _ => 1,
+        };
+        let entity = region
+            .create(catalog, None, id(profile), GameTime::START)
+            .expect("a known profile");
+        born.push(entity);
+    }
+    for (number, &entity) in born.iter().enumerate().skip(1) {
+        let home = born[number % 4];
+        if home != entity {
+            region.set_home(entity, Some(home)).expect("no loop");
+        }
+        if number % 5 != 0 && born[number % 3] != entity {
+            region
+                .set_location(entity, Some(born[number % 3]))
+                .expect("a place");
+        }
+    }
+    for (number, &entity) in born.iter().enumerate() {
+        let value = |seed: usize| points(((number * seed) % 200).cast_signed() as i64 - 100);
+        for (property, seed) in [(1, 37), (3, 53)] {
+            let own = OwnValue {
+                base: Some(value(seed)),
+                value: value(seed),
+            };
+            region.values.insert((entity, id(property)), own);
+        }
+    }
+    (region, born)
+}
+
+#[test]
+fn adds_up_a_crowd_once_as_naming_every_source_does() {
+    let catalog = catalog();
+    let (region, born) = region(&catalog);
+    let mut reading = Reading::new(&region, &catalog);
+    let mut amounts = Vec::new();
+    let mut pushed = 0;
+
+    for &entity in &born {
+        let row = region.entity(entity).expect("born");
+        reading
+            .amounts(row, id(2), &mut amounts)
+            .expect("a sound region");
+        let named = region
+            .pushes(&catalog, entity, id(2))
+            .expect("a sound region");
+
+        let named: Vec<_> = named.iter().map(|push| push.amount).collect();
+        assert_eq!(amounts, named, "entity {entity:?}");
+        pushed += amounts.iter().filter(|&&a| a != Value::ZERO).count();
+    }
+
+    assert!(
+        pushed > 20,
+        "the world is too quiet to prove anything: {pushed}"
+    );
+}
+
+#[test]
+fn counts_once_who_lives_in_a_place_and_stays_there() {
+    let catalog = catalog();
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let mut born = || {
+        region
+            .create(&catalog, None, id(1), GameTime::START)
+            .expect("a known profile")
+    };
+    let (house, person) = (born(), born());
+    region.set_home(person, Some(house)).expect("no loop");
+    region.set_location(person, Some(house)).expect("a place");
+
+    let reading = Reading::new(&region, &catalog);
+
+    assert_eq!(reading.inside.get(&house), Some(&vec![person]));
+}
+
+#[test]
+fn leaves_out_of_a_crowd_who_lost_the_property_after_birth() {
+    let catalog = catalog();
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let mut born = || {
+        region
+            .create(&catalog, None, id(1), GameTime::START)
+            .expect("a known profile")
+    };
+    let (house, one, other) = (born(), born(), born());
+    for person in [one, other] {
+        region.set_location(person, Some(house)).expect("a place");
+    }
+    region
+        .add_profile(&catalog, other, id(4), GameTime::START)
+        .expect("a known profile");
+
+    let mut reading = Reading::new(&region, &catalog);
+    let row = region.entity(one).expect("born");
+    let mut amounts = Vec::new();
+    reading
+        .amounts(row, id(2), &mut amounts)
+        .expect("a sound region");
+
+    // Of the first property, only its own and the one from its place; of the second, also the
+    // one from the person around.
+    let named = region.pushes(&catalog, one, id(2)).expect("a sound region");
+    assert_eq!((amounts.len(), named.len()), (5, 5));
+}
