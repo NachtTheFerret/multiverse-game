@@ -3,13 +3,17 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::eject::{drifting, shuts};
 use super::means::passes_through;
 use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Effect;
 use crate::id::{Id, RegionId};
+use crate::region::Position;
 use crate::region::danger::draw;
 use crate::region::entity::Entity;
+use crate::region::path::distance;
+use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 
@@ -36,6 +40,25 @@ pub struct Schedule {
     pub every: Option<u64>,
 }
 
+impl Schedule {
+    pub(super) fn is_there(&self, at: GameTime) -> bool {
+        recurring(self.starts, self.lasts, self.every, at)
+    }
+
+    // When the time it is there at that date ends, if it ever does.
+    pub(super) fn ends_after(&self, at: GameTime) -> Option<GameTime> {
+        let lasts = self.lasts.filter(|_| at >= self.starts)?;
+        let since = at.seconds() - self.starts.seconds();
+        let since = match self.every {
+            // Never gone between two times.
+            Some(every) if every > 0 && lasts >= every => return None,
+            Some(every) => since.checked_rem(every).unwrap_or(since),
+            None => since,
+        };
+        (since < lasts).then(|| at.after((lasts - since).min(LONGEST)))
+    }
+}
+
 /// What a crossing risks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hazard {
@@ -60,6 +83,9 @@ pub struct Passage {
     pub flow: Option<Flow>,
     /// The sizes it takes.
     pub sizes: Sizes,
+    /// For one that throws out who is inside when it shuts: how far off the way, at most, in
+    /// metres.
+    pub collapses: Option<u64>,
 }
 
 /// A traveller between two systems, with all that is aboard.
@@ -77,9 +103,15 @@ pub struct Voyage {
     pub back: bool,
     /// The means it crosses by, when not a passage.
     pub means: Option<String>,
+    /// Where it was thrown out of a passage or off its way, from where it goes on through the
+    /// void.
+    pub adrift: Option<Position>,
+    // How far the passage it is in throws, if it does, and when that passage shuts on it.
+    pub(super) collapses: Option<u64>,
+    pub(super) shut: Option<GameTime>,
     // What the crossing risked when it was entered.
     hazard: Option<Hazard>,
-    load: Region,
+    pub(super) load: Region,
 }
 
 impl Voyage {
@@ -109,7 +141,13 @@ impl World {
         let stuck = passage
             .and_then(|passage| passage.flow)
             .is_some_and(|flow| flow.at_once == 0 || flow.every == 0 || flow.every > LONGEST);
-        if one.region == other.region || endless || stuck {
+        // Nor does one open later than any date the world reaches.
+        let never = passage
+            .and_then(|passage| passage.open)
+            .is_some_and(|open| {
+                open.starts.seconds() > LONGEST || open.every.is_some_and(|every| every > LONGEST)
+            });
+        if one.region == other.region || endless || stuck || never {
             return Err(EntityError::NoWay(other.place));
         }
         match passage {
@@ -117,6 +155,7 @@ impl World {
             None => self.passages.remove(&both(one, other)),
         };
         self.change_lines(one, other);
+        self.shut_on_crossing(one, other);
         Ok(())
     }
 
@@ -150,7 +189,9 @@ impl World {
         }
         self.leave_queue(traveller);
         if turn > now {
-            self.line_up(from, to, traveller);
+            let (here, _) = self.ready(region, traveller)?;
+            let first = self.goes_first(catalog, here, traveller, from)?;
+            self.line_up(from, to, traveller, first);
             return Ok(turn.after(passage.seconds));
         }
         if let Some(flow) = passage.flow {
@@ -198,12 +239,18 @@ impl World {
             .region_mut(from.region)
             .take(catalog, traveller, from.place, departs)?;
         let arrives = departs.after(lasting.min(LONGEST));
+        // Only a passage throws out: nothing else is inside of anything.
+        let passage = self.passage(from, to).filter(|_| means.is_none());
+        let collapses = passage.and_then(|passage| passage.collapses);
         let voyage = Voyage {
             from,
             to,
             departs,
             arrives,
             back: false,
+            adrift: None,
+            collapses,
+            shut: None,
             means,
             hazard,
             load,
@@ -213,7 +260,11 @@ impl World {
     }
 
     /// Sends a traveller held at a shut door back the way it came.
-    pub fn turn_back(&mut self, traveller: Id<Entity>) -> Result<GameTime, EntityError> {
+    pub fn turn_back(
+        &mut self,
+        catalog: &Catalog,
+        traveller: Id<Entity>,
+    ) -> Result<GameTime, EntityError> {
         let now = self.now;
         let voyage = self
             .voyages
@@ -222,12 +273,31 @@ impl World {
         if now < voyage.arrives {
             return Err(EntityError::Travelling(traveller));
         }
-        let lasting = voyage.arrives.seconds() - voyage.departs.seconds();
+        let mut lasting = voyage.arrives.seconds() - voyage.departs.seconds();
+        // What was thrown out goes back the whole way through the void.
+        if voyage.adrift.take().is_some() {
+            let ways = (self.stars.get(&voyage.from.region)).zip(self.stars.get(&voyage.to.region));
+            if let Some((&one, &other)) = ways {
+                lasting = drifting(&voyage.load, catalog, traveller, distance(one, other));
+            }
+        }
+        // One that would shut on it on the way back is not entered: it waits where it is.
+        let passage = voyage
+            .collapses
+            .and(self.passages.get(&both(voyage.from, voyage.to)));
+        let shut = passage.and_then(|passage| shuts(Some(passage), now));
+        if shut.is_some_and(|shut| shut < now.after(lasting.min(LONGEST))) {
+            return Err(EntityError::Shut(voyage.from.place));
+        }
         std::mem::swap(&mut voyage.from, &mut voyage.to);
         voyage.departs = now;
+        voyage.shut = None;
         voyage.arrives = now.after(lasting);
         voyage.back = !voyage.back;
-        Ok(voyage.arrives)
+        let (from, to, arrives) = (voyage.from, voyage.to, voyage.arrives);
+        // What throws out does so on the way back too.
+        self.shut_on_crossing(from, to);
+        Ok(arrives)
     }
 
     // Hands the voyages due by that date to their systems, the first to arrive first. Shut to
@@ -300,7 +370,7 @@ impl World {
         // A passage taken away since does not stop who was already in it.
         let through = self
             .passage(voyage.from, voyage.to)
-            .filter(|_| voyage.means.is_none());
+            .filter(|_| voyage.means.is_none() && voyage.adrift.is_none());
         let held = through.and_then(|passage| passage.access);
         if !voyage.back && held.is_some_and(|access| !passes(&access)) {
             return Ok(false);

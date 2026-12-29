@@ -10,7 +10,7 @@ use crate::photo;
 use crate::region::{Orbit, Position};
 use crate::time::SECONDS_PER_DAY;
 use crate::value::Value;
-use crate::world::{Flow, Hazard, LIGHT_YEAR, Means, Schedule, Sizes, Transit};
+use crate::world::{End, Flow, Hazard, LIGHT_YEAR, Means, Schedule, Sizes, Transit};
 
 const PIETY: u64 = 1;
 const PASS: u64 = 1;
@@ -320,7 +320,9 @@ fn waits_at_a_shut_door_and_goes_back_the_way_it_came() {
 
     two.days(3);
     assert!(two.world.voyage(two.ship).is_some());
-    two.world.turn_back(two.ship).expect("held at the door");
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("held at the door");
     two.days(2);
 
     let region = two.world.region(two.here.region).expect("a system");
@@ -1392,4 +1394,316 @@ fn leaves_a_line_for_another_passage() {
 
     sent.expect("a free passage");
     assert!(line(&two).is_empty());
+}
+
+const APART: i64 = 1_000_000;
+const ASIDE: u64 = 1_000;
+
+// A jumper, ten kilometres an hour, halfway through a two-day passage that throws out.
+fn inside_a_wormhole(two: &mut Two) -> (Id<Entity>, Passage) {
+    two.world.set_star(two.here.region, Position::default());
+    two.world
+        .set_star(two.there.region, Position { x: APART, y: 0 });
+    let passage = Passage {
+        seconds: 2 * SECONDS_PER_DAY,
+        collapses: Some(ASIDE),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, jumper, two.here.place);
+    send(two, jumper).expect("a free passage");
+    two.days(1);
+    (jumper, passage)
+}
+
+#[test]
+fn lets_those_the_owner_names_go_first() {
+    let mut two = two();
+    narrow(&mut two);
+    let end = End {
+        owner: None,
+        first: Some(id(PASS)),
+    };
+    two.world.set_end(two.here, Some(end)).expect("a gate");
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    let bearer = born(&mut two.world, &two.catalog, two.here.region, BEARER);
+    inside(&mut two.world, bearer, two.here.place);
+
+    let due = send(&mut two, bearer);
+
+    assert_eq!(due, Ok(HOUR + 1));
+    assert_eq!(line(&two), [bearer, ships[1]]);
+    assert_eq!(send(&mut two, ships[1]), Ok(2 * HOUR + 1));
+}
+
+#[test]
+fn is_taken_only_when_both_ends_are_open_to_the_traveller() {
+    for shut in [false, true] {
+        let mut two = two();
+        let gate = if shut { two.there } else { two.here };
+        let region = two.world.region_mut(gate.region);
+        region
+            .set_access(gate.place, Some(Access::Reserved(id(PASS))))
+            .expect("a place");
+        let ship = two.ship;
+
+        let sent = send(&mut two, ship);
+
+        assert!(sent.is_err(), "far end: {shut}");
+        assert_eq!(two.systems(ship), 1);
+    }
+}
+
+#[test]
+fn throws_out_beside_the_way_when_it_shuts_and_goes_on_through_the_void() {
+    let mut two = two();
+    let (jumper, _) = inside_a_wormhole(&mut two);
+    two.world
+        .set_passage(two.here, two.there, None)
+        .expect("a passage to take away");
+
+    two.days(1);
+
+    let voyage = two.world.voyage(jumper).expect("in the void");
+    let thrown = voyage.adrift.expect("thrown out");
+    assert!(thrown.x > 0 && thrown.x < APART, "{thrown:?}");
+    assert!(
+        thrown.y != 0 && thrown.y.unsigned_abs() <= ASIDE,
+        "{thrown:?}"
+    );
+    assert_eq!(voyage.departs.seconds(), SECONDS_PER_DAY);
+    two.days(3);
+    assert_eq!(two.systems(jumper), 1);
+}
+
+#[test]
+fn keeps_who_is_inside_when_nothing_shuts_on_it() {
+    let mut two = two();
+    let (jumper, passage) = inside_a_wormhole(&mut two);
+    let longer = Passage {
+        seconds: 3 * SECONDS_PER_DAY,
+        ..passage
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(longer))
+        .expect("two systems");
+
+    two.days(1);
+
+    assert!(two.world.voyage(jumper).is_none());
+    assert_eq!(two.systems(jumper), 1);
+}
+
+#[test]
+fn does_not_enter_one_that_would_shut_before_the_other_side() {
+    let mut two = two();
+    let mut passage = Passage {
+        seconds: 2 * SECONDS_PER_DAY,
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(0),
+            lasts: Some(HOUR),
+            every: Some(SECONDS_PER_DAY),
+        }),
+        collapses: Some(ASIDE),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let ship = two.ship;
+    assert_eq!(
+        send(&mut two, ship),
+        Err(EntityError::Shut(two.there.place))
+    );
+
+    passage.collapses = None;
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+
+    assert_eq!(send(&mut two, ship), Ok(2 * SECONDS_PER_DAY));
+}
+
+#[test]
+fn turns_back_the_whole_way_after_being_thrown_out() {
+    let mut two = two();
+    let (jumper, _) = inside_a_wormhole(&mut two);
+    let region = two.world.region_mut(two.there.region);
+    region
+        .set_access(two.there.place, Some(Access::Closed))
+        .expect("a place");
+    two.world
+        .set_passage(two.here, two.there, None)
+        .expect("a passage to take away");
+    two.days(4);
+    let now = two.world.now();
+
+    let back = two.world.turn_back(&two.catalog, jumper);
+
+    assert_eq!(back, Ok(now.after(100 * HOUR)));
+}
+
+#[test]
+fn carries_over_one_too_small_to_cross_alone() {
+    let mut two = two();
+    two.world.set_transit(Transit {
+        size: Some(id(LOAD)),
+        ..Transit::default()
+    });
+    let passage = Passage {
+        seconds: 1,
+        sizes: Sizes {
+            smallest: Some(points(1)),
+            largest: None,
+        },
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let ferry = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, ferry, two.here.place);
+    let ship = two.ship;
+    assert_eq!(send(&mut two, ship), Err(EntityError::WrongSize(ship)));
+    inside(&mut two.world, ship, ferry);
+
+    send(&mut two, ferry).expect("large enough");
+    two.days(1);
+
+    let there = two.world.region(two.there.region).expect("a system");
+    let carried = there.entity(ship).expect("arrived aboard");
+    assert_eq!(carried.located_in_id, Some(ferry));
+}
+
+// Open from that hour, for that long, every day, and throwing out who is inside when it shuts.
+fn daily(two: &mut Two, from: u64, lasts: u64, seconds: u64) -> Passage {
+    let passage = Passage {
+        seconds,
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(from),
+            lasts: Some(lasts),
+            every: Some(SECONDS_PER_DAY),
+        }),
+        collapses: Some(ASIDE),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    passage
+}
+
+#[test]
+fn waits_for_an_opening_long_enough_for_the_whole_crossing() {
+    let mut two = two();
+    daily(&mut two, 0, 10 * HOUR, 5 * HOUR);
+    two.world.run_until(GameTime::from_seconds(6 * HOUR));
+    let ship = two.ship;
+
+    assert_eq!(send(&mut two, ship), Ok(SECONDS_PER_DAY + 5 * HOUR));
+}
+
+#[test]
+fn shuts_on_who_is_inside_when_closed_or_when_its_hours_end() {
+    for closed in [true, false] {
+        let mut two = two();
+        let (jumper, mut passage) = inside_a_wormhole(&mut two);
+        if closed {
+            passage.access = Some(Access::Closed);
+        } else {
+            passage.open = Some(Schedule {
+                starts: GameTime::from_seconds(0),
+                lasts: Some(30 * HOUR),
+                every: None,
+            });
+        }
+        two.world
+            .set_passage(two.here, two.there, Some(passage))
+            .expect("two systems");
+
+        two.days(1);
+
+        let voyage = two.world.voyage(jumper).expect("in the void");
+        let hour = if closed { 24 } else { 30 };
+        assert!(voyage.adrift.is_some(), "closed: {closed}");
+        assert_eq!(voyage.departs.seconds(), hour * HOUR, "closed: {closed}");
+    }
+}
+
+#[test]
+fn does_not_turn_back_into_one_that_would_shut_on_it() {
+    let mut two = two();
+    daily(&mut two, 0, 10 * HOUR, 2 * HOUR);
+    let ship = two.ship;
+    send(&mut two, ship).expect("open");
+    let region = two.world.region_mut(two.there.region);
+    region
+        .set_access(two.there.place, Some(Access::Closed))
+        .expect("a place");
+    for hour in [9, 12] {
+        two.world.run_until(GameTime::from_seconds(hour * HOUR));
+
+        let back = two.world.turn_back(&two.catalog, ship);
+
+        assert_eq!(back, Err(EntityError::Shut(two.here.place)), "{hour}");
+    }
+}
+
+#[test]
+fn refuses_a_passage_that_opens_past_the_end_of_time() {
+    let mut two = two();
+    let never = Passage {
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(u64::MAX - 10),
+            lasts: Some(HOUR),
+            every: None,
+        }),
+        ..Passage::default()
+    };
+
+    let set = two.world.set_passage(two.here, two.there, Some(never));
+
+    assert!(set.is_err());
+}
+
+#[test]
+fn is_saved_with_its_ends_and_who_was_thrown_out() {
+    let mut two = two();
+    let end = End {
+        owner: Some(two.ship),
+        first: Some(id(PASS)),
+    };
+    two.world.set_end(two.here, Some(end)).expect("a gate");
+    let (jumper, _) = inside_a_wormhole(&mut two);
+    two.world
+        .set_passage(two.here, two.there, None)
+        .expect("a passage to take away");
+
+    for _ in 0..2 {
+        let photos = photo::Photos {
+            core: photo::take_core(&two.world),
+            regions: two
+                .world
+                .regions()
+                .map(|region| (region.id(), photo::take_region(region)))
+                .collect(),
+        };
+        two.world = photo::load(&photos).expect("a sound photo");
+        two.days(1);
+    }
+
+    assert_eq!(two.world.end(two.here), Some(&end));
+    assert!(
+        two.world
+            .voyage(jumper)
+            .expect("in the void")
+            .adrift
+            .is_some()
+    );
 }

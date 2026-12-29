@@ -13,10 +13,13 @@ use crate::region::entity::Entity;
 use crate::region::{EntityError, Position, Region};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
+mod eject;
+mod ends;
 mod means;
 mod passage;
 mod queue;
 
+pub use ends::End;
 pub use means::{LIGHT_YEAR, Means};
 pub use passage::{Gate, Hazard, Passage, Schedule, Voyage};
 pub use queue::{Flow, Offer, Sizes, Transit};
@@ -58,6 +61,8 @@ pub struct World {
     queues: BTreeMap<(Gate, Gate), queue::Line>,
     #[serde(default)]
     transit: Transit,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    ends: BTreeMap<Gate, End>,
     // Each region has a photo of its own.
     #[serde(skip)]
     regions: BTreeMap<RegionId, Region>,
@@ -79,6 +84,7 @@ impl World {
             means: BTreeMap::new(),
             queues: BTreeMap::new(),
             transit: Transit::default(),
+            ends: BTreeMap::new(),
             regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {
@@ -151,6 +157,7 @@ impl World {
         let next = self.now.after(SECONDS_PER_DAY);
         self.run_until(next);
         self.serve(catalog, next)?;
+        self.collapse(catalog, next);
         self.deliver(catalog, next)?;
         let seed = self.randomness.seed();
         for region in self.regions.values_mut() {

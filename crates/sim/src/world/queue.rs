@@ -4,12 +4,11 @@
 use serde::{Deserialize, Serialize};
 
 use super::passage::LONGEST;
-use super::{Gate, Passage, Schedule, World};
+use super::{Gate, Passage, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
 use crate::id::{Id, RegionId};
 use crate::region::entity::Entity;
-use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 use crate::value::Value;
@@ -43,7 +42,8 @@ pub struct Transit {
     pub usual_patience: Option<u64>,
 }
 
-// Who waits at one entrance, the first come first, each with when it joined; and how many
+// Who waits at one entrance: those its owner lets go first, then the others, each group in the
+// order it came, each with when it joined; and how many
 // entered in the current time.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Line {
@@ -51,7 +51,14 @@ pub(super) struct Line {
     // When the passage was last changed: no turn is dated before what it is now.
     changed: GameTime,
     used: u32,
-    waiting: Vec<(GameTime, Id<Entity>)>,
+    waiting: Vec<Waiting>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Waiting {
+    joined: GameTime,
+    traveller: Id<Entity>,
+    first: bool,
 }
 
 /// One way of crossing open to a traveller.
@@ -73,13 +80,13 @@ impl World {
     pub fn waiting(&self, from: Gate, to: Gate) -> impl Iterator<Item = Id<Entity>> {
         let line = self.queues.get(&(from, to));
         line.into_iter()
-            .flat_map(|line| line.waiting.iter().map(|&(_, id)| id))
+            .flat_map(|line| line.waiting.iter().map(|w| w.traveller))
     }
 
     /// Takes a traveller out of the line it waits in.
     pub fn leave_queue(&mut self, traveller: Id<Entity>) {
         for line in self.queues.values_mut() {
-            line.waiting.retain(|&(_, id)| id != traveller);
+            line.waiting.retain(|w| w.traveller != traveller);
         }
     }
 
@@ -145,10 +152,12 @@ impl World {
         self.check_gate(to)?;
         self.check_entry(catalog, here, traveller, (from, to), &passage)?;
         let line = self.queues.get(&(from, to));
-        // Those before it: all who wait, or those before its place when it has one.
+        // Those before it: those before its place when it has one, or before the place it
+        // would take.
+        let first = self.goes_first(catalog, here, traveller, from)?;
         let ahead = line.map_or(0, |line| {
-            let held = line.waiting.iter().position(|&(_, id)| id == traveller);
-            held.unwrap_or(line.waiting.len())
+            let held = line.waiting.iter().position(|w| w.traveller == traveller);
+            held.unwrap_or_else(|| line.place_for(first))
         });
         let turn = turn(line, &passage, self.now, ahead).ok_or(EntityError::Shut(to.place))?;
         let patience = self.patience(catalog, here, traveller)?;
@@ -172,8 +181,23 @@ impl World {
             Access::Closed => false,
             Access::Reserved(tag) => tags.iter().any(|found| found.tag == tag),
         });
+        // Each end has its own access, and both must be open to it.
+        let passes_end = |access: &Access| match access {
+            Access::Closed => false,
+            Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
+        };
         if !passes {
             return Err(EntityError::Shut(to.place));
+        }
+        let near = here.access(from.place);
+        if near.is_some_and(|access| !passes_end(&access)) {
+            return Err(EntityError::Shut(from.place));
+        }
+        let far = self.regions.get(&to.region);
+        if let Some(far) = far
+            && let Some(shut) = far.shut_to(to.place, passes_end)?
+        {
+            return Err(EntityError::Shut(shut));
         }
         if let Some(shut) = here.closed_around(from.place)? {
             return Err(EntityError::Shut(shut));
@@ -216,8 +240,8 @@ impl World {
         }
     }
 
-    // Puts a traveller at the end of a line.
-    pub(super) fn line_up(&mut self, from: Gate, to: Gate, traveller: Id<Entity>) {
+    // Puts a traveller in line, at the end of those of its rank.
+    pub(super) fn line_up(&mut self, from: Gate, to: Gate, traveller: Id<Entity>, first: bool) {
         let now = self.now;
         let line = self.queues.entry((from, to)).or_insert_with(|| Line {
             since: now,
@@ -225,7 +249,12 @@ impl World {
             used: 0,
             waiting: Vec::new(),
         });
-        line.waiting.push((now, traveller));
+        let entry = Waiting {
+            joined: now,
+            traveller,
+            first,
+        };
+        line.waiting.insert(line.place_for(first), entry);
     }
 
     // Counts one that enters now.
@@ -251,7 +280,9 @@ impl World {
         let mut gave_up = Vec::new();
         for (from, to) in entrances {
             while let Some(line) = self.queues.get(&(from, to))
-                && let Some(&(joined, traveller)) = line.waiting.first()
+                && let Some(&Waiting {
+                    joined, traveller, ..
+                }) = line.waiting.first()
             {
                 let turn = self.due(catalog, (from, to), line, (joined, traveller));
                 if turn.is_some_and(|(_, slot)| slot > now) {
@@ -299,8 +330,8 @@ impl World {
     fn drop_gone(&mut self) {
         let mut lines = std::mem::take(&mut self.queues);
         for (&(from, _), line) in &mut lines {
-            line.waiting.retain(|&(_, id)| {
-                let stands = self.ready(from.region, id);
+            line.waiting.retain(|waiting| {
+                let stands = self.ready(from.region, waiting.traveller);
                 stands.is_ok_and(|(_, place)| place == from.place)
             });
         }
@@ -331,18 +362,29 @@ impl World {
     }
 }
 
+impl Line {
+    // Where one of that rank joins.
+    fn place_for(&self, first: bool) -> usize {
+        if first {
+            self.waiting.iter().take_while(|w| w.first).count()
+        } else {
+            self.waiting.len()
+        }
+    }
+}
+
 // When the turn comes of one who has `ahead` before it and could enter from `date`: each time
 // the passage lets in, while it is there. None when it never is again.
 fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) -> Option<GameTime> {
     let Some(flow) = passage.flow else {
-        return next_open(passage.open, date);
+        return next_open(passage, date);
     };
     let current = line.filter(|line| date < line.since.after(flow.every));
     let (mut since, mut used) = current.map_or((date, 0), |line| (line.since, line.used));
     let mut ahead = ahead;
     loop {
         if used < flow.at_once {
-            let at = next_open(passage.open, since.max(date))?;
+            let at = next_open(passage, since.max(date))?;
             if used > 0 && at >= since.after(flow.every) {
                 (since, used) = (at, 0);
                 continue;
@@ -361,13 +403,23 @@ fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) ->
     }
 }
 
-// The first date from `at` on that a passage is there.
-fn next_open(open: Option<Schedule>, at: GameTime) -> Option<GameTime> {
-    let Some(open) = open else {
+// The first date from `at` on at which one may enter: the passage is there and, when it throws
+// out who is inside as it shuts, stays for the whole crossing. None when it never does again.
+fn next_open(passage: &Passage, at: GameTime) -> Option<GameTime> {
+    let Some(open) = passage.open else {
         return Some(at);
     };
-    if recurring(open.starts, open.lasts, open.every, at) {
+    let needs = passage.collapses.map_or(0, |_| passage.seconds);
+    let whole = open.ends_after(at).is_none_or(|end| end >= at.after(needs));
+    if open.is_there(at) && whole {
         return Some(at);
+    }
+    let always = open
+        .every
+        .zip(open.lasts)
+        .is_some_and(|(every, lasts)| every > 0 && lasts >= every);
+    if !always && open.lasts.is_some_and(|lasts| lasts < needs) {
+        return None;
     }
     if at < open.starts {
         return Some(open.starts);
