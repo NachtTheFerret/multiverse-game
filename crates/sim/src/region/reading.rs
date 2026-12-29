@@ -135,11 +135,18 @@ impl<'a> Reading<'a> {
             return Err(EntityError::UnknownProperty(property));
         };
         let at = self.row(id)?;
-        let parts = region.parts(id, property).map(|(_, part)| {
-            let read = group::read_of(self.catalog, &self.on[at], row, found.limits, part.value);
-            (of(read), part.count)
+        let on = &self.on[at];
+        // Over the members who have each mix of the effects, then over the parts.
+        let amount = |on: &[ActiveEffect], value| {
+            let readings = group::readings(self.catalog, on, row, found.limits, value);
+            let amounts = readings.iter().map(|&(share, read)| (of(read), share));
+            group::average(amounts).expect("someone reads it")
+        };
+        let parts = region.parts(id, property).map(|(segment, part)| {
+            let on = region.on_part(self.catalog, on, id, property, segment);
+            (amount(&on, part.value), part.count)
         });
-        Ok(group::average(parts).unwrap_or_else(|| of(found.value)))
+        Ok(group::average(parts).unwrap_or_else(|| amount(on, found.moment)))
     }
 }
 

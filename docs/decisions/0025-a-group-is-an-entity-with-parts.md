@@ -37,6 +37,7 @@ flowchart LR
   P["Each part: the conditions true of it, its chance as for one person"] --> R["Each day: members x how often one does it,<br/>counting the wait after"]
   R --> A["A few do it, each day"]
   A --> C["Each part feels the change by the share of it that did it"]
+  A --> E["An effect goes on those who did it, noted in packets"]
   A --> F["One fact per stretch of tally_days, with the number of members"]
 ```
 
@@ -44,6 +45,20 @@ As the owner approved with the retouches of step 2: "in a group, a few people sn
 instead of 150 at once". The wait of each member is not held: a group does it at the long-run rate
 of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
 starts at that rate, where people alone would mostly do it in the first days and then wait.
+
+## An effect on a part
+
+```mermaid
+flowchart LR
+  A["18 members act today"] --> P["Join the packet of this stretch of days,<br/>by temperament"]
+  P --> M["At most effect_packets packets (10): those of one end together"]
+  M --> R["Read: each segment averages those with and without it"]
+```
+
+The packets are the coordinator's choice, made for the owner to override: ending day by day would
+keep one row for each day of each effect on each group. It changes nothing in the approved diagram.
+Noting the temperament of those who did the act was decided while coding: drawn from the whole group,
+an effect meant to calm rioters would land mostly on members who were already calm.
 
 What a group does to its place happens each day, at full strength: how to weigh it, and how the lab
 counts the acts of a group, are left to #141.
@@ -54,6 +69,6 @@ counts the acts of a group, are left to #141.
   property being read, as with homes. Whether this is all that "what pushes the parent" means is
   to be confirmed (#139).
 
-- Photo version 24: a base saved before is recreated.
+- Photo version 24, then 27 with the packets: a base saved before is recreated.
 - Who has two traits at once is not known, except after a split.
 - Reactions of a group will be an average of its parts: half who love and half who hate give none.

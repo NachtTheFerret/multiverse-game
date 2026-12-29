@@ -11,7 +11,8 @@ use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{
-    Action, Condition, Deed, Profile, PropertyKind, Sway, Tag, Target, Test, Trigger, Visibility,
+    Action, Condition, Deed, Effect, Profile, PropertyKind, Sway, Tag, Target, Test, Trigger,
+    Visibility,
 };
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
@@ -198,10 +199,8 @@ impl Region {
                 }
             };
             let id = fact.id;
-            // What is put on the actor as a whole takes all of its members.
-            let whole = turnout
-                .as_ref()
-                .is_none_or(|turnout| self.members(actor) == turnout.members());
+            // What lasts is put on those who did it: all of a group, or a part.
+            let who = turnout.as_ref();
             self.facts.insert(id, fact);
             // An act brings the effects of its parents, as any profile does.
             let effects: BTreeSet<_> = catalog
@@ -215,8 +214,8 @@ impl Region {
                 };
                 let lasts = !row.modifiers.is_empty();
                 if row.actions.is_empty() {
-                    if lasts && whole {
-                        self.add_effect(catalog, actor, effect, now)?;
+                    if lasts {
+                        self.put_effect_on(catalog, actor, effect, who, now)?;
                     }
                     continue;
                 }
@@ -226,8 +225,8 @@ impl Region {
                 let totals = std::mem::take(&mut self.totals);
                 let mut draft = self.clone();
                 draft.facts.insert(id, fact);
-                let put = if lasts && whole {
-                    draft.add_effect(catalog, actor, effect, now)
+                let put = if lasts {
+                    draft.put_effect_on(catalog, actor, effect, who, now)
                 } else {
                     Ok(())
                 };
@@ -350,6 +349,8 @@ impl Region {
             {
                 let change = (property, amount, lasting);
                 self.change_group(catalog, fact.id, target, change, own)?;
+            } else if let (Deed::PutEffect { effect }, Some(turnout)) = (deed, own) {
+                self.put_by_fact(catalog, fact.id, target, effect, Some(turnout), now)?;
             } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
                 // Anything else is of the group as a whole: all of it did this, or none does.
                 self.deed(catalog, fact.id, target, deed, now)?;
@@ -381,6 +382,31 @@ impl Region {
         if let Some(written) = self.tags.get_mut(&(target, tag)) {
             written.cause_id = cause;
         }
+    }
+
+    // Puts an effect an act gives, on all of its target or on those of its members, and
+    // notes who did it.
+    fn put_by_fact(
+        &mut self,
+        catalog: &Catalog,
+        fact: Id<Fact>,
+        target: Id<Entity>,
+        effect: Id<Effect>,
+        who: Option<&Turnout>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        self.put_effect_on(catalog, target, effect, who, now)?;
+        let by_id = self.facts.get(&fact).map(|fact| fact.actor_id);
+        if let Some(put) = self.effects.get_mut(&(target, effect)) {
+            put.by_id = by_id;
+        }
+        let modifiers = catalog.effect(effect).map(|row| &row.modifiers);
+        for modifier in modifiers.into_iter().flatten() {
+            if let Some(property) = modifier.property() {
+                self.causes.insert((target, property), fact);
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn deed(
@@ -434,17 +460,7 @@ impl Region {
                 self.blame(target, tag, fact);
             }
             Deed::PutEffect { effect } => {
-                self.add_effect(catalog, target, effect, now)?;
-                let by_id = self.facts.get(&fact).map(|fact| fact.actor_id);
-                if let Some(put) = self.effects.get_mut(&(target, effect)) {
-                    put.by_id = by_id;
-                }
-                let modifiers = catalog.effect(effect).map(|row| &row.modifiers);
-                for modifier in modifiers.into_iter().flatten() {
-                    if let Some(property) = modifier.property() {
-                        self.causes.insert((target, property), fact);
-                    }
-                }
+                self.put_by_fact(catalog, fact, target, effect, None, now)?;
             }
             Deed::RemoveEffect { effect } => {
                 self.effects.remove(&(target, effect));

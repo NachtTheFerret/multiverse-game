@@ -1,0 +1,318 @@
+//! An effect held by a part of a group. Its members are kept in packets that end together, no
+//! more of them than the world says: those given it within the same stretch of its duration.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
+use super::crowd::Turnout;
+use super::effects::{self, ALL_MEMBERS, ActiveEffect};
+use super::entity::{Entity, EntityEffect, Packet};
+use super::{EntityError, Region};
+use crate::catalog::Catalog;
+use crate::catalog::records::{Effect, Property};
+use crate::id::Id;
+use crate::time::{GameTime, SECONDS_PER_DAY};
+
+impl Region {
+    /// Puts an effect on that many members of a group, drawn from the whole of it, from `now`
+    /// for as long as it lasts. All of the group, or anything else than a group, is given it as
+    /// a whole. Those who had it already start it over, and the others of those who had it keep
+    /// their end.
+    pub fn put_effect(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        effect: Id<Effect>,
+        members: Option<u32>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        let who = members.map(|members| Who {
+            members,
+            of: None,
+            parts: BTreeMap::new(),
+        });
+        self.put_on(catalog, id, effect, who, now)
+    }
+
+    // The same, for those of a group who did an act: as many of each temperament as did it.
+    pub(super) fn put_effect_on(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        effect: Id<Effect>,
+        turnout: Option<&Turnout>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        let who = turnout.map(|turnout| {
+            let members = turnout.members();
+            let uneven = turnout.uneven().filter(|&(of, _)| {
+                let mut parts = self.parts(id, of);
+                parts.next().is_some()
+            });
+            let Some((of, shares)) = uneven else {
+                return Who {
+                    members,
+                    of: None,
+                    parts: BTreeMap::new(),
+                };
+            };
+            let weights = self.parts(id, of).map(|(segment, part)| {
+                let share = shares.get(&segment).copied().unwrap_or(0);
+                (segment, u64::from(part.count) * u64::from(share))
+            });
+            Who {
+                members,
+                of: Some(of),
+                parts: shared_out(members, weights.collect()),
+            }
+        });
+        self.put_on(catalog, id, effect, who, now)
+    }
+
+    fn put_on(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        effect: Id<Effect>,
+        who: Option<Who>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        let headcount = self.members(id);
+        let Some(who) = who.filter(|who| who.members < headcount) else {
+            return self.add_effect(catalog, id, effect, now);
+        };
+        self.entity(id)?;
+        let row = catalog
+            .effect(effect)
+            .ok_or(EntityError::UnknownEffect(effect))?;
+        if who.members == 0 {
+            return Ok(());
+        }
+        // The stretch of days whose members end together: the duration shared out among the
+        // packets the world allows. What never ends needs only one.
+        let packets = catalog.rules().map_or(1, |rules| rules.effect_packets);
+        let stretch = row.duration.map(|duration| {
+            let each = duration.div_ceil(u64::from(packets.max(1)));
+            each.div_ceil(SECONDS_PER_DAY).max(1) * SECONDS_PER_DAY
+        });
+        let window = |at: GameTime| stretch.map(|stretch| at.seconds() / stretch);
+
+        // How many the group has in each segment of the bar those given it are told by.
+        let sizes: BTreeMap<i8, u32> = who.of.map_or_else(BTreeMap::new, |of| {
+            let parts = self.parts(id, of);
+            parts.map(|(segment, part)| (segment, part.count)).collect()
+        });
+        let had = self.effects.remove(&(id, effect));
+        let mut kept = had.map_or_else(Vec::new, |had| {
+            if had.packets.is_empty() {
+                vec![Packet {
+                    members: headcount,
+                    since: had.since,
+                    until: had.until,
+                    of: None,
+                    parts: BTreeMap::new(),
+                }]
+            } else {
+                had.packets
+            }
+        });
+        if let Some(of) = who.of {
+            for packet in kept.iter_mut().filter(|packet| packet.of != Some(of)) {
+                tell_apart(packet, of, &sizes);
+            }
+        }
+        take_out(&mut kept, &who, &sizes, headcount);
+        let mut new = Packet {
+            members: who.members,
+            since: now,
+            until: row.duration.map(|duration| now.after(duration)),
+            of: who.of,
+            parts: who.parts,
+        };
+        if let Some(last) = kept.last_mut()
+            && window(last.since) == window(now)
+        {
+            // Told apart as the newest of them are.
+            if let Some(of) = last.of.filter(|_| new.of.is_none()) {
+                let sizes = self.parts(id, of);
+                let sizes = sizes.map(|(segment, part)| (segment, part.count));
+                tell_apart(&mut new, of, &sizes.collect());
+            }
+            last.members += new.members;
+            for (segment, count) in new.parts {
+                *last.parts.entry(segment).or_default() += count;
+            }
+            last.of = new.of;
+        } else {
+            kept.push(new);
+        }
+        let put = EntityEffect {
+            since: now,
+            until: kept.iter().map(|packet| packet.until).max().flatten(),
+            by_id: None,
+            packets: kept,
+        };
+        self.effects.insert((id, effect), put);
+        self.saved = false;
+        Ok(())
+    }
+
+    // The effects of a group as the members of one segment of a bar have them: an effect held
+    // in part may be held by more of one temperament than of another.
+    pub(super) fn on_part<'a>(
+        &self,
+        catalog: &Catalog,
+        on_entity: &'a [ActiveEffect],
+        id: Id<Entity>,
+        property: Id<Property>,
+        segment: i8,
+    ) -> Cow<'a, [ActiveEffect]> {
+        if on_entity.iter().all(|active| active.held == ALL_MEMBERS) {
+            return Cow::Borrowed(on_entity);
+        }
+        let mut on_part = on_entity.to_vec();
+        for active in &mut on_part {
+            if active.held < ALL_MEMBERS
+                && let Some(put) = self.effects.get(&(id, active.effect))
+            {
+                active.held = self.held_share(id, put, Some((property, segment)));
+            }
+        }
+        on_part.retain(|active| active.held > 0);
+        effects::rank_as_held(catalog, &mut on_part);
+        Cow::Owned(on_part)
+    }
+
+    // Forgets who is who on a bar whose members are spread anew.
+    pub(super) fn forget_temperaments(&mut self, id: Id<Entity>, property: Id<Property>) {
+        let on_group = self.effects.iter_mut().filter(|((of, _), _)| *of == id);
+        let packets = on_group.flat_map(|(_, put)| &mut put.packets);
+        for packet in packets.filter(|packet| packet.of == Some(property)) {
+            packet.of = None;
+            packet.parts.clear();
+        }
+    }
+
+    /// Takes away the effects whose time is over at `now`.
+    pub fn end_effects(&mut self, now: GameTime) {
+        let over = |until: Option<GameTime>| until.is_some_and(|until| until <= now);
+        let mut ended = false;
+        self.effects.retain(|_, put| {
+            if put.packets.is_empty() {
+                ended |= over(put.until);
+                return !over(put.until);
+            }
+            let before = put.packets.len();
+            put.packets.retain(|packet| !over(packet.until));
+            ended |= before != put.packets.len();
+            !put.packets.is_empty()
+        });
+        self.saved &= !ended;
+    }
+
+    // The share of the members of an entity, or of those of one segment of a bar, that an
+    // effect put on it is held by, in millionths.
+    pub(super) fn held_share(
+        &self,
+        id: Id<Entity>,
+        put: &EntityEffect,
+        part: Option<(Id<Property>, i8)>,
+    ) -> u32 {
+        if put.packets.is_empty() {
+            return ALL_MEMBERS;
+        }
+        let headcount = u64::from(self.members(id));
+        let size = part.and_then(|(property, segment)| {
+            let part = self.parts.get(&(id, property, segment))?;
+            Some((property, segment, u64::from(part.count)))
+        });
+        let share = |packet: &Packet| {
+            let all = u64::from(ALL_MEMBERS);
+            match size {
+                Some((property, segment, size)) if packet.of == Some(property) => {
+                    let members = packet.parts.get(&segment).copied().unwrap_or(0);
+                    u64::from(members) * all / size
+                }
+                _ => u64::from(packet.members) * all / headcount,
+            }
+        };
+        let share: u64 = put.packets.iter().map(share).sum();
+        u32::try_from(share).map_or(ALL_MEMBERS, |share| share.min(ALL_MEMBERS))
+    }
+}
+
+// Those of a group given an effect: how many, and of which temperaments on a bar if not drawn
+// from the whole of it.
+struct Who {
+    members: u32,
+    of: Option<Id<Property>>,
+    parts: BTreeMap<i8, u32>,
+}
+
+// That many members shared out as the weights say, none lost or made up.
+fn shared_out(members: u32, weights: Vec<(i8, u64)>) -> BTreeMap<i8, u32> {
+    let whole: u64 = weights.iter().map(|&(_, weight)| weight).sum();
+    let (mut before, mut placed) = (0, 0);
+    let mut out = BTreeMap::new();
+    for (segment, weight) in weights {
+        before += u128::from(weight);
+        let until = (before * u128::from(members)).checked_div(u128::from(whole));
+        let until = u32::try_from(until.unwrap_or(0)).expect("no more than the members");
+        if until > placed {
+            out.insert(segment, until - placed);
+        }
+        placed = until;
+    }
+    out
+}
+
+// Tells the members of a packet apart by the segments of a bar, as the group is spread on it.
+fn tell_apart(packet: &mut Packet, of: Id<Property>, sizes: &BTreeMap<i8, u32>) {
+    let weights = sizes.iter().map(|(&at, &size)| (at, u64::from(size)));
+    packet.parts = shared_out(packet.members, weights.collect());
+    packet.of = Some(of);
+}
+
+// Those given an effect anew leave the packets they were in: of those of each packet, as many
+// as of the whole group, or of each temperament when they are told apart. Counted over the
+// packets together, so that no more than there are ever have the effect.
+fn take_out(packets: &mut Vec<Packet>, who: &Who, sizes: &BTreeMap<i8, u32>, headcount: u32) {
+    let leaving = |before: u64, after: u64, given: u32, among: u32| {
+        let share = |had: u64| (had * u64::from(given)).div_ceil(u64::from(among));
+        let out = share(after.min(u64::from(among))) - share(before.min(u64::from(among)));
+        u32::try_from(out).expect("no more than the packet")
+    };
+    if who.of.is_some() {
+        for (&segment, &size) in sizes {
+            let given = who.parts.get(&segment).copied().unwrap_or(0);
+            let mut before = 0;
+            for packet in packets.iter_mut() {
+                let Some(had) = packet.parts.get_mut(&segment) else {
+                    continue;
+                };
+                let after = before + u64::from(*had);
+                let out = leaving(before, after, given, size);
+                *had -= out;
+                packet.members = packet.members.saturating_sub(out);
+                before = after;
+            }
+        }
+    } else {
+        let mut before = 0;
+        for packet in packets.iter_mut() {
+            let after = before + u64::from(packet.members);
+            let out = leaving(before, after, who.members, headcount);
+            let weights = packet.parts.iter().map(|(&at, &n)| (at, u64::from(n)));
+            packet.members -= out;
+            packet.parts = shared_out(packet.members, weights.collect());
+            before = after;
+        }
+    }
+    for packet in packets.iter_mut() {
+        packet.parts.retain(|_, members| *members > 0);
+    }
+    packets.retain(|packet| packet.members > 0);
+}
+
+#[cfg(test)]
+mod tests;

@@ -29,6 +29,7 @@ fn rules() -> Rules {
         author_days: Rules::default_author_days(),
         fact_years: Rules::default_fact_years(),
         tally_days: Rules::default_tally_days(),
+        effect_packets: Rules::default_effect_packets(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

@@ -14,6 +14,10 @@ use crate::value::Value;
 const FULL_DEGREE: u8 = 100;
 // Ten thousandths: 100 %.
 const WHOLE: i64 = 10_000;
+/// The share that is all the members of an entity, in millionths.
+pub const ALL_MEMBERS: u32 = 1_000_000;
+// The most effects held by a part that are combined one by one: each one doubles the cases.
+const MOST_MIXED: usize = 8;
 
 /// Where an effect on an entity comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +56,12 @@ pub struct ActiveEffect {
     pub status: EffectStatus,
     /// The effects that cancelled it.
     pub cut_by: Vec<Id<Effect>>,
+    /// The share of the members who have it, in millionths: all of them, but for an effect a
+    /// group holds in part.
+    pub held: u32,
+    /// The share what it does is counted on: those for whom it counts, or else those who have
+    /// it.
+    pub share: u32,
 }
 
 /// What one effect does to one property, at its degree.
@@ -93,7 +103,7 @@ impl Region {
         entity: &Entity,
     ) -> Result<Vec<ActiveEffect>, EntityError> {
         let mut found = BTreeMap::new();
-        let mut gain = |effect, source, degree, since| {
+        let mut gain = |effect, source, degree, since, held: u32| {
             let had = found.entry(effect).or_insert_with(|| ActiveEffect {
                 effect,
                 sources: Vec::new(),
@@ -101,8 +111,16 @@ impl Region {
                 since,
                 status: EffectStatus::Counted,
                 cut_by: Vec::new(),
+                held,
+                share: held,
             });
-            if degree > had.degree {
+            if held < had.held && !had.sources.contains(&source) {
+                // All of them have it already: a part of them may only have it more strongly.
+                let more = u64::from(degree.saturating_sub(had.degree)) * u64::from(held);
+                let more = more / u64::from(ALL_MEMBERS);
+                had.degree += u8::try_from(more).expect("no more than the degree");
+                had.sources.push(source);
+            } else if degree > had.degree {
                 had.degree = degree;
                 had.since = since;
                 had.sources.insert(0, source);
@@ -114,7 +132,7 @@ impl Region {
         for profile in catalog.lineage(entity.birth_profile_id) {
             for &effect in &profile.effects {
                 let source = EffectSource::Profile(profile.id);
-                gain(effect, source, FULL_DEGREE, entity.born_at);
+                gain(effect, source, FULL_DEGREE, entity.born_at, ALL_MEMBERS);
             }
         }
         // As for tags, an added profile brings its parents.
@@ -125,13 +143,14 @@ impl Region {
             for profile in brought(catalog, entity.birth_profile_id, added) {
                 for &effect in &profile.effects {
                     let source = EffectSource::Profile(profile.id);
-                    gain(effect, source, row.degree, row.since);
+                    gain(effect, source, row.degree, row.since, ALL_MEMBERS);
                 }
             }
         }
         let own = (entity.id, Id::from_bits(0))..=(entity.id, Id::from_bits(u64::MAX));
         for (&(_, effect), put) in self.effects.range(own) {
-            gain(effect, EffectSource::Own, FULL_DEGREE, put.since);
+            let held = self.held_share(entity.id, put, None);
+            gain(effect, EffectSource::Own, FULL_DEGREE, put.since, held);
         }
         if found.is_empty() {
             return Ok(Vec::new());
@@ -159,6 +178,106 @@ fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect
             active.status = EffectStatus::TagsMissing;
         }
     }
+    let Some(mixes) = mixes(catalog, found) else {
+        rank_all(catalog, found);
+        return;
+    };
+    // Some effects are held by a part only: what counts is found for each mix of them, and
+    // each effect counts on the share of the members it counts for.
+    for active in found.iter_mut() {
+        if active.status == EffectStatus::TagsMissing {
+            continue;
+        }
+        let in_mixes = || {
+            mixes.iter().filter_map(|(share, mix)| {
+                let same = |one: &&ActiveEffect| one.effect == active.effect;
+                Some((*share, mix.iter().find(same)?))
+            })
+        };
+        let counted: u32 = in_mixes()
+            .filter(|(_, one)| one.status == EffectStatus::Counted)
+            .map(|(share, _)| share)
+            .sum();
+        if counted > 0 {
+            active.share = counted;
+        } else if let Some((_, one)) = in_mixes().next() {
+            active.status = one.status;
+            active.cut_by.clone_from(&one.cut_by);
+        }
+    }
+}
+
+// Every mix of the effects held by a part that some members have, with the share of the members
+// who have that mix. Who has one says nothing about who has another. None when each effect is
+// held by all.
+pub(super) fn mixes(
+    catalog: &Catalog,
+    found: &[ActiveEffect],
+) -> Option<Vec<(u32, Vec<ActiveEffect>)>> {
+    let mut partial: Vec<_> = found
+        .iter()
+        .filter(|active| active.held < ALL_MEMBERS && active.status != EffectStatus::TagsMissing)
+        .map(|active| (active.held, active.effect))
+        .collect();
+    if partial.is_empty() {
+        return None;
+    }
+    // Past the most mixed, the smallest stay counted on their share in every mix.
+    partial.sort_by(|a, b| b.cmp(a));
+    partial.truncate(MOST_MIXED);
+    let mut shares = vec![(ALL_MEMBERS, BTreeSet::new())];
+    for &(held, effect) in &partial {
+        let mut split = Vec::with_capacity(2 * shares.len());
+        for (share, without) in shares {
+            let with = u64::from(share) * u64::from(held) / u64::from(ALL_MEMBERS);
+            let with = u32::try_from(with).expect("a part of the share");
+            let mut lacking = without.clone();
+            lacking.insert(effect);
+            split.push((with, without));
+            // What the division left goes to those without it: the shares still make all.
+            split.push((share - with, lacking));
+        }
+        shares = split;
+    }
+    let mixed = |effect| partial.iter().any(|&(_, one)| one == effect);
+    let mix = |(share, without): (u32, BTreeSet<Id<Effect>>)| {
+        let kept = found
+            .iter()
+            .filter(|active| !without.contains(&active.effect));
+        let mut kept: Vec<_> = kept.cloned().collect();
+        for active in &mut kept {
+            if mixed(active.effect) {
+                active.share = ALL_MEMBERS;
+                active.held = ALL_MEMBERS;
+            }
+            // What was counted for the group as a whole is counted again for this mix.
+            active.share = active.held;
+            if active.status != EffectStatus::TagsMissing {
+                active.status = EffectStatus::Counted;
+                active.cut_by.clear();
+            }
+        }
+        rank_all(catalog, &mut kept);
+        (share, kept)
+    };
+    let held = shares.into_iter().filter(|&(share, _)| share > 0);
+    Some(held.map(mix).collect())
+}
+
+// The effects some members have, each counted on the share of them that holds it.
+pub(super) fn rank_as_held(catalog: &Catalog, found: &mut [ActiveEffect]) {
+    for active in found.iter_mut() {
+        active.share = active.held;
+        if active.status != EffectStatus::TagsMissing {
+            active.status = EffectStatus::Counted;
+            active.cut_by.clear();
+        }
+    }
+    rank_all(catalog, found);
+}
+
+// Cuts, then families, among effects that are all held together.
+fn rank_all(catalog: &Catalog, found: &mut [ActiveEffect]) {
     // A weaker effect of a family cancels nothing. Which one is weaker is only known after the
     // cuts, so they are made again without those found weaker the first time.
     let fitting = found.to_vec();
@@ -252,7 +371,7 @@ pub(super) fn limits(
         effects
             .iter()
             .filter(|active| active.status == EffectStatus::Counted)
-            .filter_map(|active| Some((active.degree, catalog.effect(active.effect)?)))
+            .filter_map(|active| Some((active, catalog.effect(active.effect)?)))
     };
     let cut = counted().any(|(_, effect)| {
         let cuts = |m: &Modifier| matches!(m, Modifier::CutProperty { property: of } if *of == property.id);
@@ -261,7 +380,7 @@ pub(super) fn limits(
     if cut {
         return moved;
     }
-    for (degree, effect) in counted() {
+    for (active, effect) in counted() {
         for modifier in &effect.modifiers {
             let (limit, of, amount) = match *modifier {
                 Modifier::AddMin { property, amount } => (&mut moved.min, property, amount),
@@ -270,7 +389,7 @@ pub(super) fn limits(
                 _ => continue,
             };
             if of == property.id {
-                *limit = limit.plus(at_degree(amount, degree));
+                *limit = limit.plus(scaled(amount, active));
             }
         }
     }
@@ -284,10 +403,18 @@ pub(super) fn limits(
     moved
 }
 
-fn at_degree(amount: Value, degree: u8) -> Value {
-    let scaled = amount.thousandths().checked_mul(i64::from(degree));
-    let scaled = scaled.expect("a modifier past its largest number is a bug");
-    Value::from_thousandths(scaled / i64::from(FULL_DEGREE))
+// An amount at the degree of an effect, on the share of the members it is counted on.
+fn scaled(amount: Value, active: &ActiveEffect) -> Value {
+    let scaled = part_of(i128::from(amount.thousandths()), active);
+    Value::from_thousandths(scaled)
+}
+
+fn part_of(amount: i128, active: &ActiveEffect) -> i64 {
+    let scaled = amount
+        .checked_mul(i128::from(active.degree) * i128::from(active.share))
+        .expect("a modifier past its largest number is a bug");
+    let whole = i128::from(FULL_DEGREE) * i128::from(ALL_MEMBERS);
+    i64::try_from(scaled / whole).expect("no more than the amount")
 }
 
 // The value with its effects, before limits: additions first, then the sum of percentages.
@@ -304,7 +431,6 @@ pub(super) fn modify(
         let Some(effect) = catalog.effect(active.effect) else {
             continue;
         };
-        let degree = active.degree;
         let (mut add, mut percent, mut touches) = (Value::ZERO, 0, false);
         let [mut min, mut max, mut speed] = [Value::ZERO; 3];
         for modifier in &effect.modifiers {
@@ -313,31 +439,31 @@ pub(super) fn modify(
                     property: of,
                     amount,
                 } if of == property.id => {
-                    add = add.plus(at_degree(amount, degree));
+                    add = add.plus(scaled(amount, active));
                 }
                 Modifier::Percent {
                     property: of,
                     ratio,
                 } if of == property.id => {
-                    percent += i64::from(ratio) * i64::from(degree) / i64::from(FULL_DEGREE);
+                    percent += part_of(i128::from(ratio), active);
                 }
                 Modifier::AddMin {
                     property: of,
                     amount,
                 } if of == property.id => {
-                    min = min.plus(at_degree(amount, degree));
+                    min = min.plus(scaled(amount, active));
                 }
                 Modifier::AddMax {
                     property: of,
                     amount,
                 } if of == property.id => {
-                    max = max.plus(at_degree(amount, degree));
+                    max = max.plus(scaled(amount, active));
                 }
                 Modifier::AddSpeed {
                     property: of,
                     amount,
                 } if of == property.id => {
-                    speed = speed.plus(at_degree(amount, degree));
+                    speed = speed.plus(scaled(amount, active));
                 }
                 Modifier::CutProperty { property: of } if of == property.id => {
                     if active.status == EffectStatus::Counted {

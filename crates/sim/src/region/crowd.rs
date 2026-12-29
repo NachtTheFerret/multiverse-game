@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::effects::ALL_MEMBERS;
 use super::entity::{Entity, OwnValue};
 use super::events::{CERTAIN, Drawn, risk, subject};
 use super::group::{self, Part};
@@ -36,6 +37,11 @@ impl Turnout {
         self.members
     }
 
+    // The bar whose parts did it unevenly, and the share of each that did.
+    pub(super) fn uneven(&self) -> Option<(Id<Property>, &BTreeMap<i8, u32>)> {
+        self.of.map(|of| (of, &self.parts))
+    }
+
     // The share of an amount that falls on a part of a bar, or on all of it.
     fn of(&self, property: Id<Property>, segment: i8, amount: Value) -> Value {
         let part = self
@@ -49,8 +55,9 @@ impl Turnout {
     }
 }
 
-// Members of one segment of a bar, or all of a group alike on it, and what is read of them.
-type Row = (i8, u32, Value);
+// Members of one segment of a bar, or all of a group alike on it, and what is read of them, with
+// the share of them that reads each.
+type Row = (i8, u32, Vec<(u32, Value)>);
 
 impl Reading<'_> {
     // Who of a group does an act today, or nobody.
@@ -91,14 +98,19 @@ impl Reading<'_> {
                 .map(|&(at, count, _)| (at, count, ONE))
                 .collect();
             for condition in values.iter().filter(|c| property_of(c) == Some(property)) {
+                // Members of whom the condition can be true, counted in millionths.
                 let mut reached = 0;
-                for (&(_, count, value), held) in rows.iter().zip(&mut held) {
-                    let holds = self.holds(actor.id, condition.test, value)?;
-                    held.2 = held.2 * holds / ONE;
-                    reached += u128::from(count) * u128::from(holds > 0);
+                for ((_, count, readings), held) in rows.iter().zip(&mut held) {
+                    let mut holds = 0;
+                    for &(share, value) in readings {
+                        let one = self.holds(actor.id, condition.test, value)?;
+                        holds += u128::from(share) * one;
+                        reached += u128::from(*count) * u128::from(share) * u128::from(one > 0);
+                    }
+                    held.2 = held.2 * (holds / u128::from(ALL_MEMBERS)) / ONE;
                 }
                 let least = u128::from(condition.share.unwrap_or(0));
-                if reached * 100 < least * u128::from(headcount) {
+                if reached * 100 < least * u128::from(headcount) * u128::from(ALL_MEMBERS) {
                     return Ok(None);
                 }
             }
@@ -156,9 +168,9 @@ impl Reading<'_> {
         id: Id<Entity>,
         property: Id<Property>,
     ) -> Result<Option<Vec<Row>>, EntityError> {
-        let Some(read) = self.read(id, property)? else {
+        if self.read(id, property)?.is_none() {
             return Ok(None);
-        };
+        }
         let found = self.found(id, property)?;
         let region = self.region;
         let Some(row) = self.catalog.property(property) else {
@@ -166,11 +178,13 @@ impl Reading<'_> {
         };
         let on_entity = region.effects_of(self.catalog, region.entity(id)?)?;
         let parts = region.parts(id, property).map(|(segment, part)| {
-            let value = group::read_of(self.catalog, &on_entity, row, found.limits, part.value);
-            (segment, part.count, value)
+            let on = region.on_part(self.catalog, &on_entity, id, property, segment);
+            let read = group::readings(self.catalog, &on, row, found.limits, part.value);
+            (segment, part.count, read)
         });
         let mut rows: Vec<_> = parts.collect();
         if rows.is_empty() {
+            let read = group::readings(self.catalog, &on_entity, row, found.limits, found.moment);
             rows.push((0, region.members(id), read));
         }
         Ok(Some(rows))

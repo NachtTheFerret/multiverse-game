@@ -591,6 +591,11 @@ impl Catalog {
             if rules.fact_years == 0 {
                 return Err(CatalogError::Rules("facts are kept for a year or more"));
             }
+            if rules.effect_packets == 0 {
+                return Err(CatalogError::Rules(
+                    "an effect held in part is kept in a packet or more",
+                ));
+            }
             if rules.tally_days == 0 {
                 return Err(CatalogError::Rules(
                     "a fact of a group covers a day or more",
