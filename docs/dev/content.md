@@ -53,6 +53,13 @@ A place without the number, or a link that names none, lets the push through in 
 An entity with `going` (the name of a place) has set out for it when it enters the world. It
 needs a speed: `speed` in `[rules]` names the number that gives it, in kilometres an hour.
 
+## Ways and access
+
+A place (`[[entity]]`) is open unless it says `access = "closed"`, or `access = "reserved"` with
+`pass_tag`, the tag that passes. A `[[way]]` joins the two places of `between`, in both directions,
+with an optional length (`metres`), a fixed time (`seconds`, a portal) and the same access keys.
+A ship whose `going` is shut to it stays where it is.
+
 ## Orbits
 
 A body with `orbit` turns around another, which may itself turn: a moon follows its planet.

@@ -12,9 +12,12 @@ use crate::time::GameTime;
 // No trip is aimed past this many seconds, some thirty million years.
 const LONGEST: u64 = 1 << 50;
 
-/// A trip under way. It is forgotten on arrival.
+/// A trip under way. It is forgotten on arrival. One whose date has passed waits at a door
+/// that was shut on the way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trip {
+    /// The place it left, if it was in one.
+    pub from_id: Option<Id<Entity>>,
     /// Where the traveller is going.
     pub to_id: Id<Entity>,
     /// When it left.
@@ -62,25 +65,35 @@ impl Region {
         if entity.ended_at.is_some() {
             return Err(EntityError::Ended(id));
         }
-        if entity.located_in_id == Some(to) {
+        let from_id = entity.located_in_id;
+        if from_id == Some(to) {
             return Err(EntityError::AlreadyThere(id));
         }
-        self.check_still(id)?;
+        // What waits at a shut door may go elsewhere.
+        if self.trips.get(&id).is_some_and(|trip| now < trip.arrives) {
+            return Err(EntityError::Travelling(id));
+        }
         self.check_within(Within::Location, id, Some(to))?;
         self.check_anchor(id, to)?;
-        // The speed is in kilometres an hour, so its thousandths are metres an hour.
-        let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
-        let speed = match speed.map(|speed| self.resolve(catalog, id, speed)) {
-            Some(Ok(read)) => u64::try_from(read.value.thousandths()).unwrap_or(0),
-            Some(Err(EntityError::NotItsProperty(_))) | None => 0,
-            Some(Err(error)) => return Err(error),
-        };
-        if speed == 0 {
-            return Err(EntityError::CannotTravel(id));
+        if let Some(shut) = self.barred(catalog, id, from_id, to, true)? {
+            return Err(EntityError::Shut(shut));
         }
         let from = self.position(id, now)?;
-        let arrives = now.after(self.lasting(from, to, speed, now)?);
+        let way = from_id.and_then(|from| self.way(from, to)).copied();
+        let way = way.unwrap_or_default();
+        let lasting = match way.seconds {
+            Some(seconds) => seconds,
+            None => {
+                let speed = self.speed(catalog, id)?;
+                match way.metres {
+                    Some(metres) => duration(metres, speed),
+                    None => self.lasting(from, to, speed, now)?,
+                }
+            }
+        };
+        let arrives = now.after(lasting);
         let trip = Trip {
+            from_id,
             to_id: to,
             departs: now,
             arrives,
@@ -92,6 +105,20 @@ impl Region {
         self.trips.insert(id, trip);
         self.saved = false;
         Ok(arrives)
+    }
+
+    // In kilometres an hour, so its thousandths are metres an hour.
+    fn speed(&self, catalog: &Catalog, id: Id<Entity>) -> Result<u64, EntityError> {
+        let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
+        let speed = match speed.map(|speed| self.resolve(catalog, id, speed)) {
+            Some(Ok(read)) => u64::try_from(read.value.thousandths()).unwrap_or(0),
+            Some(Err(EntityError::NotItsProperty(_))) | None => 0,
+            Some(Err(error)) => return Err(error),
+        };
+        if speed == 0 {
+            return Err(EntityError::CannotTravel(id));
+        }
+        Ok(speed)
     }
 
     // The destination moves on while one is on the way: the first second by which a straight
@@ -106,8 +133,7 @@ impl Region {
     ) -> Result<u64, EntityError> {
         let reached = |seconds: u64| {
             let metres = distance(from, self.position(to, now.after(seconds))?);
-            let needed = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
-            Ok::<_, EntityError>(needed <= u128::from(seconds))
+            Ok::<_, EntityError>(duration(metres, speed) <= seconds)
         };
         let mut high = 1;
         while high < LONGEST && !reached(high)? {
@@ -126,23 +152,35 @@ impl Region {
     }
 
     // Ends the trips due by that date, the first to arrive first.
-    pub(super) fn arrive_until(&mut self, now: GameTime) {
+    pub(super) fn arrive_until(
+        &mut self,
+        catalog: &Catalog,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
         let due = self.trips.iter().filter(|(_, trip)| trip.arrives <= now);
         let mut due: Vec<_> = due.map(|(&id, trip)| (trip.arrives, id)).collect();
         due.sort_unstable();
         for (_, id) in due {
-            self.arrive(id);
+            self.arrive(catalog, id)?;
         }
+        Ok(())
     }
 
-    fn arrive(&mut self, id: Id<Entity>) {
-        let Some(trip) = self.trips.remove(&id) else {
-            return;
+    // Shut since it left, the door keeps it waiting: the next beat tries again.
+    fn arrive(&mut self, catalog: &Catalog, id: Id<Entity>) -> Result<(), EntityError> {
+        let Some(&trip) = self.trips.get(&id) else {
+            return Ok(());
         };
-        if let Some(entity) = self.entities.get_mut(&id) {
-            entity.located_in_id = Some(trip.to_id);
+        if self
+            .barred(catalog, id, trip.from_id, trip.to_id, false)?
+            .is_some()
+        {
+            return Ok(());
         }
+        self.trips.remove(&id);
+        self.entity_mut(id)?.located_in_id = Some(trip.to_id);
         self.saved = false;
+        Ok(())
     }
 
     // What is under way can neither be moved by hand nor set out again.
@@ -152,6 +190,12 @@ impl Region {
         }
         Ok(())
     }
+}
+
+// In whole seconds, the started one counted.
+fn duration(metres: u64, speed: u64) -> u64 {
+    let seconds = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
+    u64::try_from(seconds).unwrap_or(u64::MAX)
 }
 
 // In a straight line, in whole metres.

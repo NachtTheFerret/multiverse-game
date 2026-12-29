@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use sim::catalog::Catalog;
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{EntityError, Orbit, Region};
+use sim::region::{Access, EntityError, Orbit, Region, Way};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{EntityEntry, File, OrbitEntry};
+use crate::files::{AccessEntry, EntityEntry, File, OrbitEntry};
 
 /// Adds to the region the entities it does not hold yet, by name, and returns how many.
 /// Those it holds are left as they are. On a refusal the region does not change.
@@ -97,20 +97,97 @@ pub fn populate(
             .map_err(|source| refused(entry, source))?;
     }
     group(&mut draft, catalog, &new, &ids)?;
+    for &(entry, id) in &new {
+        let shut = access(
+            catalog,
+            &entry.name,
+            entry.access,
+            entry.pass_tag.as_deref(),
+        )?;
+        if shut.is_some() {
+            draft
+                .set_access(id, shut)
+                .map_err(|source| refused(entry, source))?;
+        }
+    }
+    ways(file, catalog, &mut draft, &ids)?;
     // Trips come last: how fast one goes may depend on all the rest.
     for &(entry, id) in &new {
         let Some(to) = find(entry, &entry.going)? else {
             continue;
         };
-        draft
-            .set_out(catalog, id, to, now)
-            .map_err(|source| refused(entry, source))?;
+        match draft.set_out(catalog, id, to, now) {
+            // Turned away at departure, it stays where it is.
+            Ok(_) | Err(EntityError::Shut(_)) => {}
+            Err(source) => return Err(refused(entry, source)),
+        }
     }
     let added = new.len();
     if added > 0 {
         *region = draft;
     }
     Ok(added)
+}
+
+// Opens the ways not yet there.
+fn ways(
+    file: &File,
+    catalog: &Catalog,
+    draft: &mut Region,
+    ids: &BTreeMap<String, Id<Entity>>,
+) -> Result<(), ContentError> {
+    for entry in &file.way {
+        let by = entry.between.join(" - ");
+        let end = |name: &String| {
+            let unknown = || ContentError::Unknown {
+                by: by.clone(),
+                table: "entity",
+                name: name.clone(),
+            };
+            ids.get(name).copied().ok_or_else(unknown)
+        };
+        let [one, other] = &entry.between;
+        let (one, other) = (end(one)?, end(other)?);
+        if draft.way(one, other).is_some() {
+            continue;
+        }
+        let way = Way {
+            metres: entry.metres,
+            seconds: entry.seconds,
+            access: access(catalog, &by, entry.access, entry.pass_tag.as_deref())?,
+        };
+        draft
+            .set_way(one, other, Some(way))
+            .map_err(|source| ContentError::Entity {
+                name: by.clone(),
+                source,
+            })?;
+    }
+    Ok(())
+}
+
+// A tag is written where the access is reserved, and nowhere else.
+fn access(
+    catalog: &Catalog,
+    by: &str,
+    written: Option<AccessEntry>,
+    pass_tag: Option<&str>,
+) -> Result<Option<Access>, ContentError> {
+    let wrong = || ContentError::Access(by.to_owned());
+    match (written, pass_tag) {
+        (None | Some(AccessEntry::Open), None) => Ok(None),
+        (Some(AccessEntry::Closed), None) => Ok(Some(Access::Closed)),
+        (Some(AccessEntry::Reserved), Some(name)) => {
+            let tag = catalog.tags().find(|tag| tag.name == name);
+            let tag = tag.ok_or_else(|| ContentError::Unknown {
+                by: by.to_owned(),
+                table: "tag",
+                name: name.to_owned(),
+            })?;
+            Ok(Some(Access::Reserved(tag.id)))
+        }
+        _ => Err(wrong()),
+    }
 }
 
 // From kilometres, days and degrees to metres, seconds and 65 536ths of a turn.

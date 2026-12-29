@@ -62,6 +62,9 @@ pub enum ContentError {
     /// An entity that is not a group says what only a group says.
     #[error("entity `{0}`: only a group, with a `headcount`, has `parent` or `spread`")]
     NotAGroup(String),
+    /// A tag goes with reserved access, and only with it.
+    #[error("{0}: `pass_tag` goes with `access = \"reserved\"`, and only with it")]
+    Access(String),
     /// A segment of temperament not written as a whole number, or written twice.
     #[error("entity `{name}`: `{segment}` is not a segment, or is written twice")]
     Segment {

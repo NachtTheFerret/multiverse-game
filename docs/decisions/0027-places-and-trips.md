@@ -67,6 +67,15 @@ flowchart TB
   date, and the position is already that of the destination in between.
 - A group travels whole: it neither splits nor merges on the way.
 
+## Ways and access
+
+- A way serves a trip that goes from one of its ends to the other; elsewhere a trip is a
+  straight line. Owner, toll, capacity and danger come with the steps that use them.
+- Leaving checks the places left and those entered; arriving checks those entered. Turned away
+  at the door, a traveller waits, tried again at each beat, and may be sent elsewhere.
+- The tags of the traveller alone are checked, not those of who is aboard: fraud and controls
+  are stage 11.
+
 ## Rejected
 
 - A fixed percentage written on each type of place, read by a rule of its own: a second way to set

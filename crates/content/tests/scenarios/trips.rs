@@ -8,7 +8,7 @@ use sim::catalog::records::Property;
 use sim::id::{Id, RegionId};
 use sim::photo::{load, take};
 use sim::region::entity::Entity;
-use sim::region::{EntityError, Region};
+use sim::region::{Access, EntityError, Region};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 use sim::world::World;
@@ -39,6 +39,14 @@ min = -100
 max = 100
 speed = 4
 splits_groups = true
+
+[[tag]]
+name = "guild"
+[[profile]]
+name = "member"
+type = "ship"
+parent = "ship"
+tags = [{ tag = "guild" }]
 
 [[profile_type]]
 name = "place"
@@ -376,4 +384,90 @@ fn refuses_to_put_a_station_aboard_the_ship_heading_to_it() {
         played.region.set_location(station, Some(ship)),
         Err(EntityError::InsideItself(station))
     );
+}
+
+// The ship is in the west port; the east port is shut as written.
+fn shut_east(access: &str) -> Played {
+    Played::with(&format!(
+        "[[entity]]\nname = \"inn\"\nprofile = \"place\"\nlocation = \"east\"\n{access}\n"
+    ))
+}
+
+#[test]
+fn keeps_out_of_a_closed_place_and_of_what_it_holds() {
+    let mut played = shut_east("access = \"closed\"");
+    let inn = played.id("inn");
+
+    assert_eq!(played.send("ship", "inn", 0), Err(EntityError::Shut(inn)));
+    assert_eq!(played.send("ship", "east", 0), Ok(CROSSING));
+}
+
+#[test]
+fn lets_the_tag_through_where_a_place_is_reserved() {
+    let reserved = "access = \"reserved\"\npass_tag = \"guild\"";
+    let member = "[[entity]]\nname = \"courier\"\nprofile = \"member\"\nlocation = \"west\"\n";
+    let mut played = Played::with(&format!(
+        "[[entity]]\nname = \"hall\"\nprofile = \"place\"\nlocation = \"east\"\n{reserved}\n{member}"
+    ));
+    let hall = played.id("hall");
+
+    assert_eq!(played.send("ship", "hall", 0), Err(EntityError::Shut(hall)));
+    played.send("courier", "hall", 0).expect("of the guild");
+}
+
+#[test]
+fn does_not_let_out_of_a_closed_place() {
+    let mut played = Played::new();
+    let (west, east) = (played.id("west"), played.id("east"));
+    played
+        .region
+        .set_access(west, Some(Access::Closed))
+        .expect("a place");
+
+    assert_eq!(played.send("ship", "east", 0), Err(EntityError::Shut(west)));
+    assert_eq!(played.region.set_access(west, None), Ok(()));
+    played.send("ship", "east", 0).expect("open again");
+    assert_eq!(played.place_of("ship"), None);
+    let _ = east;
+}
+
+#[test]
+fn waits_at_a_door_shut_on_the_way_until_it_opens_or_turns_back() {
+    let mut played = Played::new();
+    let east = played.id("east");
+    played.send("ship", "east", 0).expect("a free way");
+    let close = |played: &mut Played, access| {
+        played.region.set_access(east, access).expect("a place");
+    };
+    close(&mut played, Some(Access::Closed));
+
+    played.beat(11);
+    assert_eq!(played.place_of("ship"), None);
+    close(&mut played, None);
+    played.beat(12);
+    assert_eq!(played.place_of("ship"), Some(east));
+
+    played.send("ship", "west", 12).expect("back");
+    let west = played.id("west");
+    played
+        .region
+        .set_access(west, Some(Access::Closed))
+        .expect("a place");
+    played.beat(30);
+    // Turned away, it may go elsewhere.
+    assert_eq!(played.send("ship", "east", 30), Ok(CROSSING));
+}
+
+#[test]
+fn takes_the_length_or_the_time_of_a_way() {
+    let way = |more: &str| format!("[[way]]\nbetween = [\"west\", \"east\"]\n{more}\n");
+
+    let mut road = Played::with(&way("metres = 5000000"));
+    let mut portal = Played::with(&way("seconds = 60"));
+    let mut shut = Played::with(&way("access = \"closed\""));
+    let east = shut.id("east");
+
+    assert_eq!(road.send("ship", "east", 0), Ok(5 * 3_600));
+    assert_eq!(portal.send("ship", "east", 0), Ok(60));
+    assert_eq!(shut.send("ship", "east", 0), Err(EntityError::Shut(east)));
 }

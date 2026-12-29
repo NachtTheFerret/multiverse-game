@@ -113,3 +113,8 @@ name = "Navette d'essai"
 profile = "Navette"
 location = "Station d'essai"
 going = "Planète d'essai"
+
+# The temple district keeps to those of the faith, and a timed road joins the two districts.
+[[way]]
+between = ["Quartier d'essai", "Quartier du temple"]
+metres = 2000
