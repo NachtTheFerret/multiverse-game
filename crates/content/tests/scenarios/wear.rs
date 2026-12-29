@@ -158,3 +158,17 @@ fn does_not_let_calm_feed_itself_when_only_anger_gets_worse() {
 
     assert_eq!([soothing("up"), soothing("down")], ["-10", "-25"]);
 }
+
+#[test]
+fn wears_out_a_push_of_either_way_whatever_way_gets_worse() {
+    let soothing = |more: &str| {
+        let calm = GARRISON
+            .replace("coefficient = 20", "coefficient = -20")
+            .replace("lasting = 40", &format!("lasting = 40\n{more}"));
+        let mut world = World::new(&calm);
+        world.pass_days(700);
+        world.read("ana", "anger")
+    };
+
+    assert_eq!(soothing("worsens = \"up\""), soothing(""));
+}
