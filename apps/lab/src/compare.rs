@@ -84,6 +84,24 @@ impl<'a> Asked<'a> {
     }
 }
 
+// An act nobody can do would be held to for ever: the content as it would be must have them all.
+fn known(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(), CompareError> {
+    let file = content::read_folder(asked.after)?;
+    let catalog = content::compile::compile(&file, &mut IdBook::default())?;
+    let acts = objectives
+        .iter()
+        .flat_map(|objective| objective.bound.acts());
+    for act in acts {
+        if !catalog.profiles().any(|profile| &profile.name == act) {
+            return Err(CompareError::Objectives {
+                path: asked.objectives.to_owned(),
+                why: format!("no act is named `{act}`"),
+            });
+        }
+    }
+    Ok(())
+}
+
 // Both sides are compiled with one book, so that chance falls the same on them.
 fn both(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(Measures, Measures), CompareError> {
     let mut book = IdBook::default();
@@ -97,6 +115,7 @@ fn both(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(Measures, Measur
 /// Lives the worlds, writes the report to `report` and says where.
 pub fn run(asked: &Asked<'_>, report: &Path) -> Result<String, CompareError> {
     let objectives = objectives::read(asked.objectives)?;
+    known(asked, &objectives)?;
     let (before, after) = both(asked, &objectives)?;
     let failed = |source| CompareError::Write {
         path: report.to_owned(),

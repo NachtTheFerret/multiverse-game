@@ -8,6 +8,10 @@ name = "elfe"
 name = "humain"
 [[tag]]
 name = "vampire"
+[[tag]]
+name = "soldat"
+[[tag]]
+name = "officiant"
 
 [[property]]
 name = "Robustesse"
@@ -130,6 +134,25 @@ type = "personnage"
 parent = "Personnage"
 tags = [{ tag = "vampire" }]
 
+# What someone does for a living, which lets them act on their district.
+[[profile_family]]
+name = "métier"
+type = "personnage"
+
+[[profile]]
+name = "Soldat"
+type = "personnage"
+family = "métier"
+parent = "Personnage"
+tags = [{ tag = "soldat" }]
+
+[[profile]]
+name = "Officiant"
+type = "personnage"
+family = "métier"
+parent = "Personnage"
+tags = [{ tag = "officiant" }]
+
 [[profile]]
 name = "Lieu"
 type = "lieu"
@@ -156,14 +179,56 @@ effects = ["Retombée"]
 
 [[trigger]]
 name = "À bout"
-# Likelier the angrier: 2 % a day at 60, 8 % at 70, 18 % at 80, less for a strong will.
-when = [{ property = "Colère", risk_from = 50, risk_to = 100, percent = 50, less_with = "Volonté" }]
+# Likelier the angrier, up to 6 % a day at 100, and less for a strong will. Tuned so that the
+# objective on crises holds.
+when = [{ property = "Colère", risk_from = 50, risk_to = 100, percent = 6, less_with = "Volonté" }]
 wait_days = 7
 
 [[effect]]
 name = "Retombée"
 family = "retombée"
 actions = [{ change = "Colère", by = -50 }]
+
+# What moves the districts: without it every value settles and stays.
+[[profile]]
+name = "Mobilisation"
+type = "personnage"
+parent = "Personnage"
+trigger = "Ordre de mobiliser"
+effects = ["Levée"]
+
+[[trigger]]
+name = "Ordre de mobiliser"
+when = [{ has = "soldat" }]
+chance = 1
+wait_days = 1460
+
+[[effect]]
+name = "Levée"
+actions = [{ on = "place", put_effect = "Quartier en armes" }]
+
+[[effect]]
+name = "Quartier en armes"
+days = 400
+add = { "Militarisme" = 20 }
+
+[[profile]]
+name = "Veillée"
+type = "personnage"
+parent = "Personnage"
+trigger = "Soir de veille"
+effects = ["Recueillement"]
+
+[[trigger]]
+name = "Soir de veille"
+when = [{ has = "officiant" }]
+chance = 20
+wait_days = 14
+
+[[effect]]
+name = "Recueillement"
+# One gets used to it: vigils close together soothe less and less.
+actions = [{ on = "present", change = "Colère", by = -10, wears = { times = 5, lasting = 20, recover_days = 60 } }]
 
 [[effect]]
 name = "Force vampirique"
@@ -206,5 +271,7 @@ scope = "contacts"
 # Angry neighbours wear one down: twice as much in the long run.
 days = 90
 lasting = 200
+# Little by little: a mood is caught by degrees, not at a threshold.
+response = "gradual"
 # Anger feeds anger; calm does not feed itself.
 worsens = "up"

@@ -54,6 +54,21 @@ impl Series {
         self.years.iter().map(|&(_, days)| days).sum()
     }
 
+    /// The average of the whole run, in thousandths.
+    pub fn mean(&self) -> Option<i64> {
+        let sum: i128 = self.years.iter().map(|&(sum, _)| sum).sum();
+        let average = sum.checked_div(i128::from(self.days()))?;
+        i64::try_from(average).ok()
+    }
+
+    /// How far apart the yearly averages of the second half of the run are, in thousandths.
+    pub fn swing(&self) -> Option<i64> {
+        let later = self.years.len() / 2 + 1..=self.years.len();
+        let averages: Vec<_> = later.filter_map(|year| self.average(year)).collect();
+        let (high, low) = averages.iter().max().zip(averages.iter().min())?;
+        Some(high - low)
+    }
+
     /// The link that pushed it the most.
     pub fn main_cause(&self) -> Option<&str> {
         let most = self.pushed.iter().max_by_key(|&(_, &points)| points);
@@ -206,7 +221,7 @@ fn mark(
                     *fastest = (*fastest).min(took);
                 }
             }
-            Bound::ActsAYear { .. } => {}
+            Bound::ActsAYear { .. } | Bound::Spread { .. } | Bound::Swing { .. } => {}
         }
     }
 }

@@ -32,3 +32,31 @@ home = "Quartier d'essai"
 location = "Quartier d'essai"
 values = { "Robustesse" = 10, "Agilité" = 10, "Vigueur" = 10, "Volonté" = 10, "Intellect" = 10, "Présence" = 10 }
 effects = ["Force vampirique"]
+
+# A second district, unlike the first. New entities go last, so that the others keep their chance.
+[[entity]]
+name = "Quartier du temple"
+profile = "Quartier"
+home = "Ville d'essai"
+location = "Ville d'essai"
+values = { "Militarisme" = -20 }
+
+[[entity]]
+name = "Ilse"
+profile = "Humain"
+profiles = [{ name = "Officiant" }]
+home = "Quartier du temple"
+location = "Quartier du temple"
+
+[[entity]]
+name = "Tom"
+profile = "Humain"
+home = "Quartier du temple"
+location = "Quartier du temple"
+
+[[entity]]
+name = "Gar"
+profile = "Humain"
+profiles = [{ name = "Soldat" }]
+home = "Quartier d'essai"
+location = "Quartier d'essai"

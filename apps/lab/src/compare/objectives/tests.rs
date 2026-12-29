@@ -55,5 +55,39 @@ fn reads_no_objective_from_no_file_and_refuses_a_wrong_one() {
 fn reads_the_objectives_of_the_trial_world() {
     let objectives = read(Path::new("../../content/objectives.toml")).expect("well written");
 
-    assert_eq!(objectives.len(), 3);
+    assert_eq!(objectives.len(), 5);
+}
+
+#[test]
+fn compares_the_averages_of_those_named_and_their_later_years() {
+    let series = |years: &[i128]| Series {
+        years: years.iter().map(|&sum| (sum * 1_000, 1)).collect(),
+        ..Series::default()
+    };
+    let measures = Measures {
+        values: [
+            (
+                ("North".to_owned(), "war".to_owned()),
+                series(&[90, 40, 50, 46]),
+            ),
+            (
+                ("South".to_owned(), "war".to_owned()),
+                series(&[0, 10, 10, 10]),
+            ),
+        ]
+        .into(),
+        ..Measures::default()
+    };
+    let judged = |line: &str| {
+        let text = format!("[[objective]]\nname = \"n\"\nproperty = \"war\"\n{line}");
+        let file: File = toml::from_str(&text).expect("well written");
+        file.objective[0].judge(0, 1, &measures)
+    };
+    let spread = "measure = \"spread\"\nof = [\"North\", \"South\"]\nat_least = 49";
+    let swing = "measure = \"swing\"\nof = [\"North\", \"South\"]\nat_least = 5";
+    let alone = "measure = \"spread\"\nof = [\"North\"]\nat_least = 1";
+
+    assert_eq!(judged(spread), ("49,0".to_owned(), true));
+    assert_eq!(judged(swing), ("4,0".to_owned(), false));
+    assert_eq!(judged(alone), ("—".to_owned(), false));
 }
