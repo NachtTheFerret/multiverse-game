@@ -137,7 +137,7 @@ describe("the marks of a curve", () => {
   });
 
   it("gives the last day, written to the left of its place, more room", () => {
-    expect(days(626, 1025)).toEqual([626, 650, 700, 750, 800, 850, 900, 950, 1025]);
+    expect(days(626, 1025)).toEqual([626, 700, 750, 800, 850, 900, 950, 1025]);
   });
 
   it("names a mark only where its name has room, the latest first", () => {
