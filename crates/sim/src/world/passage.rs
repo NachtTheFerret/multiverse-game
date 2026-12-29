@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::eject::drifting;
+use super::eject::{drifting, shuts};
 use super::means::passes_through;
 use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
@@ -144,7 +144,9 @@ impl World {
         // Nor does one open later than any date the world reaches.
         let never = passage
             .and_then(|passage| passage.open)
-            .is_some_and(|open| open.starts.seconds() > LONGEST);
+            .is_some_and(|open| {
+                open.starts.seconds() > LONGEST || open.every.is_some_and(|every| every > LONGEST)
+            });
         if one.region == other.region || endless || stuck || never {
             return Err(EntityError::NoWay(other.place));
         }
@@ -278,6 +280,14 @@ impl World {
             if let Some((&one, &other)) = ways {
                 lasting = drifting(&voyage.load, catalog, traveller, distance(one, other));
             }
+        }
+        // One that would shut on it on the way back is not entered: it waits where it is.
+        let passage = voyage
+            .collapses
+            .and(self.passages.get(&both(voyage.from, voyage.to)));
+        let shut = passage.and_then(|passage| shuts(Some(passage), now));
+        if shut.is_some_and(|shut| shut < now.after(lasting.min(LONGEST))) {
+            return Err(EntityError::Shut(voyage.from.place));
         }
         std::mem::swap(&mut voyage.from, &mut voyage.to);
         voyage.departs = now;

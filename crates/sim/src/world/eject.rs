@@ -84,7 +84,7 @@ impl World {
 }
 
 // From when a passage is no longer there for who is inside, if ever.
-fn shuts(passage: Option<&Passage>, now: GameTime) -> Option<GameTime> {
+pub(super) fn shuts(passage: Option<&Passage>, now: GameTime) -> Option<GameTime> {
     let Some(passage) = passage else {
         return Some(now);
     };

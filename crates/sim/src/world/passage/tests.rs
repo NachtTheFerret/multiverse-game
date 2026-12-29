@@ -1637,7 +1637,7 @@ fn shuts_on_who_is_inside_when_closed_or_when_its_hours_end() {
 }
 
 #[test]
-fn shuts_on_who_turns_back_too_late() {
+fn does_not_turn_back_into_one_that_would_shut_on_it() {
     let mut two = two();
     daily(&mut two, 0, 10 * HOUR, 2 * HOUR);
     let ship = two.ship;
@@ -1646,14 +1646,13 @@ fn shuts_on_who_turns_back_too_late() {
     region
         .set_access(two.there.place, Some(Access::Closed))
         .expect("a place");
-    two.world.run_until(GameTime::from_seconds(9 * HOUR));
+    for hour in [9, 12] {
+        two.world.run_until(GameTime::from_seconds(hour * HOUR));
 
-    two.world
-        .turn_back(&two.catalog, ship)
-        .expect("held at the door");
+        let back = two.world.turn_back(&two.catalog, ship);
 
-    let shut = two.world.voyages.get(&ship).expect("on its way").shut;
-    assert_eq!(shut, Some(GameTime::from_seconds(10 * HOUR)));
+        assert_eq!(back, Err(EntityError::Shut(two.here.place)), "{hour}");
+    }
 }
 
 #[test]
