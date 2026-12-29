@@ -10,7 +10,22 @@ pub mod view;
 use view::{AnswerView, EntitySummary, EntityView, HomeView, Link, StepView, ValueView};
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
+
+/// How fast the days of the world go by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Pace {
+    /// Time stands still.
+    #[default]
+    Paused,
+    /// A day each second.
+    Fast,
+    /// Ten days each second.
+    Faster,
+    /// The pace of the game.
+    Game,
+}
 
 /// What the browser asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -21,6 +36,13 @@ pub enum ClientMessage {
         /// The identifier of the entity.
         entity: Option<String>,
     },
+    /// Change how fast time goes.
+    SetPace {
+        /// The pace.
+        pace: Pace,
+    },
+    /// Let one day go by.
+    Step,
 }
 
 /// Why a request was refused.
@@ -31,6 +53,8 @@ pub enum RefusalCode {
     InvalidMessage,
     /// No entity has that identifier.
     UnknownEntity,
+    /// The day could not be computed or saved: time is stopped.
+    DayFailed,
 }
 
 /// What the server says.
@@ -48,6 +72,8 @@ pub enum ServerMessage {
     Snapshot {
         /// The day of the world, counted from 1.
         day: u32,
+        /// How fast time goes.
+        pace: Pace,
         /// Every entity, by identifier.
         entities: Vec<EntitySummary>,
         /// The watched entity.
@@ -66,6 +92,7 @@ pub fn typescript() -> String {
     let types = [
         ClientMessage::decl(&config),
         RefusalCode::decl(&config),
+        Pace::decl(&config),
         ServerMessage::decl(&config),
         EntitySummary::decl(&config),
         EntityView::decl(&config),

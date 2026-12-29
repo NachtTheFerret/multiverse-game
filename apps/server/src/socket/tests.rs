@@ -1,4 +1,6 @@
 use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use protocol::view::EntityView;
@@ -11,7 +13,7 @@ use super::*;
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-fn trial() -> Shown {
+fn trial() -> Arc<Live> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/trial");
     let file = content::read_folder(&folder).expect("readable files");
     let catalog = content::compile::compile(&file, &mut Default::default()).expect("sound");
@@ -19,7 +21,8 @@ fn trial() -> Shown {
     let now = world.now();
     let region = world.region_mut(RegionId::default());
     content::world::populate(&file, &catalog, region, now).expect("trial entities");
-    Shown { world, catalog }
+    let game_day = Duration::from_secs(1_657);
+    Arc::new(Live::new(world, catalog, None, game_day))
 }
 
 async fn serve() -> String {

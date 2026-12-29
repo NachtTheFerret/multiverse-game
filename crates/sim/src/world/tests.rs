@@ -21,6 +21,18 @@ fn sets_the_clock_on_the_requested_date() {
 }
 
 #[test]
+fn lets_one_day_go_by_and_beats_every_region() {
+    let catalog = Catalog::default();
+    let mut world = World::new(1);
+    world.region_mut(RegionId::default());
+    world.run_until(day(3));
+
+    world.pass_day(&catalog).expect("an empty world");
+
+    assert_eq!(world.now(), day(4));
+}
+
+#[test]
 fn never_goes_back_in_time() {
     let mut world = World::new(1);
     world.run_until(day(10));

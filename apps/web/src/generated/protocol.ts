@@ -1,14 +1,20 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export type ClientMessage = { "type": "watch", 
 /**
  * The identifier of the entity.
  */
-entity: string | null, };
+entity: string | null, } | { "type": "set_pace", 
+/**
+ * The pace.
+ */
+pace: Pace, } | { "type": "step" };
 
-export type RefusalCode = "invalid_message" | "unknown_entity";
+export type RefusalCode = "invalid_message" | "unknown_entity" | "day_failed";
+
+export type Pace = "paused" | "fast" | "faster" | "game";
 
 export type ServerMessage = { "type": "hello", 
 /**
@@ -23,6 +29,10 @@ day: number, } | { "type": "snapshot",
  * The day of the world, counted from 1.
  */
 day: number, 
+/**
+ * How fast time goes.
+ */
+pace: Pace, 
 /**
  * Every entity, by identifier.
  */

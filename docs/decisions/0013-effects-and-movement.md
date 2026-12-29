@@ -56,6 +56,7 @@ flowchart LR
 ## Consequences
 
 - Reading a value walks the effects of the entity. To be timed against the step 0 threshold.
+- One lock holds the running world: a day and its save block the readers for that time.
 - A place pushed by its town through a link stops copying that value from it, so it is not
   counted twice.
 - A value that keeps turning back loses pace (`turn_keeps`), so that returns weaken: the swing

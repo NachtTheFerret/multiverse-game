@@ -1,4 +1,4 @@
-# Trial content of step 1. It is only here to check the engine: it is not decided game content.
+# Trial content of steps 1 and 2. It is only here to check the engine: it is not decided game content.
 
 [[tag]]
 name = "vivant"
@@ -65,6 +65,13 @@ carried_by = "mind"
 min = -100
 max = 100
 speed = 4
+[[property]]
+name = "Militarisme"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
 
 [[profile_type]]
 name = "personnage"
@@ -80,8 +87,8 @@ properties = [
 ]
 [[profile_type]]
 name = "lieu"
-# The usual value of those who live there.
-properties = ["Piété"]
+# The usual value of those who live there, and what the place itself is like.
+properties = ["Piété", "Militarisme"]
 
 [[profile]]
 name = "Personnage"
@@ -134,3 +141,56 @@ name = "Ville"
 type = "lieu"
 parent = "Lieu"
 values = { "Piété" = { base = 40 } }
+
+# An act: what a person does when their trigger fires.
+[[profile]]
+name = "Coup de colère"
+type = "personnage"
+parent = "Personnage"
+trigger = "À bout"
+effects = ["Retombée"]
+
+[[trigger]]
+name = "À bout"
+when = [{ property = "Colère", at_least = 70 }]
+wait_days = 7
+
+[[effect]]
+name = "Retombée"
+family = "retombée"
+actions = [{ change = "Colère", by = -50 }]
+
+[[effect]]
+name = "Force vampirique"
+family = "vampirisme"
+add = { "Agilité" = 4 }
+percent = { "Agilité" = 10 }
+
+[rules]
+levels = [16, 46, 71, 89]
+resistance = 125
+reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
+max_intensity = 4
+max_sensitivity = 2
+
+# What pushes anger: the place one is in, one's own piety and the people around.
+[[link]]
+name = "Un lieu militariste échauffe"
+from = "Militarisme"
+to = "Colère"
+coefficient = 20
+scope = "contents"
+
+[[link]]
+name = "La piété apaise"
+from = "Piété"
+to = "Colère"
+coefficient = -5
+scope = "self"
+
+[[link]]
+name = "La colère se gagne"
+from = "Colère"
+to = "Colère"
+coefficient = 3
+scope = "contacts"

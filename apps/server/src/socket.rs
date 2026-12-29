@@ -1,6 +1,8 @@
-//! The WebSocket the browser watches the world through. It reads and changes nothing.
+//! The WebSocket the browser watches the world through, and tells how fast time goes.
 
 use std::sync::Arc;
+
+use crate::live::Live;
 
 use axum::Router;
 use axum::extract::State;
@@ -11,26 +13,15 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use protocol::view::{entity_view, summaries};
 use protocol::{ClientMessage, PROTOCOL_VERSION, RefusalCode, ServerMessage};
-use sim::catalog::Catalog;
 use sim::time::SECONDS_PER_DAY;
 use sim::world::World;
 
 // A request is a few dozen bytes.
 const LARGEST_REQUEST: usize = 4096;
 
-/// What the server shows: loaded once, as nothing changes it yet.
-pub struct Shown {
-    /// The world.
-    pub world: World,
-    /// Its catalogue.
-    pub catalog: Catalog,
-}
-
 /// The routes of the server.
-pub fn router(shown: Shown) -> Router {
-    Router::new()
-        .route("/ws", get(connect))
-        .with_state(Arc::new(shown))
+pub fn router(live: Arc<Live>) -> Router {
+    Router::new().route("/ws", get(connect)).with_state(live)
 }
 
 // A browser lets any page open a WebSocket to this machine: only local pages may read.
@@ -47,7 +38,7 @@ fn is_local(headers: &HeaderMap) -> bool {
 }
 
 async fn connect(
-    State(shown): State<Arc<Shown>>,
+    State(live): State<Arc<Live>>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -57,28 +48,31 @@ async fn connect(
     upgrade
         .max_message_size(LARGEST_REQUEST)
         .max_frame_size(LARGEST_REQUEST)
-        .on_upgrade(move |socket| watch(socket, shown))
+        .on_upgrade(move |socket| watch(socket, live))
 }
 
 fn day(world: &World) -> u32 {
     u32::try_from(world.now().seconds() / SECONDS_PER_DAY + 1).unwrap_or(u32::MAX)
 }
 
-fn answer(shown: &Shown, request: &str) -> ServerMessage {
-    let refused = |code| ServerMessage::Refused { code };
-    let Ok(ClientMessage::Watch { entity }) = serde_json::from_str(request) else {
-        return refused(RefusalCode::InvalidMessage);
-    };
+fn refused(code: RefusalCode) -> ServerMessage {
+    ServerMessage::Refused { code }
+}
+
+// The world as it is now, with the entity the browser watches.
+async fn snapshot(live: &Live, entity: Option<&str>) -> ServerMessage {
+    let state = live.read().await;
     let view = match entity {
-        Some(id) => match entity_view(&shown.world, &shown.catalog, &id) {
+        Some(id) => match entity_view(&state.world, &live.catalog, id) {
             Some(view) => Some(Box::new(view)),
             None => return refused(RefusalCode::UnknownEntity),
         },
         None => None,
     };
     ServerMessage::Snapshot {
-        day: day(&shown.world),
-        entities: summaries(&shown.world, &shown.catalog),
+        day: day(&state.world),
+        pace: live.pace(),
+        entities: summaries(&state.world, &live.catalog),
         view,
     }
 }
@@ -90,19 +84,49 @@ async fn send(socket: &mut WebSocket, message: &ServerMessage) -> Result<(), axu
 }
 
 // Ends when the browser leaves or the connection fails, as on a request too long.
-async fn watch(mut socket: WebSocket, shown: Arc<Shown>) {
+async fn watch(mut socket: WebSocket, live: Arc<Live>) {
+    // Before the greeting, so that nothing happens unseen.
+    let mut changes = live.changes();
+    let mut failures = live.failures();
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,
-        day: day(&shown.world),
+        day: day(&live.read().await.world),
     };
     if send(&mut socket, &hello).await.is_err() {
         return;
     }
-    while let Some(Ok(message)) = socket.recv().await {
-        let Message::Text(request) = message else {
-            continue;
+    // What the browser watches: nothing until it asks.
+    let mut watched: Option<Option<String>> = None;
+    loop {
+        let message = tokio::select! {
+            received = socket.recv() => {
+                let Some(Ok(message)) = received else { return };
+                let Message::Text(request) = message else { continue };
+                match serde_json::from_str(&request) {
+                    Ok(ClientMessage::Watch { entity }) => {
+                        let shown = snapshot(&live, entity.as_deref()).await;
+                        watched = Some(entity);
+                        shown
+                    }
+                    Ok(ClientMessage::SetPace { pace }) => {
+                        live.set_pace(pace).await;
+                        continue;
+                    }
+                    Ok(ClientMessage::Step) => {
+                        live.step().await;
+                        continue;
+                    }
+                    Err(_) => refused(RefusalCode::InvalidMessage),
+                }
+            }
+            // A failure is said before the world it left is shown.
+            Ok(()) = failures.changed() => refused(RefusalCode::DayFailed),
+            Ok(()) = changes.changed() => match &watched {
+                Some(entity) => snapshot(&live, entity.as_deref()).await,
+                None => continue,
+            },
         };
-        if send(&mut socket, &answer(&shown, &request)).await.is_err() {
+        if send(&mut socket, &message).await.is_err() {
             return;
         }
     }
