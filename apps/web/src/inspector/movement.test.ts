@@ -9,6 +9,7 @@ import {
   effectSum,
   factText,
   pushLine,
+  spot,
   steps,
   targetSum,
   valueOn,
@@ -179,5 +180,38 @@ describe("effectSum", () => {
 
   it("writes nothing when no effect counts", () => {
     expect(effectSum([], "12", "12")).toBeNull();
+  });
+});
+
+describe("the name of a level", () => {
+  const rising = [
+    { day: 1, value: 60 },
+    { day: 80, value: 66 },
+  ];
+
+  it("stays at the left on its preferred side when the curve is clear of it", () => {
+    expect(spot(rising, 90, 100, [false, true])).toEqual({ right: false, above: false });
+  });
+
+  it("goes over its line when the curve runs under it at both ends", () => {
+    const sawtooth = [
+      { day: 1, value: 60 },
+      { day: 7, value: 71 },
+      { day: 8, value: 25 },
+      { day: 67, value: 71 },
+      { day: 68, value: 25 },
+      { day: 80, value: 60 },
+    ];
+
+    expect(spot(sawtooth, 70, 100, [false, true])).toEqual({ right: false, above: true });
+  });
+
+  it("goes to the other end when the curve fills the left one", () => {
+    const falling = [
+      { day: 1, value: 80 },
+      { day: 80, value: 0 },
+    ];
+
+    expect(spot(falling, 75, 100, [false])).toEqual({ right: true, above: false });
   });
 });

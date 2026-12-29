@@ -121,6 +121,43 @@ export function steps(low: number, high: number): number[] {
   return written;
 }
 
+/** Where the name of a level is written: at which end of the curve, and on which side of its line. */
+export type Spot = { right: boolean; above: boolean };
+
+// The share of a curve a name covers, along it and up from its line.
+const WIDE = 0.4;
+const TALL = 0.09;
+const SAMPLES = 80;
+
+/** The spot the curve runs through the least; on a tie, the left end and the preferred side. */
+export function spot(points: Point[], level: number, range: number, sides: boolean[]): Spot {
+  const first = points[0]?.day ?? 0;
+  const length = (points.at(-1)?.day ?? first) - first;
+  // How often the curve is inside the box the name would fill.
+  const crossed = ({ right, above }: Spot) => {
+    let inside = 0;
+    for (let sample = 0; sample <= SAMPLES; sample++) {
+      const along = (WIDE * sample) / SAMPLES;
+      const at = between(points, first + length * (right ? 1 - along : along));
+      const up = ((at - level) / range) * (above ? 1 : -1);
+      if (up >= 0 && up <= TALL) inside++;
+    }
+    return inside;
+  };
+  return [false, true]
+    .flatMap((right) => sides.map((above) => ({ right, above })))
+    .reduce((best, each) => (crossed(each) < crossed(best) ? each : best));
+}
+
+/** The height of the line drawn at any moment, between two points too. */
+function between(points: Point[], day: number): number {
+  const next = points.findIndex((point) => point.day >= day);
+  const to = points[next];
+  const from = points[next - 1];
+  if (!to || !from) return to?.value ?? points.at(-1)?.value ?? 0;
+  return from.value + ((to.value - from.value) * (day - from.day)) / (to.day - from.day);
+}
+
 /** The sum that gives the target, saying so when the limits brought it back. */
 export function targetSum(rest: string, total: string, target: string): string {
   const pushed = shown(total);

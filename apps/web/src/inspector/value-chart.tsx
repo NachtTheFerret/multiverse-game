@@ -2,7 +2,7 @@ import type { FactView, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
-import { curve, days, steps, valueOn } from "./movement";
+import { curve, days, spot, steps, valueOn } from "./movement";
 
 type Props = { value: ValueView; marks: FactView[]; today: number };
 
@@ -29,10 +29,9 @@ export function ValueChart({ value, marks, today }: Props) {
   const line = (at: number, className: string) => (
     <line className={className} x1={LEFT} x2={WIDTH - RIGHT} y1={y(at)} y2={y(at)} />
   );
-  // Written at the end where the curve is farther, so that it does not run through them.
-  const named = (at: number, className: string, text: string, above: boolean) => {
-    const start = Math.abs((points[0]?.value ?? 0) - at);
-    const right = Math.abs((points.at(-1)?.value ?? 0) - at) > start;
+  // Written where the curve runs through them the least.
+  const named = (at: number, className: string, text: string, sides: boolean[]) => {
+    const { right, above } = spot(points, at, high - low, sides);
     return (
       <text
         key={`${className} ${text}`}
@@ -99,14 +98,15 @@ export function ValueChart({ value, marks, today }: Props) {
             Number(target),
             "target",
             labels.target(shown(target)),
-            Number(target) < high * 0.9,
+            // Over a target near the top there is no room.
+            Number(target) < high * 0.9 ? [true, false] : [false],
           )}
         {thresholds.map((threshold) =>
           named(
             Number(threshold.value),
             "bound",
             labels.boundOf(threshold.act, shown(threshold.value)),
-            false,
+            [false, true],
           ),
         )}
       </svg>
