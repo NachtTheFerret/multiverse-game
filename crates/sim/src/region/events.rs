@@ -267,7 +267,28 @@ impl Region {
                 let of = (fact.act_profile_id, *property);
                 *amount = self.get_used(catalog, target, of, wear, *amount, now)?;
             }
+            // What a place gets for good, to say later who it was.
+            let watched = match deed {
+                Deed::Change {
+                    property, lasting, ..
+                } if action.on == Target::Place => {
+                    let number = catalog
+                        .property(property)
+                        .is_some_and(|row| row.kind == PropertyKind::Number);
+                    let before = self.resolve(catalog, target, property)?.moment;
+                    (lasting || number).then_some((property, before))
+                }
+                _ => None,
+            };
             self.deed(catalog, fact.id, target, deed, now)?;
+            if let Some((property, before)) = watched
+                && let Some(own) = self.values.get(&(target, property))
+            {
+                let moved = own
+                    .value
+                    .plus(Value::from_thousandths(-before.thousandths()));
+                self.remember_mover(catalog, (target, property), moved, fact.actor_id, now);
+            }
         }
         Ok(())
     }

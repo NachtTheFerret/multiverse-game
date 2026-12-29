@@ -3,13 +3,24 @@
 
 use std::cmp::Reverse;
 
+use serde::{Deserialize, Serialize};
+
 use super::entity::{Aim, Entity};
 use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
-use crate::catalog::records::{Condition, Deed, Link, Property, PropertyKind, Scope, Target, Test};
+use crate::catalog::records::{Condition, Link, Property, PropertyKind, Scope, Target, Test};
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
+use crate::value::Value;
+
+/// The last to have moved a value of a place by much.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Mover {
+    actor_id: Id<Entity>,
+    at: GameTime,
+    up: bool,
+}
 
 // The strongest push so far: its strength and link, then whom it names.
 type Named = ((i64, Reverse<Id<Link>>), Id<Entity>, Id<Link>, i64);
@@ -81,9 +92,8 @@ impl Region {
         }))
     }
 
-    // Who last moved a value of a place lately, if that act moves it for good, by a level or
-    // more, the way it now pushes:
-    // calming a place makes nobody the cause of its anger.
+    // Who last moved a value of a place by much, lately and the way it now pushes: calming a
+    // place makes nobody the cause of its anger.
     fn author(
         &self,
         catalog: &Catalog,
@@ -92,39 +102,45 @@ impl Region {
         way: i64,
         now: GameTime,
     ) -> Option<Id<Entity>> {
-        let fact = self.facts.get(self.causes.get(&(place, property))?)?;
+        let mover = self.movers.get(&(place, property))?;
         let rules = catalog.rules()?;
-        let days = now.seconds().saturating_sub(fact.at.seconds()) / SECONDS_PER_DAY;
-        if days >= u64::from(rules.author_days) {
-            return None;
-        }
-        let row = catalog.property(property)?;
-        let number = row.kind == PropertyKind::Number;
+        let days = now.seconds().saturating_sub(mover.at.seconds()) / SECONDS_PER_DAY;
+        let lately = days < u64::from(rules.author_days);
+        (lately && mover.up == (way > 0)).then_some(mover.actor_id)
+    }
+
+    // Notes who moved a value of a place for good by a level or more, counting what it really
+    // moved. A smaller move leaves the last large one standing.
+    pub(super) fn remember_mover(
+        &mut self,
+        catalog: &Catalog,
+        (place, property): (Id<Entity>, Id<Property>),
+        moved: Value,
+        actor_id: Id<Entity>,
+        now: GameTime,
+    ) {
+        let Some((rules, row)) = catalog.rules().zip(catalog.property(property)) else {
+            return;
+        };
         // A level of a bar, or one reference of a number.
         let enough = match row.kind {
-            PropertyKind::Number => row.reference,
-            PropertyKind::Bar | PropertyKind::SlowBar => *rules.levels.first()?,
+            PropertyKind::Number => Some(row.reference),
+            PropertyKind::Bar | PropertyKind::SlowBar => rules.levels.first().copied(),
         };
-        let drove = catalog
-            .lineage(fact.act_profile_id)
-            .flat_map(|act| act.effects.iter())
-            .filter_map(|&effect| catalog.effect(effect))
-            .flat_map(|effect| &effect.actions)
-            .filter(|action| action.on == Target::Place)
-            .any(|action| match action.deed {
-                Deed::Change {
-                    property: of,
-                    amount,
-                    lasting,
-                } => {
-                    of == property
-                        && (lasting || number)
-                        && amount.thousandths().signum() == way
-                        && amount.thousandths().unsigned_abs()
-                            >= enough.thousandths().unsigned_abs()
-                }
-                _ => false,
-            });
-        drove.then_some(fact.actor_id)
+        let moved = moved.thousandths();
+        let large = enough.is_some_and(|enough| {
+            moved != 0 && moved.unsigned_abs() >= enough.thousandths().unsigned_abs()
+        });
+        if large {
+            let mover = Mover {
+                actor_id,
+                at: now,
+                up: moved > 0,
+            };
+            self.movers.insert((place, property), mover);
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;
