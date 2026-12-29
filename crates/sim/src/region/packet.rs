@@ -285,10 +285,11 @@ fn tell_apart(packet: &mut Packet, of: Id<Property>, sizes: &BTreeMap<i8, u32>) 
 
 // Those given an effect anew leave the packets they were in: of those of each packet, as many
 // as of the whole group, or of each temperament when they are told apart. Counted over the
-// packets together, so that no more than there are ever have the effect.
+// packets together and rounded down: rounded up, one given it would always take one who had it,
+// and a few at a time would never gather. So no more than there are ever have the effect.
 fn take_out(packets: &mut Vec<Packet>, who: &Who, sizes: &BTreeMap<i8, u32>, headcount: u32) {
     let leaving = |before: u64, after: u64, given: u32, among: u32| {
-        let share = |had: u64| (had * u64::from(given)).div_ceil(u64::from(among));
+        let share = |had: u64| had * u64::from(given) / u64::from(among);
         let out = share(after.min(u64::from(among))) - share(before.min(u64::from(among)));
         u32::try_from(out).expect("no more than the packet")
     };
