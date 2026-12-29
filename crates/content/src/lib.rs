@@ -66,7 +66,10 @@ pub enum ContentError {
     #[error("{0}: `pass_tag` goes with `access = \"reserved\"`, and only with it")]
     Access(String),
     /// A zone past the whole speed, or whose ring is inside out.
-    #[error("{0}: a zone keeps 100 percent at most, and starts no farther than it ends")]
+    #[error(
+        "{0}: a zone keeps and risks 100 percent at most, starts no farther than it ends, and names an \\
+             effect when it has a danger, only then"
+    )]
     Zone(String),
     /// A segment of temperament not written as a whole number, or written twice.
     #[error("entity `{name}`: `{segment}` is not a segment, or is written twice")]

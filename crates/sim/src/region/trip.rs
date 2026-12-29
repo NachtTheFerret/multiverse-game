@@ -19,6 +19,9 @@ pub(super) const LONGEST: u64 = 1 << 50;
 pub struct Trip {
     /// The place it left, if it was in one; after turning back, the door it turned from.
     pub from_id: Option<Id<Entity>>,
+    /// Whether it flies through space, and so through the zones: a way of its own length or
+    /// time does not.
+    pub space: bool,
     /// Whether it is going back the way it came, which then lets it through whatever it says.
     pub back: bool,
     /// Where the traveller is going.
@@ -76,13 +79,36 @@ impl Region {
         self.trips.get(&id)
     }
 
-    /// Sends an entity to a place, from `now`, at its own speed. Returns when it arrives.
+    /// Sends an entity to a place, from `now`, at its own speed. It goes round the zones whose
+    /// risk is past what is accepted. Returns when it arrives.
     pub fn set_out(
         &mut self,
         catalog: &Catalog,
         id: Id<Entity>,
         to: Id<Entity>,
         now: GameTime,
+    ) -> Result<GameTime, EntityError> {
+        self.depart(catalog, id, to, now, false)
+    }
+
+    /// The same, ordered to cross whatever can be crossed, at its own risk.
+    pub fn set_out_across(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        to: Id<Entity>,
+        now: GameTime,
+    ) -> Result<GameTime, EntityError> {
+        self.depart(catalog, id, to, now, true)
+    }
+
+    fn depart(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        to: Id<Entity>,
+        now: GameTime,
+        cross: bool,
     ) -> Result<GameTime, EntityError> {
         let entity = self.entity(id)?;
         if entity.ended_at.is_some() {
@@ -110,6 +136,7 @@ impl Region {
         }
         let from = self.position(id, now)?;
         let way = way.unwrap_or_default();
+        let space = way.seconds.is_none() && way.metres.is_none();
         let mut legs = Vec::new();
         let lasting = match way.seconds {
             Some(seconds) => seconds,
@@ -118,7 +145,7 @@ impl Region {
                 match way.metres {
                     Some(metres) => duration(metres, speed),
                     None => {
-                        let met = self.met(catalog, id)?;
+                        let met = self.met(catalog, id, cross)?;
                         let seconds = self.lasting(&met, from, to, speed, now)?;
                         if !met.is_empty() {
                             let toward = self.position(to, now.after(seconds))?;
@@ -133,6 +160,7 @@ impl Region {
         let arrives = now.after(lasting.min(LONGEST));
         let trip = Trip {
             from_id,
+            space,
             back,
             to_id: to,
             departs: now,

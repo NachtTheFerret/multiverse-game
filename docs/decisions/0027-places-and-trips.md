@@ -85,17 +85,22 @@ Approved by the owner on 2026-12-29.
 flowchart TB
   order["Order to leave"] --> path{"Does the straight line meet<br/>what lets no one through?"}
   path -->|no| straight["Straight"]
-  path -->|yes| around["A gentle curve round it"]
+  path -->|"a wall, or a risk past the accepted one"| around["A gentle curve round it"]
+  order -->|"ordered to cross"| risk["The risk is taken: only walls curve it"]
+  risk --> path
   around -->|none goes through| stay["It stays"]
   straight --> time["Duration from the length and the pace in each zone,<br/>read where the zone is when the ship gets there"]
   around --> time
 ```
 
+- A danger past the accepted risk curves the path as a wall does, unless the order says to cross.
+  Each beat draws for the hours of the day gone by that a ship under way spent inside; what is
+  not on a trip risks nothing yet. The same seed, ship, zone and day draw the same.
 - A zone is around an entity and goes where it goes; it may come and go.
 - The path is fixed at departure and kept as points: a replay gives the same trip. A trip along
   a way with its own length or time crosses no zone.
 - The curve leans no more than needed; the quicker of the two sides is taken. Slowing alone
-  curves nothing: danger will (issue 170). Caught in one that lets no one through, a ship may
+  curves nothing. Caught in one that lets no one through, a ship may
   only draw away from its middle.
 - A moving zone is looked at along each of 256 pieces of the path, 128 times a turn, 1 024 times
   a piece at most: one that turns more than eight times while a piece is flown may be missed.

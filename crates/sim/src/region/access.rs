@@ -107,7 +107,7 @@ impl Region {
     }
 
     // A place and all those it is in, the smallest first.
-    fn around(&self, place: Option<Id<Entity>>) -> Result<Vec<Id<Entity>>, EntityError> {
+    pub(super) fn around(&self, place: Option<Id<Entity>>) -> Result<Vec<Id<Entity>>, EntityError> {
         let mut found = Vec::new();
         let mut next = place;
         while let Some(current) = next {

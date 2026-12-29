@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{EntityError, Region};
-use crate::catalog::records::Property;
+use crate::catalog::records::{Effect, Property};
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
@@ -18,7 +18,11 @@ pub struct Zone {
     pub outer: u64,
     /// The share of its speed, in percent, a ship keeps in it. Zero lets no one through.
     pub pace: u8,
-    /// A number of the ship that takes that much percent off the slowing.
+    /// The chance in percent, for a day spent in it, that harm is done.
+    pub danger: u8,
+    /// The effect put on the ship and those aboard when it is.
+    pub effect_id: Option<Id<Effect>>,
+    /// A number of the ship that takes that much percent off the slowing and the danger.
     pub eased_by: Option<Id<Property>>,
     /// When it first is there.
     pub starts: GameTime,

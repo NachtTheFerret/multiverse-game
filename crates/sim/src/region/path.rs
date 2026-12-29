@@ -49,6 +49,8 @@ pub(super) struct Met {
     centre: Id<Entity>,
     zone: Zone,
     pace: u8,
+    // Whether the ship goes round it: nothing gets through, or the risk is past what is taken.
+    blocks: bool,
 }
 
 pub(super) struct Path {
@@ -57,23 +59,48 @@ pub(super) struct Path {
 }
 
 impl Region {
-    // Every zone of the region, eased by what the ship has against it.
-    pub(super) fn met(&self, catalog: &Catalog, ship: Id<Entity>) -> Result<Vec<Met>, EntityError> {
+    // How much of a hundred percent of a zone the ship takes off what it risks there.
+    pub(super) fn ease(
+        &self,
+        catalog: &Catalog,
+        ship: Id<Entity>,
+        zone: &Zone,
+    ) -> Result<u8, EntityError> {
+        let ease = match zone.eased_by.map(|p| self.resolve(catalog, ship, p)) {
+            Some(Ok(read)) => read.value.thousandths().clamp(0, 100_000) / 1_000,
+            Some(Err(EntityError::NotItsProperty(_))) | None => 0,
+            Some(Err(error)) => return Err(error),
+        };
+        Ok(u8::try_from(ease).expect("a percent"))
+    }
+
+    // Every zone of the region, eased by what the ship has against it. Ordered to cross, only
+    // what lets no one through turns it aside.
+    pub(super) fn met(
+        &self,
+        catalog: &Catalog,
+        ship: Id<Entity>,
+        cross: bool,
+    ) -> Result<Vec<Met>, EntityError> {
+        let accepted = catalog.rules().map_or(0, |rules| rules.accepted_risk);
         let mut met = Vec::new();
         for (&centre, zones) in &self.zones {
             for &zone in zones {
-                let ease = match zone.eased_by.map(|p| self.resolve(catalog, ship, p)) {
-                    Some(Ok(read)) => read.value.thousandths().clamp(0, 100_000) / 1_000,
-                    Some(Err(EntityError::NotItsProperty(_))) | None => 0,
-                    Some(Err(error)) => return Err(error),
-                };
-                let ease = u8::try_from(ease).expect("a percent");
+                let ease = self.ease(catalog, ship, &zone)?;
                 let slowed = u16::from(PERCENT.saturating_sub(zone.pace));
                 let slowed = slowed * u16::from(PERCENT - ease) / u16::from(PERCENT);
                 let slowed = u8::try_from(slowed).expect("a percent");
                 // What lets no one through does so whatever the ship.
                 let pace = if zone.pace == 0 { 0 } else { PERCENT - slowed };
-                met.push(Met { centre, zone, pace });
+                let blocks = pace == 0
+                    || (!cross
+                        && eased(zone.danger, ease) > u16::from(accepted) * u16::from(PERCENT));
+                met.push(Met {
+                    centre,
+                    zone,
+                    pace,
+                    blocks,
+                });
             }
         }
         Ok(met)
@@ -166,7 +193,7 @@ impl Region {
     ) -> Result<bool, EntityError> {
         const DATES: u64 = 64;
         let span = to.seconds().saturating_sub(from.seconds());
-        for met in met.iter().filter(|met| met.pace == 0) {
+        for met in met.iter().filter(|met| met.blocks) {
             for date in 0..=DATES {
                 let when = from.after(span / DATES * date);
                 let when = if date == DATES { to } else { when };
@@ -225,7 +252,7 @@ impl Region {
                         continue;
                     };
                     // Caught in it, one may only draw away from its middle.
-                    if met.pace == 0 && (!caught[at] || crossing.draws_near) {
+                    if met.blocks && (!caught[at] || crossing.draws_near) {
                         return Ok(None);
                     }
                     still[at] = caught[at] && crossing.ends_in;
@@ -246,6 +273,12 @@ impl Region {
         }
         Ok(Some(Path { seconds, legs }))
     }
+}
+
+// What is left of a chance once eased, in ten-thousandths: a chance in percent and what is left
+// of it in percent lose nothing to rounding.
+pub(super) fn eased(chance: u8, ease: u8) -> u16 {
+    u16::from(chance) * u16::from(PERCENT.saturating_sub(ease))
 }
 
 // The point that draws the curve aside, square to the straight line from its middle.
@@ -284,7 +317,7 @@ fn narrow(metres: i128) -> i64 {
 }
 
 // Whether a straight piece comes within the zone, hole of a ring left out.
-fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
+pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
     // Fixed point, in 2^20ths of the piece, keeps the products small.
     const ONE: i128 = 1 << 20;
     let (dx, dy) = (

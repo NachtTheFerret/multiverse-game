@@ -47,6 +47,7 @@ fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Cat
     let mut rules = Rules {
         bar: Rules::default_bar(),
         speed_property_id: None,
+        accepted_risk: 5,
         days_per_year: 364,
         levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),

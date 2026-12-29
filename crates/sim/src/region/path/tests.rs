@@ -36,12 +36,15 @@ fn looks_often_enough_to_see_a_moon_that_turns_fast() {
             inner: 0,
             outer: 100,
             pace: 0,
+            danger: 0,
+            effect_id: None,
             eased_by: None,
             starts: GameTime::START,
             lasts: None,
             every: None,
         },
         pace: 0,
+        blocks: true,
     };
     let waiting = Position { x: 0, y: 1_000 };
     let piece = Piece {

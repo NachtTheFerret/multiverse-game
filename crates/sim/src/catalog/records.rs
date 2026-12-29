@@ -411,6 +411,10 @@ pub struct Rules {
     /// nothing travels.
     #[serde(default)]
     pub speed_property_id: Option<Id<Property>>,
+    /// The chance of harm in a day, in percent, a ship takes without being ordered to: past
+    /// it, it goes round the zone.
+    #[serde(default = "Rules::default_accepted_risk")]
+    pub accepted_risk: u8,
     /// Days in one year of game time.
     #[serde(default = "Rules::default_days_per_year")]
     pub days_per_year: u16,
@@ -495,6 +499,11 @@ impl Rules {
             Value::from_thousandths(-100_000),
             Value::from_thousandths(100_000),
         ]
+    }
+
+    /// The risk taken when the content says nothing.
+    pub const fn default_accepted_risk() -> u8 {
+        5
     }
 
     /// The length of a year when the content says nothing: 52 weeks of 7 days.

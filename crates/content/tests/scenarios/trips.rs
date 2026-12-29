@@ -88,6 +88,7 @@ profile = "place"
 location = "ship"
 "#;
 
+#[derive(Clone)]
 struct Played {
     catalog: Catalog,
     region: Region,
@@ -122,6 +123,12 @@ impl Played {
         let now = date(day);
         let arrives = self.region.set_out(&self.catalog, who, to, now)?;
         Ok(arrives.seconds() - now.seconds())
+    }
+
+    fn beat_with(&mut self, day: u64, seed: u64) {
+        let now = date(day);
+        let found = self.region.beat(&self.catalog, now, seed);
+        found.expect("a sound region");
     }
 
     fn beat(&mut self, day: u64) {
@@ -853,4 +860,217 @@ fn is_not_let_through_a_storm_that_comes_back_on_it() {
         played.send("ship", "east", 0),
         Err(EntityError::NoWay(east))
     );
+}
+
+// A zone of danger around the star, which burns those it harms.
+fn radiation(danger: u8, more: &str) -> Played {
+    Played::with(&format!(
+        "[[effect]]\nname = \"burn\"\nadd = {{ speed = -100 }}\n[[zone]]\naround = \"star\"\nouter = 30000\npace = 100\n\
+         danger = {danger}\neffect = \"burn\"\n{more}"
+    ))
+}
+
+fn burnt(played: &Played, name: &str) -> bool {
+    let effects = played.region.effects(&played.catalog, played.id(name));
+    !effects.expect("read").is_empty()
+}
+
+fn across(played: &mut Played) {
+    let (ship, east) = (played.id("ship"), played.id("east"));
+    played
+        .region
+        .set_out_across(&played.catalog, ship, east, date(0))
+        .expect("at its own risk");
+}
+
+#[test]
+fn takes_a_small_risk_and_goes_round_a_great_one() {
+    let mut small = radiation(5, "");
+    let mut great = radiation(6, "");
+    let mut shielded = radiation(90, "eased_by = \"speed\"\n");
+
+    assert_eq!(small.send("ship", "east", 0), Ok(CROSSING));
+    assert!(great.send("ship", "east", 0).expect("round it") > CROSSING + HOUR);
+    assert_eq!(shielded.send("ship", "east", 0), Ok(CROSSING));
+}
+
+#[test]
+fn stays_when_no_path_is_under_the_risk_unless_ordered_to_cross() {
+    let mut played = Played::with(
+        "[[effect]]\nname = \"burn\"\nadd = { speed = -1 }\n[[zone]]\naround = \"east\"\nouter = 30000\npace = 100\ndanger = 50\neffect = \"burn\"\n",
+    );
+    let east = played.id("east");
+
+    assert_eq!(
+        played.send("ship", "east", 0),
+        Err(EntityError::NoWay(east))
+    );
+    across(&mut played);
+}
+
+#[test]
+fn harms_the_ship_and_those_aboard_who_spend_days_inside() {
+    // Inside from about the fourth day to the sixth, at a certain risk.
+    let mut played = radiation(100, "");
+    across(&mut played);
+
+    played.beat(1);
+    assert!(!burnt(&played, "ship"));
+    for day in 2..=8 {
+        played.beat(day);
+    }
+    assert!(burnt(&played, "ship"));
+    assert!(burnt(&played, "sailor"));
+    assert!(!burnt(&played, "west"));
+}
+
+#[test]
+fn draws_the_same_harm_again() {
+    let harmed_on = || {
+        let mut played = radiation(30, "");
+        across(&mut played);
+        (1..=10).find(|&day| {
+            played.beat(day);
+            burnt(&played, "ship")
+        })
+    };
+
+    assert_eq!(harmed_on(), harmed_on());
+}
+
+// How many of 200 worlds have their ship harmed by the beats of those days.
+fn harmed(zone: &str, around: &str, days: std::ops::RangeInclusive<u64>, leaves: u64) -> usize {
+    let text = format!(
+        "[[effect]]\nname = \"burn\"\nadd = {{ speed = -1 }}\n[[zone]]\naround = \"{around}\"\npace = 100\neffect = \"burn\"\n{zone}\n"
+    );
+    let mut fresh = Played::with(&text);
+    let (ship, east) = (fresh.id("ship"), fresh.id("east"));
+    let now = GameTime::from_seconds(leaves);
+    fresh
+        .region
+        .set_out_across(&fresh.catalog, ship, east, now)
+        .expect("at its own risk");
+    (0..200)
+        .filter(|&seed| {
+            let mut played = fresh.clone();
+            for day in days.clone() {
+                played.beat_with(day, seed);
+            }
+            burnt(&played, "ship")
+        })
+        .count()
+}
+
+#[test]
+fn draws_for_the_hours_spent_inside_and_no_others() {
+    // Inside from six hours before the end of the fourth day: an eighth of a chance, not a half.
+    let entering = harmed("outer = 30000\ndanger = 50", "star", 1..=4, 0);
+    // Left at noon inside the zone: half the hours of the day.
+    let leaving = harmed(
+        "outer = 30000\ndanger = 100",
+        "west",
+        1..=1,
+        SECONDS_PER_DAY / 2,
+    );
+    // Entered four hours into the last day: drawn before it arrives.
+    let arriving = harmed("outer = 20000\ndanger = 100", "east", 1..=10, 0);
+
+    assert!((10..45).contains(&entering), "{entering}");
+    assert!((70..130).contains(&leaving), "{leaving}");
+    assert!(arriving > 140, "{arriving}");
+}
+
+#[test]
+fn draws_anew_each_day_and_for_each_seed() {
+    let fifth = harmed("outer = 30000\ndanger = 50", "star", 5..=5, 0);
+    let both = harmed("outer = 30000\ndanger = 50", "star", 5..=6, 0);
+
+    assert!((70..130).contains(&fifth), "{fifth}");
+    assert!(both > fifth + 25, "{fifth} {both}");
+}
+
+#[test]
+fn draws_nothing_for_a_zone_that_is_not_there_or_fully_eased() {
+    let away = harmed(
+        "outer = 30000\ndanger = 100\nstarts = 100",
+        "star",
+        1..=10,
+        0,
+    );
+    let eased = harmed(
+        "outer = 30000\ndanger = 100\neased_by = \"speed\"",
+        "star",
+        1..=10,
+        0,
+    );
+
+    assert_eq!((away, eased), (0, 0));
+}
+
+#[test]
+fn harms_no_one_who_goes_by_a_way_of_its_own() {
+    let way = "[[way]]\nbetween = [\"west\", \"east\"]\nseconds = 864000\n";
+    let mut played = radiation(100, way);
+    played.send("ship", "east", 0).expect("by the portal");
+
+    for day in 1..=10 {
+        played.beat(day);
+    }
+
+    assert!(!burnt(&played, "ship"));
+}
+
+// The ship eases by its speed, set to 30: 8 percent becomes 5.6, past the 5 accepted.
+#[test]
+fn eases_a_danger_without_rounding_it_away() {
+    let mut played = radiation(8, "eased_by = \"speed\"\n");
+    let (ship, speed) = (played.id("ship"), played.speed());
+    let thirty = Value::from_points(30).expect("small");
+    played
+        .region
+        .set_own_base(&played.catalog, ship, speed, thirty)
+        .expect("within the limits");
+
+    let lasts = played.send("ship", "east", 0).expect("round it");
+
+    // At 30 km/h the straight line takes 8 000 hours.
+    assert!(lasts > 8_100 * HOUR, "{lasts}");
+}
+
+#[test]
+fn goes_round_a_danger_that_moves_with_its_destination() {
+    let mut played = Played::with(
+        "[[effect]]\nname = \"burn\"\nadd = { speed = -1 }\n[[zone]]\naround = \"planet\"\nouter = 20000\npace = 100\ndanger = 50\neffect = \"burn\"\n",
+    );
+    let planet = played.id("planet");
+
+    assert_eq!(
+        played.send("ship", "planet", 0),
+        Err(EntityError::NoWay(planet))
+    );
+}
+
+#[test]
+fn refuses_a_danger_without_an_effect_and_the_reverse() {
+    for zone in ["danger = 5", "effect = \"burn\""] {
+        let text = format!(
+            "{}[[effect]]\nname = \"burn\"\nadd = {{ speed = -1 }}\n[[zone]]\naround = \"star\"\nouter = 1\npace = 100\n{zone}\n",
+            world()
+        );
+        let file = parse(&text).expect("well written");
+        let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+        let mut region = Region::new(RegionId::default(), GameTime::START);
+
+        let found = populate(&file, &catalog, &mut region, GameTime::START);
+
+        assert!(found.is_err(), "{zone}");
+    }
+}
+
+#[test]
+fn refuses_an_accepted_risk_past_a_hundred_percent() {
+    let text = world().replace("sorting_days = 1", "sorting_days = 1\naccepted_risk = 101");
+    let file = parse(&text).expect("well written");
+
+    assert!(compile(&file, &mut IdBook::default()).is_err());
 }

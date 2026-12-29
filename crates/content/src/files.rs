@@ -265,6 +265,9 @@ pub struct EntityEntry {
     pub orbit: Option<OrbitEntry>,
     /// The name of the place it has set out for when it enters the world.
     pub going: Option<String>,
+    /// Whether it was ordered to cross dangerous zones on the way.
+    #[serde(default)]
+    pub cross: bool,
     /// Whether one passes: `closed`, or `reserved` to `pass_tag`. Open without it.
     pub access: Option<AccessEntry>,
     /// The name of the tag that passes where it is reserved.
@@ -313,7 +316,12 @@ pub struct ZoneEntry {
     pub outer: u64,
     /// The percent of its speed a ship keeps in it; zero lets no one through.
     pub pace: u8,
-    /// The number of a ship that takes that much percent off the slowing.
+    /// The chance in percent, for a day spent in it, that harm is done.
+    #[serde(default)]
+    pub danger: u8,
+    /// The name of the effect put on the ship and those aboard when it is.
+    pub effect: Option<String>,
+    /// The number of a ship that takes that much percent off the slowing and the danger.
     pub eased_by: Option<String>,
     /// Days after the birth of the world when it first is there.
     #[serde(default)]
@@ -402,6 +410,9 @@ pub struct LinkEntry {
 pub struct RulesEntry {
     /// The name of the number that says how fast something travels, in kilometres an hour.
     pub speed: Option<String>,
+    /// The chance of harm in a day, in percent, a ship takes without being ordered to.
+    #[serde(default = "Rules::default_accepted_risk")]
+    pub accepted_risk: u8,
     /// The lowest and the highest a bar goes.
     #[serde(default = "bar")]
     pub bar: [i64; 2],

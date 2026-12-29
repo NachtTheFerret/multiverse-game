@@ -117,7 +117,12 @@ pub fn populate(
         let Some(to) = find(entry, &entry.going)? else {
             continue;
         };
-        match draft.set_out(catalog, id, to, now) {
+        let sent = if entry.cross {
+            draft.set_out_across(catalog, id, to, now)
+        } else {
+            draft.set_out(catalog, id, to, now)
+        };
+        match sent {
             // Turned away at departure, it stays where it is.
             Ok(_) | Err(EntityError::Shut(_) | EntityError::NoWay(_)) => {}
             Err(source) => return Err(refused(entry, source)),
@@ -189,16 +194,27 @@ fn zones(
                 .map(|row| row.id)
                 .ok_or_else(|| unknown("property", name))
         });
+        let effect = entry.effect.as_ref().map(|name| {
+            let found = catalog.effects().find(|row| &row.name == name);
+            found
+                .map(|row| row.id)
+                .ok_or_else(|| unknown("effect", name))
+        });
         let too_large = || ContentError::TooLarge(entry.around.clone());
         let metres = |kilometres: u64| kilometres.checked_mul(1_000).ok_or_else(too_large);
         let seconds = |days: u64| days.checked_mul(SECONDS_PER_DAY).ok_or_else(too_large);
-        if entry.pace > 100 || entry.inner > entry.outer {
+        let harms = entry.danger > 0;
+        let wrong = entry.pace > 100 || entry.danger > 100 || entry.inner > entry.outer;
+        // A danger goes with what it does, and only with it.
+        if wrong || harms != entry.effect.is_some() {
             return Err(ContentError::Zone(entry.around.clone()));
         }
         laid.entry(centre).or_default().push(Zone {
             inner: metres(entry.inner)?,
             outer: metres(entry.outer)?,
             pace: entry.pace,
+            danger: entry.danger,
+            effect_id: effect.transpose()?,
             eased_by: eased_by.transpose()?,
             starts: GameTime::from_seconds(seconds(entry.starts)?),
             lasts: entry.lasts.map(seconds).transpose()?,

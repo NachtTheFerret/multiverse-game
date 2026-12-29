@@ -586,6 +586,9 @@ impl Catalog {
             }) {
                 return Err(CatalogError::Rules("the speed of a trip is a number"));
             }
+            if rules.accepted_risk > 100 {
+                return Err(CatalogError::Rules("an accepted risk is a percent"));
+            }
             if rules.days_per_year == 0 {
                 return Err(CatalogError::Rules("a year has a day or more"));
             }
