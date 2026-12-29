@@ -218,6 +218,11 @@ impl World {
         }
     }
 
+    /// The shared rows, for a scenario that drives the engine itself.
+    pub fn rows() -> &'static str {
+        BASE
+    }
+
     /// The entity of that name.
     pub fn id(&self, name: &str) -> Id<Entity> {
         let found = self
