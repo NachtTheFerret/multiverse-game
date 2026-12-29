@@ -467,8 +467,8 @@ pub struct Rules {
     /// between two groups that make one.
     #[serde(default = "Rules::default_merge_gap")]
     pub merge_gap: u8,
-    /// The most who count among those doing the same act on the same target in a day: each
-    /// one up to there has the effect of one person.
+    /// The most who count among those doing the same act on the same target in a day, when it
+    /// moves a bar: each one up to there has the effect of one person. A number has no ceiling.
     #[serde(default = "Rules::default_most_acting")]
     pub most_acting: u16,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
