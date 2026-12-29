@@ -159,7 +159,11 @@ impl World {
     }
 
     fn anger_after_a_beat(&mut self, entity: &str) -> String {
-        let now = GameTime::from_seconds(SECONDS_PER_DAY);
+        self.after_a_beat(1, entity, "anger")
+    }
+
+    fn after_a_beat(&mut self, day: u64, entity: &str, property: &str) -> String {
+        let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
         self.region
             .beat(&self.catalog, now)
             .expect("a sound region");
@@ -167,11 +171,11 @@ impl World {
             .region
             .entities()
             .find(|e| e.name.as_deref() == Some(entity));
-        let anger = self.catalog.properties().find(|p| p.name == "anger");
+        let property = self.catalog.properties().find(|p| p.name == property);
         let found = self.region.resolve(
             &self.catalog,
             target.expect("an entity").id,
-            anger.expect("anger").id,
+            property.expect("a property").id,
         );
         found.expect("known").value.to_string()
     }
@@ -248,4 +252,50 @@ fn refuses_rules_written_twice() {
     let refused = compile(&file, &mut IdBook::default());
 
     assert!(refused.is_err_and(|error| error.to_string() == "`[rules]` is written twice"));
+}
+
+#[test]
+fn keeps_a_stored_value_that_an_effect_narrows_for_a_while() {
+    let calm = "[[effect]]\nname = \"calm\"\nfamily = \"calm\"\ndays = 4\n\
+                add_max = { militarism = -80 }\n";
+    let text = WORLD.replace("piety = 50 }", "piety = 50 }\neffects = [\"calm\"]");
+    let mut world = World::new(&format!("{text}{calm}"));
+
+    let days: Vec<_> = (1..=5)
+        .map(|day| world.after_a_beat(day, "district", "militarism"))
+        .collect();
+
+    assert_eq!(days, ["20", "20", "20", "90", "90"]);
+}
+
+#[test]
+fn ends_an_effect_before_it_could_weigh_on_the_day() {
+    let calm = "[[effect]]\nname = \"calm\"\nfamily = \"calm\"\ndays = 1\n\
+                add = { militarism = -90 }\n";
+    let text = WORLD.replace("piety = 50 }", "piety = 50 }\neffects = [\"calm\"]");
+    let mut world = World::new(&format!("{text}{calm}"));
+
+    assert_eq!(world.anger_after_a_beat("one"), "16");
+}
+
+#[test]
+fn caps_how_strongly_a_number_makes_one_react() {
+    let will = "[[property]]\nname = \"will\"\nkind = \"number\"\ncarried_by = \"mind\"\n\
+                min = 0\nmax = 1000\nspeed = 1\n";
+    let text = WORLD
+        .replace(
+            "properties = [\"anger\"]",
+            "properties = [\"anger\", \"will\"]",
+        )
+        .replace(
+            "coefficient = 3\n",
+            "coefficient = 3\nsensitivity = \"will\"\n",
+        )
+        .replace(
+            "home = \"district\"\n",
+            "home = \"district\"\nvalues = { will = 100 }\n",
+        );
+    let world = World::new(&format!("{text}{will}"));
+
+    assert_eq!(world.pushing_anger("one")[0].1, "12");
 }

@@ -343,6 +343,25 @@ fn names_every_source_of_an_effect_it_counts_once() {
 }
 
 #[test]
+fn names_a_profile_once_however_it_is_reached() {
+    let mut rows = rows();
+    rows.profiles[1].id = id(3);
+    rows.profiles.push(profile(4, Some(3), &[]));
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, mut region, _) = world(&[]);
+    let kin = region
+        .create(&catalog, None, id(3), GameTime::START)
+        .expect("a known profile");
+    region
+        .add_profile(&catalog, kin, id(4), GameTime::START)
+        .expect("a known profile");
+
+    let effects = region.effects(&catalog, kin).expect("a known entity");
+
+    assert_eq!(effects[0].sources, [EffectSource::Profile(id(3))]);
+}
+
+#[test]
 fn keeps_the_latest_of_two_effects_as_strong_as_each_other() {
     let mut rows = rows();
     rows.effects[4].strength = 1;

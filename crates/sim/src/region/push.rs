@@ -10,6 +10,7 @@ use crate::value::Value;
 
 // Intensities and factors are counted in thousandths, like values.
 const ONE: i64 = 1_000;
+const LARGEST_PUSH: i128 = 1_000_000_000_000_000;
 
 /// One entity a link reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,7 +69,9 @@ impl Region {
                 * i128::from(intensity)
                 * i128::from(sensitivity)
                 / i128::from(ONE * ONE);
-            let amount = i64::try_from(product).expect("a push past its largest number is a bug");
+            // Absurd settings give a huge push rather than a stopped world.
+            let amount = i64::try_from(product.clamp(-LARGEST_PUSH, LARGEST_PUSH))
+                .expect("within the bound");
             pushes.push(Push {
                 link: link.id,
                 sources,
