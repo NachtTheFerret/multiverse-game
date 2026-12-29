@@ -482,3 +482,21 @@ fn gets_used_to_an_act_once_for_each_who_did_it() {
         anger(&[("a", 1), ("b", 1), ("c", 1)])
     );
 }
+
+#[test]
+fn adds_up_what_a_crowd_does_to_a_number_without_a_ceiling() {
+    let action = "on = \"present\", change = \"vigour\", by = 1";
+    let vigour = |vigil: &[(&str, u32)], most| {
+        after_vigils(vigil, most, action).number("bystander", "vigour")
+    };
+
+    let crowd = vigour(&[("crowd", 100)], 10);
+
+    assert!(crowd > vigour(&[("crowd", 50)], 10));
+    assert_eq!(vigour(&[("crowd", 100)], 1), crowd);
+    assert_eq!(vigour(&[("crowd", 50), ("other", 50)], 10), crowd);
+    assert_eq!(
+        vigour(&[("crowd", 3)], 1),
+        vigour(&[("a", 1), ("b", 1), ("c", 1)], 1)
+    );
+}
