@@ -43,6 +43,7 @@ fn link(number: u64, lasting: Option<u16>, theme: Option<&str>) -> Link {
         replaces_copy: false,
         wear: lasting.map(|lasting| Wear {
             lasting,
+            worsens: Default::default(),
             days: 60,
             recover_days: 180,
             days_property_id: None,

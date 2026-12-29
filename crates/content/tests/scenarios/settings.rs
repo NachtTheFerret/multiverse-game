@@ -260,6 +260,13 @@ fn wear_cases() -> Vec<Case> {
         case("link", "lasting", &worn, "lasting = 40", "lasting = 60"),
         case(
             "link",
+            "worsens",
+            &format!("{LINK}days = 5\nlasting = 200\nworsens = \"up\"\n"),
+            "worsens = \"up\"",
+            "worsens = \"down\"",
+        ),
+        case(
+            "link",
             "recover_days",
             &lulled,
             "recover_days = 3",

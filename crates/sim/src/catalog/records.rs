@@ -340,12 +340,28 @@ pub enum Stretch {
     Longer,
 }
 
+/// Which pushes of a link get worse as they go on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Worsens {
+    /// Those that push a value up.
+    Up,
+    /// Those that push it down.
+    Down,
+    /// Both.
+    #[default]
+    Both,
+}
+
 /// What a push becomes for the one who lives with it: it wears out, or it gets worse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Wear {
     /// What is left of the push in the long run, in percent: under 100 it wears out, over 100
     /// it gets worse.
     pub lasting: u16,
+    /// Which of its pushes get worse, when `lasting` is over 100. Any push may wear out.
+    #[serde(default)]
+    pub worsens: Worsens,
     /// Days to get used to it: it is nearly all done after three times that.
     pub days: u32,
     /// Days to forget it once the push drops.

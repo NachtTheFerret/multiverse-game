@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::entity::Entity;
 use super::reading::Reading;
 use super::{EntityError, Region};
-use crate::catalog::records::{Link, Property, Rules, Stretch, Wear};
+use crate::catalog::records::{Link, Property, Rules, Stretch, Wear, Worsens};
 use crate::id::Id;
 use crate::value::Value;
 
@@ -141,7 +141,13 @@ pub(super) fn worn(rules: &Rules, pushes: &[(&Link, Value)], habits: &[i64]) -> 
             let Some(wear) = &link.wear else {
                 return Value::ZERO;
             };
-            let change = (i128::from(wear.lasting) - 100) * old[at] / 100;
+            // A push going the way that does not get worse stays as it is.
+            let held = wear.lasting > 100 && !takes(wear.worsens, amount);
+            let change = if held {
+                0
+            } else {
+                (i128::from(wear.lasting) - 100) * old[at] / 100
+            };
             // Only what was worn can be woken, by what is new in the other pushes of its theme.
             let others: i128 = pushes
                 .iter()
@@ -161,6 +167,15 @@ pub(super) fn worn(rules: &Rules, pushes: &[(&Link, Value)], habits: &[i64]) -> 
             Value::from_thousandths(i64::try_from(added).expect("a few times the push"))
         })
         .collect()
+}
+
+// Whether a push of that amount is one that gets worse.
+fn takes(worsens: Worsens, amount: Value) -> bool {
+    match worsens {
+        Worsens::Up => amount > Value::ZERO,
+        Worsens::Down => amount < Value::ZERO,
+        Worsens::Both => true,
+    }
 }
 
 #[cfg(test)]
