@@ -34,3 +34,16 @@ fn ignores_what_one_does_not_care_about_and_turns_around_what_one_hates() {
     );
     assert_eq!([reaction(-50), reaction(-100)], [-1_000, -2_000]);
 }
+
+#[test]
+fn bounds_the_push_of_absurd_settings() {
+    let coefficient = Value::from_thousandths(1_000_000_000_000_000);
+    let most = 255 * ONE;
+
+    let pushed = [most, -most].map(|intensity| amount(coefficient, intensity, most));
+
+    assert_eq!(
+        pushed.map(Value::thousandths),
+        [1_000_000_000_000_000, -1_000_000_000_000_000]
+    );
+}

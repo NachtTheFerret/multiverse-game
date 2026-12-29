@@ -65,19 +65,13 @@ impl Region {
                 continue;
             };
             let sensitivity = self.sensitivity(catalog, rules, entity, link)?;
-            let product = i128::from(link.coefficient.thousandths())
-                * i128::from(intensity)
-                * i128::from(sensitivity)
-                / i128::from(ONE * ONE);
-            // Absurd settings give a huge push rather than a stopped world.
-            let amount = i64::try_from(product.clamp(-LARGEST_PUSH, LARGEST_PUSH))
-                .expect("within the bound");
+            let amount = amount(link.coefficient, intensity, sensitivity);
             pushes.push(Push {
                 link: link.id,
                 sources,
                 intensity,
                 sensitivity,
-                amount: Value::from_thousandths(amount),
+                amount,
             });
         }
         Ok(pushes)
@@ -173,6 +167,16 @@ impl Region {
             PropertyKind::Bar | PropertyKind::SlowBar => reaction(rules, value),
         })
     }
+}
+
+// Coefficient × intensity × sensitivity. Absurd settings give a huge push, not a stopped world.
+fn amount(coefficient: Value, intensity: i64, sensitivity: i64) -> Value {
+    let product = i128::from(coefficient.thousandths())
+        .saturating_mul(i128::from(intensity))
+        .saturating_mul(i128::from(sensitivity))
+        / i128::from(ONE * ONE);
+    let bounded = product.clamp(-LARGEST_PUSH, LARGEST_PUSH);
+    Value::from_thousandths(i64::try_from(bounded).expect("within the bound"))
 }
 
 // The segment of a bar value, from -4 to 4.
