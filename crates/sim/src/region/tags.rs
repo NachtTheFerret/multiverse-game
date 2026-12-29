@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::entity::{Entity, TagChange};
+use super::gained::brought;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Gesture, Profile, Tag, Visibility};
@@ -41,18 +42,9 @@ impl Region {
         // Root first, so that a child profile can take away what its parent gives.
         let mut lineage: Vec<_> = catalog.lineage(entity.birth_profile_id).collect();
         lineage.reverse();
-        // An added profile brings its parents too, but not the root of the type, which the
-        // birth profile already applied. The latest gained has the last word.
-        let mut gained: Vec<_> = self
-            .added_profiles(id)
-            .filter(|(_, added)| added.until.is_none())
-            .collect();
-        gained.sort_by_key(|&(profile, added)| (added.since, profile));
-        let added = gained.into_iter().flat_map(|(profile, _)| {
-            let mut own: Vec<_> = catalog
-                .lineage(profile)
-                .filter(|profile| profile.parent_id.is_some())
-                .collect();
+        // An added profile brings its parents too.
+        let added = self.gained(id).into_iter().flat_map(|(profile, _)| {
+            let mut own: Vec<_> = brought(catalog, entity.birth_profile_id, profile).collect();
             own.reverse();
             own
         });

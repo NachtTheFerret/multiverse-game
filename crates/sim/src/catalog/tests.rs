@@ -59,6 +59,7 @@ fn rule(base: Option<i64>, min: Option<i64>, max: Option<i64>) -> PropertyRule {
         min: min.map(points),
         max: max.map(points),
         speed: None,
+        has: None,
     }
 }
 
@@ -515,4 +516,18 @@ fn refuses_an_added_profile_past_its_whole() {
     });
 
     assert_eq!(refusal(rows), "effect `deed`: a degree goes from 0 to 100");
+}
+
+#[test]
+fn lets_a_profile_give_or_take_away_a_property_of_its_type() {
+    let mut rows = rows();
+    rows.types[0].properties.clear();
+    let mut gives = rule(Some(5), None, None);
+    gives.has = Some(true);
+    rows.profiles[1].values.insert(id(1), gives);
+
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+
+    assert!(catalog.concerns(id(2), id(1)));
+    assert!(!catalog.concerns(id(1), id(1)));
 }

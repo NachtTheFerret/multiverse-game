@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -141,6 +141,10 @@ export type StepView = { "source": "own",
  * It, if set.
  */
 value: string | null, } | { "source": "birth", 
+/**
+ * What each said.
+ */
+answers: Array<AnswerView>, } | { "source": "brought", 
 /**
  * What each said.
  */

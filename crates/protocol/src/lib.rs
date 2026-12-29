@@ -10,7 +10,7 @@ pub mod view;
 use view::{AnswerView, EntitySummary, EntityView, HomeView, Link, StepView, ValueView};
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// What the browser asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::entity::Entity;
+use super::gained::brought;
 use super::{EntityError, Region};
 use crate::catalog::records::{Effect, Modifier, Profile, Property, PropertyKind, Tag, TagMode};
 use crate::catalog::{Catalog, Limits};
@@ -113,12 +114,12 @@ impl Region {
                 gain(effect, source, FULL_DEGREE, entity.born_at);
             }
         }
-        // As for tags, an added profile brings its parents but not the root of the type.
+        // As for tags, an added profile brings its parents.
         for (added, row) in self.added_profiles(entity.id) {
             if row.until.is_some() {
                 continue;
             }
-            for profile in catalog.lineage(added).filter(|p| p.parent_id.is_some()) {
+            for profile in brought(catalog, entity.birth_profile_id, added) {
                 for &effect in &profile.effects {
                     let source = EffectSource::Profile(profile.id);
                     gain(effect, source, row.degree, row.since);

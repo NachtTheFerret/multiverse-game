@@ -20,11 +20,17 @@ function splitValue(text: string): [string, string | undefined] {
   return at === -1 ? [text, undefined] : [text.slice(0, at + 3), text.slice(at + 3)];
 }
 
+function broughtLine(answers: AnswerView[], property: string): string {
+  const answer = said(answers);
+  return answer ? `${answer.profile} : ${answer.value}` : labels.silent(property);
+}
+
 /** The four sources in the order they are asked; the last one asked gave the value. */
 export function reasonBoxes(value: ValueView, name: string, birthProfile: string): ReasonBox[] {
   const last = value.steps.at(-1)?.source;
   const own = value.steps.find((step) => step.source === "own");
   const birth = value.steps.find((step) => step.source === "birth");
+  const bringer = value.steps.find((step) => step.source === "brought");
   const homes = value.steps.filter(
     (step): step is Extract<StepView, { source: "home" }> => step.source === "home",
   );
@@ -68,6 +74,13 @@ export function reasonBoxes(value: ValueView, name: string, birthProfile: string
           ]
         : null,
     ),
+    ...(bringer
+      ? [
+          box("brought", labels.broughtStep(bringer.answers[0]?.profile ?? ""), [
+            broughtLine(bringer.answers, value.name),
+          ]),
+        ]
+      : []),
     box(
       "home",
       labels.homeStep,

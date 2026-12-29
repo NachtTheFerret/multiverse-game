@@ -17,12 +17,13 @@ Numbers are whole points.
 | `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
-- `properties` of a type names those that concern it. Any other does not exist for its entities:
-  not shown, not computed, and a profile or an entity that gives it a value is refused. A place
-  declares what it hands down to those who live there.
+- `properties` of a type names those that concern it. A profile gives one more, or takes one
+  away, with `has` in its `values`. A property an entity does not have is not shown, not computed,
+  and a value for it is refused. A place declares what it hands down to those who live there.
 - Each profile type has exactly one profile without a parent. It holds the defaults of the type.
-- `values` maps a property name to any of `base`, `min`, `max`, `speed`. What a profile leaves
-  out comes from its parent, then from the property.
+- `values` maps a property name to any of `has`, `base`, `min`, `max`, `speed`. What a profile leaves
+  out comes from its parent, then from the property. Taking a property away is `{ has = false }`
+  and nothing else.
 - `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
   `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
 - A bar stays between -100 and 100.

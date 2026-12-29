@@ -35,6 +35,8 @@ pub struct AddedProfile {
     pub until: Option<GameTime>,
     /// How strongly it applies, from 0 to 100.
     pub degree: u8,
+    /// Who put it, when an entity did: who bit, who cursed.
+    pub origin_id: Option<Id<Entity>>,
 }
 
 /// An effect put on one entity. Putting it again starts it over.
@@ -79,6 +81,8 @@ pub struct OwnTag {
     pub change: TagChange,
     /// How easy it is to notice.
     pub visibility: Visibility,
+    /// Who is behind it, when an entity is.
+    pub cause_id: Option<Id<Entity>>,
 }
 
 /// A value that differs from what the profiles give.

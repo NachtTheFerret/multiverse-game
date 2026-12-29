@@ -5,7 +5,9 @@ A region (one star system) holds its entities and only what differs from their p
 
 ## Which properties
 
-An entity only has the properties of the type of its birth profile. The others are not resolved.
+The list of the type of the birth profile, then what that profile and its parents give or take
+away, then what the added profiles do, in the order they were gained: the last one wins. The
+others are not resolved.
 
 ## The resting value
 
@@ -13,20 +15,22 @@ The first source that answers wins:
 
 1. the entity's own resting value;
 2. its birth profile, then the parents of that profile, without the root of the type;
-3. the group or place it lives in (its own value, then its profiles without their root), then
+3. for a property given after birth, the added profile that gives it, then its parents;
+4. the group or place it lives in (its own value, then its profiles without their root), then
    what that one lives in, and so on; a level whose type lacks the property answers nothing;
-4. the root profile of its type, else zero.
+5. the root profile of its type, else zero.
 
 The current value is the resting one unless the entity has its own, and is read within the
-limits of its birth profile and of its effects.
+limits of its birth profile (or of the added profile that gives the property) and of its effects.
 
 `Region::resolve` returns the value and the sources it asked. They are built on demand and
 never stored.
 
 ## Tags
 
-Birth profile (root first), then added profiles, then the entity's own changes. An added profile
-changes tags, and values only through its effects. `shows` and `masks` only matter once characters know things.
+Birth profile (root first), then added profiles, then the entity's own changes. A profile of any
+type can be added; it ends the added profile of the same family. It changes tags and properties,
+and values through its effects. `shows` and `masks` only matter once characters know things.
 
 ## Effects
 

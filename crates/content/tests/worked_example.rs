@@ -64,6 +64,7 @@ fn lets_the_birth_profile_pass_before_the_town() {
         min: None,
         max: None,
         speed: None,
+        has: None,
     };
     elf.expect("the elf")
         .values
