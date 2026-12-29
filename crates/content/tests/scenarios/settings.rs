@@ -7,6 +7,7 @@ use std::fmt::Write;
 use content::compile::{IdBook, compile};
 use content::parse;
 use content::world::populate;
+use sim::catalog::Catalog;
 use sim::id::RegionId;
 use sim::region::{EntityError, Region};
 use sim::time::{GameTime, SECONDS_PER_DAY};
@@ -298,6 +299,25 @@ const EXEMPT: &[(&str, &str)] = &[
     ("profile_family", "type"),
 ];
 
+// What can be seen of the world on one day.
+fn look(seen: &mut String, region: &Region, catalog: &Catalog, day: u64) {
+    for entity in region.entities() {
+        let name = entity.name.as_deref().unwrap_or_default();
+        write!(seen, "{day} {name}:").expect("written");
+        for property in catalog.properties() {
+            if let Ok(found) = region.resolve(catalog, entity.id, property.id) {
+                write!(seen, " {}={}", property.name, found.value).expect("written");
+            }
+        }
+        for tag in region.tags(catalog, entity.id).expect("known") {
+            let row = catalog.tag(tag.tag).expect("a tag");
+            write!(seen, " {}/{:?}", row.name, tag.visibility).expect("written");
+        }
+        seen.push('\n');
+    }
+    writeln!(seen, "facts {}", region.facts().count()).expect("written");
+}
+
 // What can be seen of the world over its first days.
 fn history(text: &str) -> String {
     history_of(text, 30)
@@ -314,21 +334,7 @@ fn history_of(text: &str, days: usize) -> String {
             let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
             region.beat(&catalog, now, 1).expect("a sound region");
         }
-        for entity in region.entities() {
-            let name = entity.name.as_deref().unwrap_or_default();
-            write!(seen, "{day} {name}:").expect("written");
-            for property in catalog.properties() {
-                if let Ok(found) = region.resolve(&catalog, entity.id, property.id) {
-                    write!(seen, " {}={}", property.name, found.value).expect("written");
-                }
-            }
-            for tag in region.tags(&catalog, entity.id).expect("known") {
-                let row = catalog.tag(tag.tag).expect("a tag");
-                write!(seen, " {}/{:?}", row.name, tag.visibility).expect("written");
-            }
-            seen.push('\n');
-        }
-        writeln!(seen, "facts {}", region.facts().count()).expect("written");
+        look(&mut seen, &region, &catalog, day);
     }
     seen
 }
@@ -358,6 +364,60 @@ fn changes_the_world_with_every_setting() {
     }
 
     assert!(still.is_empty(), "changed without effect: {still:?}");
+}
+
+// Fields that leave a living world as it is, on purpose.
+const STARTING_POINTS: &[(&str, &str)] = &[
+    // An effect already running keeps the day it ends on.
+    ("effect", "days"),
+    // The rows of an entity say where it starts: it is not written over once alive.
+    ("entity", "profile"),
+    ("entity", "home"),
+    ("entity", "location"),
+    ("entity", "profiles"),
+    ("entity", "effects"),
+    ("entity", "values"),
+    ("profiles", "name"),
+    ("profiles", "degree"),
+];
+
+// What can be seen of a living world that takes the settings of `new` from its second day on.
+fn lived(old: &str, new: &str) -> String {
+    let mut ids = IdBook::default();
+    let file = parse(old).expect("well written");
+    let catalog = compile(&file, &mut ids).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    let new = parse(new).expect("well written");
+    let changed = compile(&new, &mut ids).expect("a sound catalogue");
+    let mut seen = String::new();
+    for day in 1..=30u64 {
+        let settings = if day > 1 { &changed } else { &catalog };
+        let now = GameTime::from_seconds(day * SECONDS_PER_DAY);
+        region.beat(settings, now, 1).expect("a sound region");
+        look(&mut seen, &region, settings, day);
+    }
+    seen
+}
+
+#[test]
+fn takes_every_setting_into_a_living_world() {
+    let mut still = Vec::new();
+    for case in cases()
+        .into_iter()
+        .chain(level_cases())
+        .chain(reaction_cases())
+    {
+        let before = format!("{BASE}{}", case.rows);
+        let after = before.replacen(&case.from, &case.to, 1);
+        println!("{}.{}", case.table, case.field);
+        if lived(&before, &before) == lived(&before, &after) {
+            still.push((case.table, case.field));
+        }
+    }
+    still.dedup();
+
+    assert_eq!(still, STARTING_POINTS);
 }
 
 // The loader names what it expects when it meets a field it does not know.

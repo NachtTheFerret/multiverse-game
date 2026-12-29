@@ -16,6 +16,7 @@ mod beat;
 mod effects;
 pub mod entity;
 mod events;
+mod fit;
 mod gained;
 mod outlook;
 mod push;
