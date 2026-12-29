@@ -37,6 +37,7 @@ fn catalog() -> Catalog {
         split_share: Rules::default_split_share(),
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
+        merge_gap: Rules::default_merge_gap(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

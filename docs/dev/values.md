@@ -210,3 +210,15 @@ part goes with those who have it: exactly when it notes their temperament on the
 in proportion otherwise. Both keep the home, the place, the profiles, the tags, the parent group and
 what the members got used to. The facts, who lives in the group and the groups inside it stay with
 the first. No member is made or lost. Groups that live nowhere count as sharing one place.
+
+### Groups that make one
+
+At the same check, after the splits, two groups make one when they were born from the same
+profile, live at the same home, are at the same place and inside the same group, have the same
+added profiles, tags, resting values of their own and numbers, and on no bar does the share of
+members in a segment differ by more than `merge_gap` points (10), effects left aside. The larger
+one stays, the older of two as large, and keeps its name. Members of one temperament are counted
+together, at the average of where they were; what they got used to is averaged the same way. An
+effect of one of them stays with those who had it. Who lived in the other group, and the groups
+inside it, move to the one that stays. The other ends: it is no longer shown or computed, and
+stays in the region so that its facts name it.

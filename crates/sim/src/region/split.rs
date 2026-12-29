@@ -33,16 +33,20 @@ struct Camp {
     members: u32,
 }
 
+// The rules, on the days the groups are looked at.
+pub(super) fn checked_today(catalog: &Catalog, now: GameTime) -> Option<&Rules> {
+    let rules = catalog.rules().filter(|rules| rules.sorting_days > 0)?;
+    let day = now.seconds() / SECONDS_PER_DAY;
+    let due = day > 0 && day.is_multiple_of(u64::from(rules.sorting_days));
+    due.then_some(rules)
+}
+
 impl Region {
     // Splits the groups divided over a bar, on the days the world checks them.
     pub(super) fn split_groups(&mut self, catalog: &Catalog, now: GameTime) {
-        let Some(rules) = catalog.rules().filter(|rules| rules.sorting_days > 0) else {
+        let Some(rules) = checked_today(catalog, now) else {
             return;
         };
-        let day = now.seconds() / SECONDS_PER_DAY;
-        if day == 0 || !day.is_multiple_of(u64::from(rules.sorting_days)) {
-            return;
-        }
         // Found first: a group born today is not looked at before the next check.
         let groups: Vec<_> = self.groups.keys().copied().collect();
         for id in groups {

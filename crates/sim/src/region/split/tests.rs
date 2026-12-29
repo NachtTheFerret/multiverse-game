@@ -62,6 +62,7 @@ fn catalog_with(change: impl FnOnce(&mut Rules)) -> Catalog {
         split_share: 25,
         split_segment: 1,
         groups_per_place: 20,
+        merge_gap: 10,
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),

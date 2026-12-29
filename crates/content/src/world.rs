@@ -22,7 +22,7 @@ pub fn populate(
 ) -> Result<usize, ContentError> {
     let mut draft = region.clone();
     let mut ids: BTreeMap<String, Id<Entity>> = draft
-        .entities()
+        .all_entities()
         .filter_map(|entity| Some((entity.name.clone()?, entity.id)))
         .collect();
     let mut written = BTreeSet::new();

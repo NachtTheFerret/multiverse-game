@@ -456,6 +456,10 @@ pub struct Rules {
     /// The most groups that live at one place: past it, none there splits.
     #[serde(default = "Rules::default_groups_per_place")]
     pub groups_per_place: u16,
+    /// The most, in points of percent, the share of members in a segment of a bar differs
+    /// between two groups that make one.
+    #[serde(default = "Rules::default_merge_gap")]
+    pub merge_gap: u8,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -526,6 +530,11 @@ impl Rules {
     /// The segments past which a member is far when the content says nothing.
     pub const fn default_split_segment() -> u8 {
         1
+    }
+
+    /// The difference two groups that make one have at most, when the content says nothing.
+    pub const fn default_merge_gap() -> u8 {
+        10
     }
 
     /// The most groups at a place when the content says nothing.

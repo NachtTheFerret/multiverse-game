@@ -120,7 +120,7 @@ impl Region {
         let mut held = Vec::new();
         let mut reading = Reading::new(self, catalog);
         // Actor by actor: what one is like is read for all the triggers at once.
-        for actor in self.entities.values() {
+        for actor in self.entities() {
             for &(act, trigger) in &acts {
                 let waits = self.waits.get(&(act, actor.id));
                 if waits.is_some_and(|&until| now < until) {
@@ -295,8 +295,7 @@ impl Region {
             Target::Place => actor.located_in_id.into_iter().collect(),
             Target::Present => {
                 let place = actor.located_in_id;
-                self.entities
-                    .values()
+                self.entities()
                     .filter(|other| place.is_some() && other.located_in_id == place)
                     .map(|other| other.id)
                     .collect()

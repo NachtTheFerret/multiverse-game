@@ -30,6 +30,7 @@ fn rules() -> Rules {
         split_share: Rules::default_split_share(),
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
+        merge_gap: Rules::default_merge_gap(),
         arrived: 1,
         speed_ratio: Rules::default_speed_ratio(),
         day_factors: Rules::default_day_factors(),
