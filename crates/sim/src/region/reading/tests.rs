@@ -44,6 +44,7 @@ fn catalog() -> Catalog {
         effects: Default::default(),
         trigger_id: None,
         aims: false,
+        kept: false,
     };
     let scopes = [
         Scope::Itself,
@@ -99,6 +100,7 @@ fn catalog() -> Catalog {
             days_ratio: Rules::default_days_ratio(),
             risk_ratio: Rules::default_risk_ratio(),
             author_days: Rules::default_author_days(),
+            fact_years: Rules::default_fact_years(),
             arrived: 1,
             speed_ratio: [25, 400],
             day_factors: Rules::default_day_factors(),

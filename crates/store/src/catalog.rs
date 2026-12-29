@@ -169,6 +169,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             effects: effects.remove(&id).unwrap_or_default(),
             trigger_id: row.try_get::<Option<i64>, _>("trigger_id")?.map(identifier),
             aims: row.try_get("aims")?,
+            kept: row.try_get("kept")?,
         });
     }
     for row in sqlx::query("SELECT * FROM link ORDER BY id")

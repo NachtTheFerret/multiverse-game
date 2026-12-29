@@ -588,6 +588,9 @@ impl Catalog {
             }
         }
         if let Some(rules) = &self.rules {
+            if rules.fact_years == 0 {
+                return Err(CatalogError::Rules("facts are kept for a year or more"));
+            }
             let [calmest, riskiest] = rules.risk_ratio;
             if calmest == 0 || calmest > 100 || riskiest < 100 {
                 return Err(CatalogError::Rules("the bounds on a risk hold 100 %"));

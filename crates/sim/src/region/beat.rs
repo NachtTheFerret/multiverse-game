@@ -18,6 +18,7 @@ impl Region {
     pub fn beat(&mut self, catalog: &Catalog, now: GameTime, seed: u64) -> Result<(), EntityError> {
         // Effects end first: one that is over weighs nothing on this day.
         self.end_effects(now);
+        self.forget(catalog, now);
         self.happen(catalog, now)?;
         let mut moves = Vec::new();
         // Every target is found before any value moves, so the order of the entities says nothing

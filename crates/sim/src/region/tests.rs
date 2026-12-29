@@ -46,6 +46,7 @@ fn profile(
         effects: Default::default(),
         trigger_id: None,
         aims: false,
+        kept: false,
         tags: tags
             .iter()
             .map(|&(tag, gesture)| ProfileTag {

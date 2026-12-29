@@ -55,6 +55,7 @@ fn settle(world: &mut World) {
             effects: Default::default(),
             trigger_id: None,
             aims: false,
+            kept: false,
         }],
         ..Rows::default()
     })
@@ -124,7 +125,7 @@ fn refuses_a_photo_of_another_version() {
     for refused in spoiled(|photo| photo[CORE_MARK.len()] += 1) {
         assert!(matches!(
             refused,
-            Err(PhotoError::OtherVersion { found: 22 })
+            Err(PhotoError::OtherVersion { found: 23 })
         ));
     }
 }
@@ -170,8 +171,8 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            21,
-            "2dfd8cf3f9c797ab394e62ec9f14f855ee70d7553e500352b8bd660a00e67199"
+            22,
+            "9f516e8c793067466c416e07bffad8980ca91e0d8b90c024f77e6c603fc9fbbc"
         )
     );
 }

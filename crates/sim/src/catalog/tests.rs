@@ -41,6 +41,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         effects: Default::default(),
         trigger_id: None,
         aims: false,
+        kept: false,
     }
 }
 
@@ -376,6 +377,7 @@ fn sound_rules() -> Rules {
         days_ratio: Rules::default_days_ratio(),
         risk_ratio: Rules::default_risk_ratio(),
         author_days: Rules::default_author_days(),
+        fact_years: Rules::default_fact_years(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -781,6 +783,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
         rows.rules = Some(Rules {
             risk_ratio: ratio,
             author_days: Rules::default_author_days(),
+            fact_years: Rules::default_fact_years(),
             ..sound_rules()
         });
         refusal(rows)
@@ -789,5 +792,19 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
     assert_eq!(
         [[0, 400], [101, 400], [25, 99]].map(with),
         ["the rules of the world: the bounds on a risk hold 100 %"; 3]
+    );
+}
+
+#[test]
+fn refuses_to_keep_facts_for_no_time() {
+    let mut rows = rows();
+    rows.rules = Some(Rules {
+        fact_years: 0,
+        ..sound_rules()
+    });
+
+    assert_eq!(
+        refusal(rows),
+        "the rules of the world: facts are kept for a year or more"
     );
 }

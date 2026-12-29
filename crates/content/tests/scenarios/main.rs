@@ -4,6 +4,7 @@
 
 mod aim;
 mod habit;
+mod past;
 mod risk;
 mod settings;
 mod speed;

@@ -190,6 +190,9 @@ pub struct ProfileEntry {
     /// For an act: whether it is aimed at someone.
     #[serde(default)]
     pub aims: bool,
+    /// For an act: whether each of its facts is kept for ever.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 /// An effect. Amounts are whole points and whole percents, by property name.
@@ -343,6 +346,9 @@ pub struct RulesEntry {
     /// Days during which whoever moved a place can still be blamed for it.
     #[serde(default = "Rules::default_author_days")]
     pub author_days: u32,
+    /// Years during which every fact is kept.
+    #[serde(default = "Rules::default_fact_years")]
+    pub fact_years: u16,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,

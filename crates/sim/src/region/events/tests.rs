@@ -55,6 +55,7 @@ fn lone_actor(acts: &[u64]) -> (Catalog, Region) {
     };
     let profile = |counter, parent: Option<u64>, trigger_id| Profile {
         aims: false,
+        kept: false,
         id: id(counter),
         name: format!("profile {counter}"),
         type_id: id(1),

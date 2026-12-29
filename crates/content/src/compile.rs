@@ -271,6 +271,7 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         days_ratio: entry.days_ratio,
         risk_ratio: entry.risk_ratio,
         author_days: entry.author_days,
+        fact_years: entry.fact_years,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
         day_factors: entry.day_factors.clone(),
@@ -374,6 +375,7 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 .map(|effect| book.effects.find(name, "effect", effect))
                 .collect::<Result<_, _>>()?,
             aims: entry.aims,
+            kept: entry.kept,
             trigger_id: entry
                 .trigger
                 .as_ref()

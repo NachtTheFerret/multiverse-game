@@ -22,6 +22,7 @@ mod gained;
 mod habit;
 mod outlook;
 mod pace;
+mod past;
 mod push;
 mod reading;
 mod resolve;
@@ -41,6 +42,7 @@ type Pending = (
 
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use outlook::{Outlook, ValueRead};
+pub use past::Total;
 pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use tags::{EffectiveTag, TagSource};
@@ -96,6 +98,9 @@ pub struct Region {
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
     effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
     facts: BTreeMap<Id<Fact>, Fact>,
+    // How often each act was done, for the years whose facts are no longer kept.
+    #[serde(default)]
+    totals: BTreeMap<past::Summed, u64>,
     // Acts whose triggers held at the last beat: they happen at the next.
     pending: Vec<Pending>,
     // Until when an act cannot happen again to an actor.
@@ -147,6 +152,7 @@ impl Region {
             values: BTreeMap::new(),
             effects: BTreeMap::new(),
             facts: BTreeMap::new(),
+            totals: BTreeMap::new(),
             pending: Vec::new(),
             waits: BTreeMap::new(),
             causes: BTreeMap::new(),
