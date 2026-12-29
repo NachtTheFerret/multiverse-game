@@ -80,7 +80,7 @@ impl Region {
         now: GameTime,
     ) -> Result<(), EntityError> {
         let headcount = self.members(id);
-        let Some(who) = who.filter(|who| who.members < headcount) else {
+        let Some(mut who) = who.filter(|who| who.members < headcount) else {
             return self.add_effect(catalog, id, effect, now);
         };
         self.entity(id)?;
@@ -107,11 +107,6 @@ impl Region {
             Some(start.after(duration))
         };
 
-        // How many the group has in each segment of the bar those given it are told by.
-        let sizes: BTreeMap<i8, u32> = who.of.map_or_else(BTreeMap::new, |of| {
-            let parts = self.parts(id, of);
-            parts.map(|(segment, part)| (segment, part.count)).collect()
-        });
         let had = self.effects.remove(&(id, effect));
         let mut kept = had.map_or_else(Vec::new, |had| {
             if had.packets.is_empty() {
@@ -128,14 +123,27 @@ impl Region {
                 had.packets
             }
         });
-        if let Some(of) = who.of {
-            for packet in kept.iter_mut().filter(|packet| packet.of != Some(of)) {
-                tell_apart(packet, of, &sizes);
+        // Once some are told by a temperament, all are, those given it now as well: a segment
+        // then never holds more of them than it has members.
+        let told = who
+            .of
+            .or_else(|| kept.iter().rev().find_map(|packet| packet.of));
+        let mut sizes = BTreeMap::new();
+        if let Some(of) = told {
+            let parts = self.parts(id, of);
+            sizes.extend(parts.map(|(segment, part)| (segment, part.count)));
+            tell_apart(&mut kept, of, &sizes);
+            if who.of.is_none() {
+                who.of = Some(of);
+                who.parts = shared_out(who.members, weights(&sizes));
             }
         }
-        let draw = |segment: i8, had: u64| draw((id, effect, now), segment, had, who.members);
+        // Counted on, so that putting it again the same day draws anew.
+        self.created += 1;
+        let drawn = self.created;
+        let draw = |segment: i8| draw((id, effect, now), segment, drawn);
         take_out(&mut kept, &who, &sizes, headcount, draw);
-        let mut new = Packet {
+        let new = Packet {
             members: who.members,
             since: now,
             until: end(now),
@@ -145,12 +153,6 @@ impl Region {
         if let Some(last) = kept.last_mut()
             && window(last.since) == window(now)
         {
-            // Told apart as the newest of them are.
-            if let Some(of) = last.of.filter(|_| new.of.is_none()) {
-                let sizes = self.parts(id, of);
-                let sizes = sizes.map(|(segment, part)| (segment, part.count));
-                tell_apart(&mut new, of, &sizes.collect());
-            }
             last.members += new.members;
             for (segment, count) in new.parts {
                 *last.parts.entry(segment).or_default() += count;
@@ -279,11 +281,30 @@ fn shared_out(members: u32, weights: Vec<(i8, u64)>) -> BTreeMap<i8, u32> {
     out
 }
 
-// Tells the members of a packet apart by the segments of a bar, as the group is spread on it.
-fn tell_apart(packet: &mut Packet, of: Id<Property>, sizes: &BTreeMap<i8, u32>) {
-    let weights = sizes.iter().map(|(&at, &size)| (at, u64::from(size)));
-    packet.parts = shared_out(packet.members, weights.collect());
-    packet.of = Some(of);
+fn weights(sizes: &BTreeMap<i8, u32>) -> Vec<(i8, u64)> {
+    let weight = |(&segment, &size): (&i8, &u32)| (segment, u64::from(size));
+    sizes.iter().map(weight).collect()
+}
+
+// Tells the members of the packets apart by the segments of a bar: those not told by it yet are
+// shared over the members of each segment the others have left.
+fn tell_apart(packets: &mut [Packet], of: Id<Property>, sizes: &BTreeMap<i8, u32>) {
+    let mut room = sizes.clone();
+    let take = |room: &mut BTreeMap<i8, u32>, parts: &BTreeMap<i8, u32>| {
+        for (segment, count) in parts {
+            if let Some(left) = room.get_mut(segment) {
+                *left = left.saturating_sub(*count);
+            }
+        }
+    };
+    for packet in packets.iter().filter(|packet| packet.of == Some(of)) {
+        take(&mut room, &packet.parts);
+    }
+    for packet in packets.iter_mut().filter(|packet| packet.of != Some(of)) {
+        packet.parts = shared_out(packet.members, weights(&room));
+        packet.of = Some(of);
+        take(&mut room, &packet.parts);
+    }
 }
 
 // Those given an effect anew leave the packets they were in: of those of each packet, as many
@@ -296,7 +317,7 @@ fn take_out(
     who: &Who,
     sizes: &BTreeMap<i8, u32>,
     headcount: u32,
-    draw: impl Fn(i8, u64) -> u64,
+    draw: impl Fn(i8) -> u64,
 ) {
     let leaving = |(before, after): (u64, u64), given: u32, among: u32, shift: u64| {
         let share =
@@ -306,11 +327,7 @@ fn take_out(
     if who.of.is_some() {
         for (&segment, &size) in sizes {
             let given = who.parts.get(&segment).copied().unwrap_or(0);
-            let had_it = packets
-                .iter()
-                .filter_map(|packet| packet.parts.get(&segment));
-            let shift =
-                draw(segment, had_it.map(|&had| u64::from(had)).sum()) % u64::from(size.max(1));
+            let shift = draw(segment) % u64::from(size.max(1));
             let mut before = 0;
             for packet in packets.iter_mut() {
                 let Some(had) = packet.parts.get_mut(&segment) else {
@@ -324,15 +341,12 @@ fn take_out(
             }
         }
     } else {
-        let had_it = packets.iter().map(|packet| u64::from(packet.members)).sum();
-        let shift = draw(0, had_it) % u64::from(headcount.max(1));
+        let shift = draw(0) % u64::from(headcount.max(1));
         let mut before = 0;
         for packet in packets.iter_mut() {
             let after = before + u64::from(packet.members);
             let out = leaving((before, after), who.members, headcount, shift);
-            let weights = packet.parts.iter().map(|(&at, &n)| (at, u64::from(n)));
             packet.members -= out;
-            packet.parts = shared_out(packet.members, weights.collect());
             before = after;
         }
     }
@@ -342,22 +356,15 @@ fn take_out(
     packets.retain(|packet| packet.members > 0);
 }
 
-// A number that looks drawn by chance and is the same at each replay: it changes with the day,
-// with how many had the effect and with how many are given it.
-fn draw(
-    (id, effect, now): (Id<Entity>, Id<Effect>, GameTime),
-    segment: i8,
-    had: u64,
-    given: u32,
-) -> u64 {
+// A number that looks drawn by chance and is the same at each replay.
+fn draw((id, effect, now): (Id<Entity>, Id<Effect>, GameTime), segment: i8, drawn: u64) -> u64 {
     let mut hash = Sha256::new();
     for part in [
         id.bits(),
         effect.bits(),
         now.seconds(),
         u64::from(segment.cast_unsigned()),
-        had,
-        u64::from(given),
+        drawn,
     ] {
         hash.update(part.to_le_bytes());
     }

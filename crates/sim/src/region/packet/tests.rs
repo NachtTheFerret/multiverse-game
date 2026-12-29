@@ -396,3 +396,51 @@ fn gathers_a_few_of_one_temperament_at_a_time() {
     let holders: u32 = packets(&region, group, BITTER).iter().sum();
     assert!((55..=72).contains(&holders), "{holders}");
 }
+
+#[test]
+fn gathers_those_given_it_one_by_one_the_same_day() {
+    let (mut region, catalog, group) = crowd(200);
+
+    for _ in 0..200 {
+        put(&mut region, &catalog, group, BITTER, 1, 0);
+    }
+
+    // By chance, 127.
+    let holders: u32 = packets(&region, group, BITTER).iter().sum();
+    assert!((117..=137).contains(&holders), "{holders}");
+}
+
+#[test]
+fn never_holds_more_of_a_temperament_than_it_has() {
+    let (mut region, catalog, group) = crowd(5);
+    let segments = BTreeMap::from([(2, 4)]);
+    region
+        .spread(&catalog, group, id(ANGER), &segments)
+        .expect("a group on a bar");
+    let told = |parts: &[(i8, u32)]| Who {
+        members: parts.iter().map(|&(_, count)| count).sum(),
+        of: Some(id(ANGER)),
+        parts: parts.iter().copied().collect(),
+    };
+    let mut give = |who, at| {
+        region
+            .put_on(&catalog, group, id(BITTER), Some(who), day(at))
+            .expect("a known effect");
+        let put = &region.effects[&(group, id(BITTER))];
+        for (segment, size) in [(0, 1), (2, 4)] {
+            let held = put.packets.iter().filter_map(|p| p.parts.get(&segment));
+            assert!(held.sum::<u32>() <= size, "{put:?}");
+        }
+    };
+
+    for at in 0..50 {
+        give(told(&[(2, 4)]), at * 4);
+        let drawn = Who {
+            members: 3,
+            of: None,
+            parts: BTreeMap::new(),
+        };
+        give(drawn, at * 4 + 1);
+        give(told(&[(0, 1), (2, 2)]), at * 4 + 2);
+    }
+}
