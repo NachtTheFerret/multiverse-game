@@ -156,16 +156,18 @@ struct Case {
     to: String,
     // Whether the years are a few days long and only one is kept.
     short: bool,
+    // Rules both sides are played with.
+    also: &'static str,
 }
 
 // The shared rows a case is played on.
 fn base(case: &Case) -> String {
+    let mut rules = String::from("resistance = 125");
     if case.short {
-        let rules = "resistance = 125\ndays_per_year = 5\nfact_years = 1";
-        BASE.replacen("resistance = 125", rules, 1)
-    } else {
-        BASE.to_owned()
+        rules.push_str("\ndays_per_year = 5\nfact_years = 1");
     }
+    rules.push_str(case.also);
+    BASE.replacen("resistance = 125", &rules, 1)
 }
 
 fn case(table: &'static str, field: &'static str, rows: &str, from: &str, to: &str) -> Case {
@@ -177,6 +179,7 @@ fn case(table: &'static str, field: &'static str, rows: &str, from: &str, to: &s
         from: from.to_owned(),
         to: to.to_owned(),
         short: false,
+        also: "",
     }
 }
 
@@ -568,6 +571,16 @@ fn cases() -> Vec<Case> {
         case("orbit", "days", "orbit = { around = \"district\", distance = 5, days = 4 }\n", "days = 4", "days = 8"),
         case("orbit", "angle", "orbit = { around = \"district\", distance = 5, angle = 10 }\n", "angle = 10", "angle = 20"),
         case("rules", "speed", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "speed = \"will\"", "speed = \"pace\""),
+        case("rules", "acceleration", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nacceleration = \"pace\""),
+        // A turn of days shows on a day-long way: it has to coast that long.
+        Case {
+            also: "\nacceleration = \"will\"\nturn = \"pace\"",
+            ..case("rules", "front_braking", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 200 }, pace = { base = 500000 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 4800 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nfront_braking = \"will\"")
+        },
+        Case {
+            also: "\nacceleration = \"will\"",
+            ..case("rules", "turn", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 200 }, pace = { base = 500000 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 4800 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nturn = \"pace\"")
+        },
         case("entity", "going", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "going = \"port\"\n", ""),
         case("way", "between", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\n[[way]]\nbetween = [\"district\", \"port\"]\nmetres = 3000\n[[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "between = [\"district\", \"port\"]", "between = [\"district\", \"one\"]"),
         case("way", "metres", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\n[[way]]\nbetween = [\"district\", \"port\"]\nmetres = 3000\n[[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "metres = 3000", "metres = 500000"),
@@ -732,6 +745,9 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("orbit", "angle"),
     // A trip under way keeps the date it arrives on.
     ("rules", "speed"),
+    ("rules", "acceleration"),
+    ("rules", "front_braking"),
+    ("rules", "turn"),
     ("entity", "going"),
     ("way", "between"),
     ("way", "metres"),

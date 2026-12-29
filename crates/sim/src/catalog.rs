@@ -586,6 +586,14 @@ impl Catalog {
             }) {
                 return Err(CatalogError::Rules("the speed of a trip is a number"));
             }
+            let handling = rules.handling;
+            let handled = [handling.acceleration, handling.front_braking, handling.turn];
+            if handled.into_iter().flatten().any(|property| {
+                let found = self.properties.get(&property);
+                found.is_none_or(|row| row.kind != PropertyKind::Number)
+            }) {
+                return Err(CatalogError::Rules("a traveller handles by numbers"));
+            }
             if rules.accepted_risk > 100 {
                 return Err(CatalogError::Rules("an accepted risk is a percent"));
             }

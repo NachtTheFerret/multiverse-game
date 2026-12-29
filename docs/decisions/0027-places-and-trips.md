@@ -215,3 +215,25 @@ flowchart TB
   enough for the whole crossing.
 - One that cannot move and is thrown out stays adrift until something can tow it.
 - No order reaches a traveller between two systems: it goes on through the void.
+
+## Thrust, coasting and braking
+
+A traveller with an acceleration pushes up to its speed, coasts with its thrust off, and brakes.
+It brakes with what it has in front, or turns round and brakes with its main thrust, whichever
+gets it there sooner. It turns round as it coasts, so the turn costs time only on a way too short
+to coast that long. The accelerations and the time to turn round are numbers of the traveller, named
+in `[rules]`, so that equipment, mass or side thrusters can set them later without touching a trip.
+Without an acceleration, it is at its speed at once, as before.
+
+```mermaid
+flowchart LR
+  push["1. Push"] --> coast["2. Coast, thrust off"]
+  coast --> which{"Which stops it sooner?"}
+  which -->|"front thrust"| brake["3. Brake"]
+  which -->|"turn round, main thrust"| flip["Turn as it coasts, then 3. Brake harder"]
+```
+
+A trip keeps the lengths of its phases. Its position follows the straight line or the legs of the
+way, behind by what pushing and braking cost. Two limits: where a zone moves, it is looked for at
+the date full speed would get there, and a way that has its own time (`seconds`) has no phase.
+Cruising, as a second mode with its own engine, comes next.

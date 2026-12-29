@@ -399,6 +399,17 @@ pub struct Wear {
     pub theme: Option<String>,
 }
 
+/// The numbers that say how a traveller handles. Without them, it is at its speed at once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Handling {
+    /// How fast it speeds up, in metres a second each second.
+    pub acceleration: Option<Id<Property>>,
+    /// How fast its front thrusters stop it, in the same unit. Without them, it turns round.
+    pub front_braking: Option<Id<Property>>,
+    /// The seconds it takes to turn round.
+    pub turn: Option<Id<Property>>,
+}
+
 /// The settings of the whole world that values follow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
@@ -411,6 +422,9 @@ pub struct Rules {
     /// nothing travels.
     #[serde(default)]
     pub speed_property_id: Option<Id<Property>>,
+    /// What a traveller accelerates, brakes and turns with.
+    #[serde(default)]
+    pub handling: Handling,
     /// The chance of harm in a day, in percent, a ship takes without being ordered to: past
     /// it, it goes round the zone.
     #[serde(default = "Rules::default_accepted_risk")]

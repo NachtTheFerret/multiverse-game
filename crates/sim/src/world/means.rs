@@ -9,7 +9,6 @@ use crate::catalog::records::{Property, Tag};
 use crate::id::{Id, RegionId};
 use crate::region::entity::Entity;
 use crate::region::path::distance;
-use crate::region::trip::duration;
 use crate::region::{EntityError, Position, Region};
 use crate::time::GameTime;
 
@@ -110,7 +109,7 @@ impl World {
         }
         let lasting = match means.seconds {
             Some(seconds) => seconds,
-            None => duration(metres, here.speed(catalog, traveller)?),
+            None => here.motion(catalog, traveller)?.plan(metres).0,
         };
         Ok((place, lasting))
     }

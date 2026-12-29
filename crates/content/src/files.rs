@@ -410,6 +410,13 @@ pub struct LinkEntry {
 pub struct RulesEntry {
     /// The name of the number that says how fast something travels, in kilometres an hour.
     pub speed: Option<String>,
+    /// The name of the number that says how fast it speeds up, in metres a second each second.
+    /// Without it, it is at its speed at once.
+    pub acceleration: Option<String>,
+    /// The same for what its front thrusters stop it with. Without them, it turns round.
+    pub front_braking: Option<String>,
+    /// The name of the number that says how many seconds it takes to turn round.
+    pub turn: Option<String>,
     /// The chance of harm in a day, in percent, a ship takes without being ordered to.
     #[serde(default = "Rules::default_accepted_risk")]
     pub accepted_risk: u8,

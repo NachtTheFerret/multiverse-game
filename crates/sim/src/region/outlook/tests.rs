@@ -88,6 +88,7 @@ fn catalog() -> Catalog {
         rules: Some(Rules {
             bar: Rules::default_bar(),
             speed_property_id: None,
+            handling: Default::default(),
             accepted_risk: 5,
             days_per_year: 364,
             levels: vec![points(16), points(46), points(71), points(89)],

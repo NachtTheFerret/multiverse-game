@@ -6,7 +6,6 @@ use crate::catalog::Catalog;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::region::path::distance;
-use crate::region::trip::duration;
 use crate::region::{EntityError, Position, Region, danger::draw};
 use crate::time::GameTime;
 
@@ -104,8 +103,8 @@ pub(super) fn drifting(
     traveller: Id<Entity>,
     metres: u64,
 ) -> u64 {
-    let speed = load.speed(catalog, traveller);
-    speed.map_or(LONGEST, |speed| duration(metres, speed).min(LONGEST))
+    let motion = load.motion(catalog, traveller);
+    motion.map_or(LONGEST, |motion| motion.plan(metres).0.min(LONGEST))
 }
 
 // The point reached after that share of the way, pushed off it by what was drawn.
