@@ -322,3 +322,27 @@ async fn keeps_what_a_database_held_before_versions_as_the_first(pool: PgPool) {
     assert_eq!(versions.len(), 2);
     assert_eq!(Catalog::new(versions[0].0.clone()).expect("sound"), before);
 }
+
+// What remembers a removed row must never meet another under its identifier.
+#[sqlx::test(migrations = false)]
+async fn gives_a_name_put_back_the_identifier_it_had(pool: PgPool) {
+    ready(&pool).await;
+    let id_of = |catalog: &Catalog| catalog.profiles().find(|p| p.name == "Nain").map(|p| p.id);
+    import(&pool, &trial_with(EXTRA), false, None)
+        .await
+        .expect("one more");
+    let first = id_of(&load_catalog(&pool).await.expect("stored"));
+    import(&pool, &trial(), true, None).await.expect("removed");
+    let other = EXTRA.replace("Nain", "Geant");
+    import(&pool, &trial_with(&other), false, None)
+        .await
+        .expect("another");
+
+    import(&pool, &trial_with(EXTRA), false, None)
+        .await
+        .expect("put back");
+
+    let again = id_of(&load_catalog(&pool).await.expect("stored"));
+    assert!(first.is_some());
+    assert_eq!(again, first);
+}
