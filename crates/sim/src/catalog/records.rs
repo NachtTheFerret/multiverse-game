@@ -306,6 +306,17 @@ pub enum Scope {
     Container,
 }
 
+/// How the strength of a bar that is a source grows with its value.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Response {
+    /// By whole levels: it jumps where a segment starts.
+    #[default]
+    Steps,
+    /// Little by little: a whole level in the middle of each segment, a straight line between.
+    Gradual,
+}
+
 /// One property pushing another, day after day.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
@@ -325,6 +336,9 @@ pub struct Link {
     pub scope: Scope,
     /// Whether the pushed entity then stops copying this value from where it lives.
     pub replaces_copy: bool,
+    /// How a bar it reads weighs: by steps or little by little. A number is always gradual.
+    #[serde(default)]
+    pub response: Response,
     /// How its push changes as it goes on; none keeps it as it is for ever.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wear: Option<Wear>,

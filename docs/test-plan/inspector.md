@@ -22,3 +22,4 @@
 | B | A wider bar and a fifth level written in the files are followed | covered | `scenarios/step_2.rs`, `catalog/tests.rs` |
 | N | A link that only worsens one way does not amplify the other | covered | `scenarios/wear.rs` |
 | N | A second bite only raises the degree and keeps the first biter | covered | `region/events/tests.rs` |
+| N | A gradual link rises little by little between levels | covered | `region/push/tests.rs`, settings |

@@ -257,6 +257,13 @@ fn wear_cases() -> Vec<Case> {
     let rules = |line: &str| format!("resistance = 125\n{line}");
     vec![
         case("link", "days", &worn, "days = 5", "days = 20"),
+        case(
+            "link",
+            "response",
+            &format!("{LINK}response = \"steps\"\n"),
+            "response = \"steps\"",
+            "response = \"gradual\"",
+        ),
         case("link", "lasting", &worn, "lasting = 40", "lasting = 60"),
         case(
             "link",

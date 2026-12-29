@@ -186,6 +186,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             scope: read(row.try_get("scope")?)?,
             replaces_copy: row.try_get("replaces_copy")?,
             wear: row.try_get::<Option<Json<Wear>>, _>("wear")?.map(|it| it.0),
+            response: read(row.try_get("response")?)?,
         });
     }
     for row in sqlx::query("SELECT * FROM trigger ORDER BY id")

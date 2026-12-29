@@ -63,6 +63,7 @@ fn catalog() -> Catalog {
         coefficient: points(number.cast_signed()),
         scope,
         replaces_copy: false,
+        response: Default::default(),
         wear: None,
     });
     // Takes away the property that gives the intensity, once gained.

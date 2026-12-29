@@ -6,7 +6,7 @@ use super::reading::{Crowd, Reading};
 use super::wear;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
-use crate::catalog::records::{Link, Property, PropertyKind, Rules, Scope};
+use crate::catalog::records::{Link, Property, PropertyKind, Response, Rules, Scope};
 use crate::id::Id;
 use crate::value::Value;
 
@@ -58,7 +58,8 @@ impl Region {
             let mut sources = Vec::new();
             let mut total = 0;
             for id in reading.sources(entity, link)? {
-                let intensity = reading.weight(rules, id, link.intensity_property_id)?;
+                let intensity =
+                    reading.weight(rules, id, link.intensity_property_id, link.response)?;
                 total += intensity;
                 sources.push(Source { id, intensity });
             }
@@ -112,12 +113,13 @@ impl<'a> Reading<'a> {
         };
         for link in catalog.links_changing(property) {
             let (total, count) = match link.scope {
-                Scope::Contacts => self.around(rules, entity, link.intensity_property_id)?,
-                Scope::Container => self.within(rules, entity.id, link.intensity_property_id)?,
+                Scope::Contacts => self.around(rules, entity, link)?,
+                Scope::Container => self.within(rules, entity.id, link)?,
                 Scope::Itself | Scope::Contents => {
                     let mut crowd = (0, 0);
                     for id in self.sources(entity, link)? {
-                        crowd.0 += self.weight(rules, id, link.intensity_property_id)?;
+                        crowd.0 +=
+                            self.weight(rules, id, link.intensity_property_id, link.response)?;
                         crowd.1 += 1;
                     }
                     crowd
@@ -142,11 +144,12 @@ impl<'a> Reading<'a> {
         rules: &Rules,
         ids: &[Id<Entity>],
         property: Id<Property>,
+        response: Response,
     ) -> Result<Crowd, EntityError> {
         let mut crowd = (0, 0);
         for &id in ids {
             if self.has(id, property)? {
-                crowd.0 += self.weight(rules, id, property)?;
+                crowd.0 += self.weight(rules, id, property, response)?;
                 crowd.1 += 1;
             }
         }
@@ -158,22 +161,23 @@ impl<'a> Reading<'a> {
         &mut self,
         rules: &Rules,
         entity: &Entity,
-        property: Id<Property>,
+        link: &Link,
     ) -> Result<Crowd, EntityError> {
+        let (property, response) = (link.intensity_property_id, link.response);
         let Some(place) = entity.located_in_id else {
             return Ok((0, 0));
         };
-        let mut crowd = match self.places.get(&(place, property)) {
+        let mut crowd = match self.places.get(&(place, property, response)) {
             Some(&crowd) => crowd,
             None => {
                 let there = self.at.get(&place).cloned().unwrap_or_default();
-                let crowd = self.crowd(rules, &there, property)?;
-                self.places.insert((place, property), crowd);
+                let crowd = self.crowd(rules, &there, property, response)?;
+                self.places.insert((place, property, response), crowd);
                 crowd
             }
         };
         if self.has(entity.id, property)? {
-            crowd.0 -= self.weight(rules, entity.id, property)?;
+            crowd.0 -= self.weight(rules, entity.id, property, response)?;
             crowd.1 -= 1;
         }
         Ok(crowd)
@@ -183,14 +187,15 @@ impl<'a> Reading<'a> {
         &mut self,
         rules: &Rules,
         container: Id<Entity>,
-        property: Id<Property>,
+        link: &Link,
     ) -> Result<Crowd, EntityError> {
-        if let Some(&crowd) = self.guests.get(&(container, property)) {
+        let (property, response) = (link.intensity_property_id, link.response);
+        if let Some(&crowd) = self.guests.get(&(container, property, response)) {
             return Ok(crowd);
         }
         let there = self.inside.get(&container).cloned().unwrap_or_default();
-        let crowd = self.crowd(rules, &there, property)?;
-        self.guests.insert((container, property), crowd);
+        let crowd = self.crowd(rules, &there, property, response)?;
+        self.guests.insert((container, property, response), crowd);
         Ok(crowd)
     }
 
@@ -233,12 +238,13 @@ impl<'a> Reading<'a> {
         }
     }
 
-    // A bar weighs its level, a number how many times the reference it is; capped either way.
+    // A bar weighs its level, whole or in part, a number how many times the reference it is; capped either way.
     fn weight(
         &mut self,
         rules: &Rules,
         id: Id<Entity>,
         property: Id<Property>,
+        response: Response,
     ) -> Result<i64, EntityError> {
         let row = self
             .catalog
@@ -247,7 +253,10 @@ impl<'a> Reading<'a> {
         let value = self.found(id, property)?.value;
         let weight = match row.kind {
             PropertyKind::Number => times(value, row.reference),
-            PropertyKind::Bar | PropertyKind::SlowBar => level(rules, value) * ONE,
+            PropertyKind::Bar | PropertyKind::SlowBar => match response {
+                Response::Steps => level(rules, value) * ONE,
+                Response::Gradual => gradual_level(rules, value),
+            },
         };
         let most = i64::from(rules.max_intensity) * ONE;
         Ok(weight.clamp(-most, most))
@@ -299,6 +308,35 @@ fn level(rules: &Rules, value: Value) -> i64 {
         .count();
     let passed = i64::try_from(passed).expect("a few levels");
     passed * value.thousandths().signum()
+}
+
+// The level of a bar value in thousandths, when it rises little by little: nothing at zero,
+// one in the middle of the first segment, two in the middle of the second, and so on.
+fn gradual_level(rules: &Rules, value: Value) -> i64 {
+    let size = value.thousandths().abs();
+    let [low, high] = rules.bar;
+    let side = if value < Value::ZERO { low } else { high };
+    let end = side.thousandths().abs();
+    // A segment runs from its level to the next one, the last to the end of the bar.
+    let ends = rules.levels.iter().skip(1).map(|level| level.thousandths());
+    // A level past the end of the bar is never reached; the segment the bar cuts short has its
+    // middle within the bar.
+    let middles = rules
+        .levels
+        .iter()
+        .map(|level| level.thousandths())
+        .take_while(|&start| start <= end)
+        .zip(ends.chain([end]))
+        .map(|(start, next)| i64::midpoint(start, next.min(end)));
+    let mut below = (0, 0);
+    for (level, middle) in (1..).zip(middles) {
+        if size < middle {
+            let part = (size - below.1) * ONE / (middle - below.1);
+            return (below.0 * ONE + part) * value.thousandths().signum();
+        }
+        below = (level, middle);
+    }
+    below.0 * ONE * value.thousandths().signum()
 }
 
 // The reaction written for the segment a bar value is in.
