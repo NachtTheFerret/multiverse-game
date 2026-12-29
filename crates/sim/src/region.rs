@@ -34,6 +34,7 @@ mod resolve;
 mod split;
 mod swing;
 mod tags;
+mod trip;
 mod wear;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
@@ -55,6 +56,7 @@ pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use split::Camps;
 pub use tags::{EffectiveTag, TagSource};
+pub use trip::Trip;
 
 /// Why a change or a question about an entity was refused. Nothing changes then.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -106,6 +108,15 @@ pub enum EntityError {
     /// Nothing lives in, or is at, what no longer exists.
     #[error("{0:?} no longer exists")]
     Ended(Id<Entity>),
+    /// Already on the way somewhere.
+    #[error("{0:?} is on its way somewhere")]
+    Travelling(Id<Entity>),
+    /// Already at the destination.
+    #[error("{0:?} is already there")]
+    AlreadyThere(Id<Entity>),
+    /// Nothing gives it a speed.
+    #[error("{0:?} has no speed to travel at")]
+    CannotTravel(Id<Entity>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -167,6 +178,9 @@ pub struct Region {
     // The bodies that turn around another, or stay beside it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     orbits: BTreeMap<Id<Entity>, orbit::Orbit>,
+    // Who is on the way somewhere.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    trips: BTreeMap<Id<Entity>, trip::Trip>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -215,6 +229,7 @@ impl Region {
             habits: BTreeMap::new(),
             act_habits: BTreeMap::new(),
             orbits: BTreeMap::new(),
+            trips: BTreeMap::new(),
             saved: false,
         }
     }
@@ -313,6 +328,7 @@ impl Region {
         id: Id<Entity>,
         place: Option<Id<Entity>>,
     ) -> Result<(), EntityError> {
+        self.check_still(id)?;
         self.check_within(Within::Location, id, place)?;
         // Without an orbit its position is counted from where it is: that must not come back.
         if let Some(place) = place
@@ -492,7 +508,13 @@ impl Region {
             if current == id {
                 return Err(EntityError::InsideItself(id));
             }
-            next = within.of(self.entity(current)?);
+            // What is under way will be where it is going: no loop through there either.
+            let going = self.trips.get(&current);
+            let going = going.filter(|_| matches!(within, Within::Location));
+            next = match going {
+                Some(trip) => Some(trip.to_id),
+                None => within.of(self.entity(current)?),
+            };
         }
         Ok(())
     }

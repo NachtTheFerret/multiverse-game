@@ -579,6 +579,13 @@ impl Catalog {
                     "the resistance must be past the bounds of a bar",
                 ));
             }
+            let speed = rules.speed_property_id;
+            if speed.is_some_and(|speed| {
+                let found = self.properties.get(&speed);
+                found.is_none_or(|row| row.kind != PropertyKind::Number)
+            }) {
+                return Err(CatalogError::Rules("the speed of a trip is a number"));
+            }
             if rules.days_per_year == 0 {
                 return Err(CatalogError::Rules("a year has a day or more"));
             }

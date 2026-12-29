@@ -104,6 +104,18 @@ properties = [
     "Piété",
     "Colère",
 ]
+# How fast something travels, in kilometres an hour.
+[[property]]
+name = "Vitesse"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000000000
+speed = 1000000000
+
+[[profile_type]]
+name = "vaisseau"
+properties = ["Contact", "Vitesse"]
 [[profile_type]]
 name = "lieu"
 # The usual value of those who live there, and what the place itself is like.
@@ -169,6 +181,11 @@ tags = [{ tag = "officiant" }]
 name = "Lieu"
 type = "lieu"
 values = { "Contact" = { base = 100 } }
+
+[[profile]]
+name = "Navette"
+type = "vaisseau"
+values = { "Contact" = { base = 100 }, "Vitesse" = { base = 500000 } }
 
 [[profile]]
 name = "Quartier"
@@ -324,6 +341,7 @@ add = { "Agilité" = 4 }
 percent = { "Agilité" = 10 }
 
 [rules]
+speed = "Vitesse"
 levels = [16, 46, 71, 89]
 resistance = 125
 reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]

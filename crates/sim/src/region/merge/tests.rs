@@ -46,6 +46,7 @@ fn bar(counter: u64) -> Property {
 fn catalog_with(change: impl FnOnce(&mut Rules)) -> Catalog {
     let mut rules = Rules {
         bar: Rules::default_bar(),
+        speed_property_id: None,
         days_per_year: 364,
         levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),

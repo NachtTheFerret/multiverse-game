@@ -97,6 +97,15 @@ pub fn populate(
             .map_err(|source| refused(entry, source))?;
     }
     group(&mut draft, catalog, &new, &ids)?;
+    // Trips come last: how fast one goes may depend on all the rest.
+    for &(entry, id) in &new {
+        let Some(to) = find(entry, &entry.going)? else {
+            continue;
+        };
+        draft
+            .set_out(catalog, id, to, now)
+            .map_err(|source| refused(entry, source))?;
+    }
     let added = new.len();
     if added > 0 {
         *region = draft;

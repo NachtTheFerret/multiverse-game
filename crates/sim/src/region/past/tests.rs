@@ -16,6 +16,7 @@ fn catalog() -> Catalog {
     let points = |points| Value::from_points(points).expect("small");
     let rules = Rules {
         bar: Rules::default_bar(),
+        speed_property_id: None,
         days_per_year: 1,
         levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),

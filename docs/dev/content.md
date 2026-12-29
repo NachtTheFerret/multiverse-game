@@ -48,6 +48,11 @@ spreads it half as much again and a library at 50 by half. Each type of place gi
 profile, an effect can change it for a time, and `max_intensity` references is the most counted.
 A place without the number, or a link that names none, lets the push through in full.
 
+## Trips
+
+An entity with `going` (the name of a place) has set out for it when it enters the world. It
+needs a speed: `speed` in `[rules]` names the number that gives it, in kilometres an hour.
+
 ## Orbits
 
 A body with `orbit` turns around another, which may itself turn: a moon follows its planet.

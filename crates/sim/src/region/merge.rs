@@ -38,6 +38,10 @@ impl Region {
         };
         let mut kin: BTreeMap<Kin, Vec<Id<Entity>>> = BTreeMap::new();
         for (&id, group) in &self.groups {
+            // On the way, a group is nowhere: it makes one with nothing.
+            if self.trips.contains_key(&id) {
+                continue;
+            }
             let entity = self.entity(id)?;
             let bits = |other: Option<Id<Entity>>| other.map_or(u64::MAX, Id::bits);
             let key = [
@@ -204,6 +208,11 @@ impl Region {
         for group in self.groups.values_mut() {
             if group.parent_id == Some(goes) {
                 group.parent_id = Some(stays);
+            }
+        }
+        for trip in self.trips.values_mut() {
+            if trip.to_id == goes {
+                trip.to_id = stays;
             }
         }
         for entity in self.entities.values_mut() {

@@ -246,7 +246,7 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
     })
 }
 
-fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
+fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
     let value = |number| points("rules", number);
     let [lowest, highest] = entry.bar;
     Ok(Rules {
@@ -257,6 +257,11 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
             .map(|&at| value(at))
             .collect::<Result<_, _>>()?,
         days_per_year: entry.days_per_year,
+        speed_property_id: entry
+            .speed
+            .as_ref()
+            .map(|name| book.properties.find("rules", "property", name))
+            .transpose()?,
         resistance: value(entry.resistance)?,
         // A percent is ten thousandths.
         reactions: entry
@@ -401,7 +406,7 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
         return Err(ContentError::TwiceRules);
     }
     if let Some(entry) = &file.rules {
-        rows.rules = Some(rules(entry)?);
+        rows.rules = Some(rules(entry, book)?);
     }
     Ok(Catalog::new(rows)?)
 }

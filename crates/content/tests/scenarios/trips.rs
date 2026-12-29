@@ -1,0 +1,379 @@
+//! Ships go from place to place: nothing changes place without a trip.
+
+use content::compile::{IdBook, compile};
+use content::parse;
+use content::world::populate;
+use sim::catalog::Catalog;
+use sim::catalog::records::Property;
+use sim::id::{Id, RegionId};
+use sim::photo::{load, take};
+use sim::region::entity::Entity;
+use sim::region::{EntityError, Region};
+use sim::time::{GameTime, SECONDS_PER_DAY};
+use sim::value::Value;
+use sim::world::World;
+
+const WORLD: &str = r#"
+[rules]
+speed = "speed"
+sorting_days = 1
+levels = [16, 46, 71, 89]
+resistance = 125
+reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
+max_intensity = 4
+max_sensitivity = 2
+
+[[property]]
+name = "speed"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000000
+speed = 1000000
+
+[[property]]
+name = "anger"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+splits_groups = true
+
+[[profile_type]]
+name = "place"
+properties = []
+[[profile_type]]
+name = "ship"
+properties = ["speed", "anger"]
+[[profile]]
+name = "place"
+type = "place"
+[[profile]]
+name = "ship"
+type = "ship"
+values = { speed = { base = 1000 } }
+
+# Two ports 240 000 km apart, and a planet that turns, 100 000 km from the star.
+[[entity]]
+name = "star"
+profile = "place"
+[[entity]]
+name = "west"
+profile = "place"
+orbit = { around = "star", distance = 120000, angle = 180 }
+[[entity]]
+name = "east"
+profile = "place"
+orbit = { around = "star", distance = 120000 }
+[[entity]]
+name = "planet"
+profile = "place"
+orbit = { around = "star", distance = 100000, days = 40 }
+[[entity]]
+name = "ship"
+profile = "ship"
+location = "west"
+[[entity]]
+name = "sailor"
+profile = "place"
+location = "ship"
+"#;
+
+struct Played {
+    catalog: Catalog,
+    region: Region,
+}
+
+impl Played {
+    fn new() -> Self {
+        Self::with("")
+    }
+
+    fn with(more: &str) -> Self {
+        let file = parse(&[&world(), more].concat()).expect("well written");
+        let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+        let mut region = Region::new(RegionId::default(), GameTime::START);
+        populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+        Self { catalog, region }
+    }
+
+    fn id(&self, name: &str) -> Id<Entity> {
+        let mut all = self.region.entities();
+        let found = all.find(|entity| entity.name.as_deref() == Some(name));
+        found.expect("a named entity").id
+    }
+
+    fn speed(&self) -> Id<Property> {
+        let mut all = self.catalog.properties();
+        all.find(|row| row.name == "speed").expect("a speed").id
+    }
+
+    fn send(&mut self, who: &str, to: &str, day: u64) -> Result<u64, EntityError> {
+        let (who, to) = (self.id(who), self.id(to));
+        let now = date(day);
+        let arrives = self.region.set_out(&self.catalog, who, to, now)?;
+        Ok(arrives.seconds() - now.seconds())
+    }
+
+    fn beat(&mut self, day: u64) {
+        let now = date(day);
+        self.region
+            .beat(&self.catalog, now, 1)
+            .expect("a sound region");
+    }
+
+    fn place_of(&self, name: &str) -> Option<Id<Entity>> {
+        let found = self.region.entity(self.id(name)).expect("known");
+        found.located_in_id
+    }
+
+    fn x(&self, name: &str, seconds: u64) -> i64 {
+        let at = GameTime::from_seconds(seconds);
+        let found = self.region.position(self.id(name), at);
+        found.expect("known").x
+    }
+}
+
+fn world() -> String {
+    WORLD.to_owned()
+}
+
+// The straight line from the start to where the planet then is, over the time taken.
+fn assert_flies_at(played: &Played, lasts: u64, speed: u64) {
+    let ship = played.id("ship");
+    let trip = played.region.trip(ship).expect("under way");
+    let square = |a: i64, b: i64| u128::from(a.abs_diff(b)).pow(2);
+    let metres = (square(trip.from.x, trip.toward.x) + square(trip.from.y, trip.toward.y)).isqrt();
+    let flown = u64::try_from(metres * 3_600).expect("short") / lasts;
+    let wanted = speed * 1_000;
+    assert!(flown <= wanted && flown > wanted - wanted / 100, "{flown}");
+}
+
+fn date(day: u64) -> GameTime {
+    GameTime::from_seconds(day * SECONDS_PER_DAY)
+}
+
+// 240 000 km at 1 000 km/h: ten days.
+const CROSSING: u64 = 10 * SECONDS_PER_DAY;
+
+#[test]
+fn takes_the_time_its_speed_needs_and_carries_who_is_aboard() {
+    let mut played = Played::new();
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+    let halfway = CROSSING / 2;
+
+    assert_eq!(lasts, CROSSING);
+    assert_eq!(played.place_of("ship"), None);
+    assert_eq!(played.x("ship", halfway), 0);
+    assert_eq!(played.x("sailor", halfway), 0);
+    assert_eq!(played.place_of("sailor"), Some(played.id("ship")));
+}
+
+#[test]
+fn arrives_on_the_day_it_is_due_and_goes_back() {
+    let mut played = Played::new();
+    played.send("ship", "east", 0).expect("a free way");
+
+    played.beat(9);
+    assert_eq!(played.place_of("ship"), None);
+    played.beat(10);
+    assert_eq!(played.place_of("ship"), Some(played.id("east")));
+    assert_eq!(played.send("ship", "west", 10), Ok(CROSSING));
+    played.beat(20);
+    assert_eq!(played.place_of("ship"), Some(played.id("west")));
+}
+
+#[test]
+fn aims_where_a_moving_destination_will_be() {
+    let mut played = Played::new();
+
+    let lasts = played.send("ship", "planet", 0).expect("a free way");
+
+    assert_flies_at(&played, lasts, 1_000);
+}
+
+// The planet goes some 650 km/h: a slower ship meets it all the same, at its own speed.
+#[test]
+fn meets_a_destination_faster_than_itself() {
+    let mut played = Played::new();
+    let (ship, speed) = (played.id("ship"), played.speed());
+    let slow = Value::from_points(200).expect("small");
+    played
+        .region
+        .set_own_base(&played.catalog, ship, speed, slow)
+        .expect("within the limits");
+
+    let lasts = played.send("ship", "planet", 0).expect("a free way");
+
+    assert_flies_at(&played, lasts, 200);
+}
+
+#[test]
+fn stays_with_its_destination_between_arrival_and_beat() {
+    let mut played = Played::new();
+    let lasts = played.send("ship", "planet", 0).expect("a free way");
+
+    let later = lasts + 3_600;
+
+    assert_eq!(played.x("ship", later), played.x("planet", later));
+}
+
+#[test]
+fn refuses_two_ships_going_into_each_other() {
+    let mut played =
+        Played::with("[[entity]]\nname = \"other\"\nprofile = \"ship\"\nlocation = \"east\"\n");
+    let other = played.id("other");
+    played.send("ship", "other", 0).expect("a free way");
+
+    assert_eq!(
+        played.send("other", "ship", 0),
+        Err(EntityError::InsideItself(other))
+    );
+    let ship = played.id("ship");
+    assert_eq!(
+        played.region.set_location(other, Some(ship)),
+        Err(EntityError::InsideItself(other))
+    );
+}
+
+// Two crews alike, living at one place: on the way, they stay two, and one divided stays one.
+#[test]
+fn neither_merges_nor_splits_a_group_on_the_way() {
+    let crew = |name: &str| {
+        format!(
+            "[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nhome = \"star\"\n\
+             location = \"west\"\ngoing = \"east\"\nheadcount = 10\n"
+        )
+    };
+    let divided = "[[entity]]\nname = \"torn\"\nprofile = \"ship\"\nlocation = \"west\"\n\
+         going = \"east\"\nheadcount = 100\nspread = { anger = { \"-2\" = 40, \"2\" = 40 } }\n";
+    let mut played = Played::with(&[crew("first"), crew("second"), divided.to_owned()].concat());
+    let count = |played: &Played| played.region.entities().count();
+    let before = count(&played);
+    let crews = [played.id("first"), played.id("second")];
+
+    for day in 1..10 {
+        played.beat(day);
+    }
+    assert_eq!(count(&played), before);
+    // Arrived, the two crews make one.
+    for day in 10..400 {
+        played.beat(day);
+    }
+    let ended = |id| played.region.entity(id).expect("known").ended_at.is_some();
+    assert_eq!(crews.map(ended).iter().filter(|&&gone| gone).count(), 1);
+}
+
+#[test]
+fn keeps_a_trip_through_a_photo() {
+    let file = parse(&world()).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut world = World::new(1);
+    let region = world.region_mut(RegionId::default());
+    populate(&file, &catalog, region, GameTime::START).expect("a sound world");
+    let ship = region
+        .entities()
+        .find(|e| e.name.as_deref() == Some("ship"));
+    let (ship, to) = {
+        let ship = ship.expect("a ship").id;
+        let east = region
+            .entities()
+            .find(|e| e.name.as_deref() == Some("east"));
+        (ship, east.expect("a port").id)
+    };
+    region
+        .set_out(&catalog, ship, to, GameTime::START)
+        .expect("a free way");
+    let trip = region.trip(ship).copied();
+
+    let loaded = load(&take(&world)).expect("a photo");
+
+    let kept = loaded.region(RegionId::default()).expect("the region");
+    assert_eq!(kept.trip(ship).copied(), trip);
+}
+
+#[test]
+fn replays_the_same_trip() {
+    let mut first = Played::new();
+    let mut second = Played::new();
+
+    assert_eq!(
+        first.send("ship", "planet", 0),
+        second.send("ship", "planet", 0)
+    );
+    let ship = first.id("ship");
+    assert_eq!(first.region.trip(ship), second.region.trip(ship));
+}
+
+#[test]
+fn refuses_what_cannot_set_out_and_moving_what_is_under_way() {
+    let mut played = Played::new();
+    let (ship, west) = (played.id("ship"), played.id("west"));
+    let sailor = played.id("sailor");
+
+    assert_eq!(
+        played.send("ship", "west", 0),
+        Err(EntityError::AlreadyThere(ship))
+    );
+    assert_eq!(
+        played.send("ship", "sailor", 0),
+        Err(EntityError::InsideItself(ship))
+    );
+    assert_eq!(
+        played.send("sailor", "east", 0),
+        Err(EntityError::CannotTravel(sailor))
+    );
+    played.send("ship", "east", 0).expect("a free way");
+    assert_eq!(
+        played.send("ship", "west", 1),
+        Err(EntityError::Travelling(ship))
+    );
+    assert_eq!(
+        played.region.set_location(ship, Some(west)),
+        Err(EntityError::Travelling(ship))
+    );
+    assert_eq!(
+        played.region.set_orbit(ship, None),
+        Err(EntityError::Travelling(ship))
+    );
+}
+
+#[test]
+fn follows_the_group_that_stays_when_its_destination_merges() {
+    let one = |name: &str, more: &str| {
+        format!("[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"east\"\n{more}")
+    };
+    let fleets = ["first", "second"].map(|name| one(name, "headcount = 10\n"));
+    let scout = |name: &str, to: &str| {
+        format!(
+            "[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"west\"\ngoing = \"{to}\"\n"
+        )
+    };
+    let scouts = [scout("one", "first"), scout("two", "second")];
+    let mut played = Played::with(&[fleets.concat(), scouts.concat()].concat());
+
+    played.beat(1);
+    played.beat(30);
+
+    let there = [played.place_of("one"), played.place_of("two")];
+    assert_eq!(there[0], there[1]);
+    let stays = there[0].expect("arrived");
+    assert_eq!(played.region.entity(stays).expect("known").ended_at, None);
+}
+
+// With an orbit, only its place says where the station is: that must not loop either.
+#[test]
+fn refuses_to_put_a_station_aboard_the_ship_heading_to_it() {
+    let mut played = Played::with(
+        "[[entity]]\nname = \"station\"\nprofile = \"place\"\norbit = { around = \"star\", distance = 130000 }\n",
+    );
+    let (station, ship) = (played.id("station"), played.id("ship"));
+    played.send("ship", "station", 0).expect("a free way");
+
+    assert_eq!(
+        played.region.set_location(station, Some(ship)),
+        Err(EntityError::InsideItself(station))
+    );
+}

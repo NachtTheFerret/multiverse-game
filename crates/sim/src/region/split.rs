@@ -75,6 +75,10 @@ impl Region {
         // Found first: a group born today is not looked at before the next check.
         let groups: Vec<_> = self.groups.keys().copied().collect();
         for id in groups {
+            // A group on the way stays whole until it arrives.
+            if self.trips.contains_key(&id) {
+                continue;
+            }
             if let Some(camp) = self.camp(catalog, rules, id) {
                 self.split(catalog, id, &camp, now);
             }

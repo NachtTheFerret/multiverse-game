@@ -407,6 +407,10 @@ pub struct Rules {
     pub bar: [Value; 2],
     /// Where each level of a bar starts, on either side of zero, in order.
     pub levels: Vec<Value>,
+    /// The number that says how fast something travels, in kilometres an hour. Without it,
+    /// nothing travels.
+    #[serde(default)]
+    pub speed_property_id: Option<Id<Property>>,
     /// Days in one year of game time.
     #[serde(default = "Rules::default_days_per_year")]
     pub days_per_year: u16,

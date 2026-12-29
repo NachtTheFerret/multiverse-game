@@ -106,3 +106,10 @@ name = "Station d'essai"
 profile = "Station"
 location = "Système d'essai"
 orbit = { around = "Soleil d'essai", distance = 250000000, angle = 200 }
+
+# A shuttle that left the station for the planet when the world was born.
+[[entity]]
+name = "Navette d'essai"
+profile = "Navette"
+location = "Station d'essai"
+going = "Planète d'essai"

@@ -13,6 +13,7 @@ fn points(number: i64) -> Value {
 fn rules() -> Rules {
     Rules {
         bar: Rules::default_bar(),
+        speed_property_id: None,
         days_per_year: 364,
         levels: [16, 46, 71, 89].map(points).to_vec(),
         resistance: points(125),
