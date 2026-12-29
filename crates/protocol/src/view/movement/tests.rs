@@ -462,6 +462,8 @@ fn shows_how_a_group_differs_and_what_only_a_part_of_it_has() {
     let anger = &shown.bars[0];
     let counts: Vec<_> = anger.temperaments.iter().map(|each| each.count).collect();
     assert_eq!((counts, anger.segments.iter().sum()), (vec![160, 40], 200));
+    let split = anger.split.as_ref().expect("a world that splits groups");
+    assert_eq!((split.needed, split.below, split.full), (50, 0, false));
     let [ward] = &shown.partial_effects[..] else {
         panic!("{:?}", shown.partial_effects);
     };

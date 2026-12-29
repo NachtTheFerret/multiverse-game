@@ -108,4 +108,6 @@ test("shows how the members of a group differ on a bar", async ({ page }) => {
   await expect(page.getByRole("img", { name: /^Colère, membres par segment/ })).toBeVisible();
   const why = page.getByRole("complementary");
   await expect(why.getByRole("heading", { name: /^Tempéraments/ })).toBeVisible();
+  await expect(why.getByRole("heading", { name: "Scission" })).toBeVisible();
+  await expect(why.getByText(/^Non : .*sous −45/)).toBeVisible();
 });

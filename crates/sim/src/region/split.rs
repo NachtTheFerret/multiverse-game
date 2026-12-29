@@ -11,6 +11,7 @@ use crate::catalog::records::{Property, PropertyKind, Rules};
 use crate::id::Id;
 use crate::region::entity::{Entity, EntityEffect};
 use crate::time::{GameTime, SECONDS_PER_DAY};
+use crate::value::Value;
 
 // Writes again under another entity the rows kept for one.
 fn copy_rows<K: Ord, V: Clone>(
@@ -33,6 +34,28 @@ struct Camp {
     members: u32,
 }
 
+/// Where the members of a group stand on a bar, against what splits it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Camps {
+    /// How many are far below.
+    pub below: u32,
+    /// How many are far above.
+    pub above: u32,
+    /// How many it takes on each side.
+    pub needed: u32,
+    /// The value they are past, on either side.
+    pub bound: Value,
+    /// Whether their place already has as many groups as the world allows.
+    pub full: bool,
+}
+
+impl Camps {
+    /// Whether the group splits over this bar at the next check.
+    pub fn divided(&self) -> bool {
+        !self.full && self.below >= self.needed && self.above >= self.needed
+    }
+}
+
 // The rules, on the days the groups are looked at.
 pub(super) fn checked_today(catalog: &Catalog, now: GameTime) -> Option<&Rules> {
     let rules = catalog.rules().filter(|rules| rules.sorting_days > 0)?;
@@ -50,58 +73,73 @@ impl Region {
         // Found first: a group born today is not looked at before the next check.
         let groups: Vec<_> = self.groups.keys().copied().collect();
         for id in groups {
-            let home = self.entities.get(&id).and_then(|entity| entity.lives_in_id);
-            let there = self
-                .groups
-                .keys()
-                .filter(|other| {
-                    let other = self.entities.get(other);
-                    other.is_some_and(|other| other.lives_in_id == home)
-                })
-                .count();
-            if there >= usize::from(rules.groups_per_place) {
-                continue;
-            }
             if let Some(camp) = self.camp(catalog, rules, id) {
                 self.split(catalog, id, &camp, now);
             }
         }
     }
 
-    // The first bar a group is divided over: enough of its members far on each side.
-    fn camp(&self, catalog: &Catalog, rules: &Rules, id: Id<Entity>) -> Option<Camp> {
-        let headcount = u64::from(self.members(id));
-        let far = i64::from(rules.split_segment);
-        let enough = u64::from(rules.split_share) * headcount;
-        for property in catalog.properties() {
-            if property.kind == PropertyKind::Number {
-                continue;
-            }
-            let (mut below, mut above) = (0, 0);
-            let mut leaving = BTreeSet::new();
-            let mut members = 0;
-            for (segment, part) in self.parts(id, property.id) {
-                let at = level(rules, part.value);
-                if at < -far {
-                    below += u64::from(part.count);
-                } else if at > far {
-                    above += u64::from(part.count);
-                }
-                if at < 0 {
-                    leaving.insert(segment);
-                    members += part.count;
-                }
-            }
-            if below > 0 && above > 0 && below * 100 >= enough && above * 100 >= enough {
-                let bar = property.id;
-                return Some(Camp {
-                    bar,
-                    leaving,
-                    members,
-                });
+    /// Where the members of a group stand on a bar. None for a number, for one who is not a
+    /// group, or in a world that never splits groups.
+    pub fn camps(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Id<Property>,
+    ) -> Option<Camps> {
+        let rules = catalog.rules().filter(|rules| rules.sorting_days > 0)?;
+        let bar = catalog.property(property)?.kind != PropertyKind::Number;
+        let headcount = self.group(id).filter(|_| bar)?.headcount;
+        let (mut below, mut above) = (0, 0);
+        for (_, part) in self.parts(id, property) {
+            let at = level(rules, part.value);
+            if at < -i64::from(rules.split_segment) {
+                below += part.count;
+            } else if at > i64::from(rules.split_segment) {
+                above += part.count;
             }
         }
-        None
+        let share = u64::from(rules.split_share) * u64::from(headcount);
+        let needed = u32::try_from(share.div_ceil(100)).expect("no more than the group");
+        // A segment starts at its level: the one before it ends a point short.
+        let start = rules.levels.get(usize::from(rules.split_segment))?;
+        let bound = start.minus(Value::from_points(1)?);
+        let home = self.entities.get(&id)?.lives_in_id;
+        let there = self.groups.keys().filter(|other| {
+            let other = self.entities.get(other);
+            other.is_some_and(|other| other.lives_in_id == home)
+        });
+        Some(Camps {
+            below,
+            above,
+            needed: needed.max(1),
+            bound,
+            full: there.count() >= usize::from(rules.groups_per_place),
+        })
+    }
+
+    // The first bar a group is divided over.
+    fn camp(&self, catalog: &Catalog, rules: &Rules, id: Id<Entity>) -> Option<Camp> {
+        let bar = catalog
+            .properties()
+            .map(|property| property.id)
+            .find(|&of| {
+                let camps = self.camps(catalog, id, of);
+                camps.is_some_and(|camps| camps.divided())
+            })?;
+        let mut leaving = BTreeSet::new();
+        let mut members = 0;
+        for (segment, part) in self.parts(id, bar) {
+            if level(rules, part.value) < 0 {
+                leaving.insert(segment);
+                members += part.count;
+            }
+        }
+        Some(Camp {
+            bar,
+            leaving,
+            members,
+        })
     }
 
     // Makes a second group of the members who leave: alike in everything but who they are.
