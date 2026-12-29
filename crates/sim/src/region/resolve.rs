@@ -5,7 +5,7 @@ use super::effects::{self, Applied};
 use super::entity::Entity;
 use super::gained::brought;
 use super::{EntityError, Region};
-use crate::catalog::records::{Link, Profile, Property, Scope};
+use crate::catalog::records::{Profile, Property};
 use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
 use crate::value::Value;
@@ -135,13 +135,9 @@ impl Region {
             }
         }
 
-        let kind = |link: &Link| {
-            link.replaces_copy
-                && link.scope == Scope::Contents
-                && link.intensity_property_id == property
-                && link.changed_property_id == property
-        };
-        let mut next = entity.lives_in_id.filter(|_| !catalog.links().any(kind));
+        let mut next = entity
+            .lives_in_id
+            .filter(|_| !catalog.replaces_copy(property));
         while let Some(id) = next {
             let home = self.entity(id)?;
             // A home that lacks the property answers nothing.

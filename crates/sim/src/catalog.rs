@@ -129,6 +129,10 @@ pub struct Catalog {
     links: BTreeMap<Id<Link>, Link>,
     triggers: BTreeMap<Id<Trigger>, Trigger>,
     rules: Option<Rules>,
+    // Read once per value and per day: not worth a walk through every link each time.
+    changing: BTreeMap<Id<Property>, Vec<Link>>,
+    replacing_copy: BTreeSet<Id<Property>>,
+    concerned: BTreeSet<(Id<Profile>, Id<Property>)>,
 }
 
 /// The rows of a catalogue, not checked yet.
@@ -174,7 +178,7 @@ fn table<T>(
 impl Catalog {
     /// Checks the rows and makes a catalogue of them.
     pub fn new(rows: Rows) -> Result<Self, CatalogError> {
-        let catalog = Self {
+        let mut catalog = Self {
             properties: table(rows.properties, "property", |row| (row.id, &row.name))?,
             tags: table(rows.tags, "tag", |row| (row.id, &row.name))?,
             types: table(rows.types, "profile type", |row| (row.id, &row.name))?,
@@ -184,7 +188,17 @@ impl Catalog {
             links: table(rows.links, "link", |row| (row.id, &row.name))?,
             triggers: table(rows.triggers, "trigger", |row| (row.id, &row.name))?,
             rules: rows.rules,
+            changing: BTreeMap::new(),
+            replacing_copy: BTreeSet::new(),
+            concerned: BTreeSet::new(),
         };
+        // Before the checks, which ask it.
+        for &profile in catalog.profiles.keys() {
+            let properties = catalog.properties.keys().copied();
+            let pairs = properties.filter(|&property| catalog.listed(profile, property));
+            let pairs: Vec<_> = pairs.map(|property| (profile, property)).collect();
+            catalog.concerned.extend(pairs);
+        }
         catalog.check_properties()?;
         catalog.check_references()?;
         catalog.check_trees()?;
@@ -192,6 +206,15 @@ impl Catalog {
         catalog.check_effects()?;
         catalog.check_links()?;
         catalog.check_triggers()?;
+        for link in catalog.links.values() {
+            let into = catalog.changing.entry(link.changed_property_id);
+            into.or_default().push(link.clone());
+            let copies = link.scope == Scope::Contents
+                && link.intensity_property_id == link.changed_property_id;
+            if link.replaces_copy && copies {
+                catalog.replacing_copy.insert(link.changed_property_id);
+            }
+        }
         Ok(catalog)
     }
 
@@ -235,6 +258,16 @@ impl Catalog {
         self.links.values()
     }
 
+    /// The links that push a property, by identifier.
+    pub fn links_changing(&self, property: Id<Property>) -> impl Iterator<Item = &Link> {
+        self.changing.get(&property).into_iter().flatten()
+    }
+
+    /// Whether a link brings a property from where one lives, which then is not copied.
+    pub fn replaces_copy(&self, property: Id<Property>) -> bool {
+        self.replacing_copy.contains(&property)
+    }
+
     /// The triggers, by identifier.
     pub fn triggers(&self) -> impl Iterator<Item = &Trigger> {
         self.triggers.values()
@@ -273,6 +306,10 @@ impl Catalog {
     /// Whether the property exists for entities born from that profile: the list of its type,
     /// then what it and its parents add or take away, the nearest one having the last word.
     pub fn concerns(&self, profile: Id<Profile>, property: Id<Property>) -> bool {
+        self.concerned.contains(&(profile, property))
+    }
+
+    fn listed(&self, profile: Id<Profile>, property: Id<Property>) -> bool {
         let listed = self
             .profile(profile)
             .and_then(|profile| self.profile_type(profile.type_id))

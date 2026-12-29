@@ -1,5 +1,6 @@
 //! Runs worlds at accelerated speed, measures them and writes a report.
 
+mod day;
 mod proof;
 
 use std::fmt::Display;
@@ -9,15 +10,20 @@ use std::process::ExitCode;
 use sim::id::RegionId;
 use sim::world::World;
 
-const USAGE: &str = "usage: lab proof [seed]";
+const USAGE: &str = "usage: lab proof [seed] | lab day [people]";
 const DEFAULT_SEED: u64 = 42;
+const DEFAULT_PEOPLE: usize = 5_000;
 const YEARS: u64 = 100;
 const PHOTO_FOLDER: &str = "target/lab/halfway";
 const CONTENT: &str = "content/trial";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let seed = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+    let words: Vec<_> = args.iter().map(String::as_str).collect();
+    if let ["day", ref rest @ ..] = words[..] {
+        return time_a_day(rest);
+    }
+    let seed = match words[..] {
         ["proof"] => Ok(DEFAULT_SEED),
         ["proof", seed] => seed.parse(),
         _ => {
@@ -32,6 +38,24 @@ fn main() -> ExitCode {
     match trial_world(seed) {
         Ok(world) => report(proof::run(&world, YEARS, Path::new(PHOTO_FOLDER))),
         Err(error) => report(Err::<String, _>(error)),
+    }
+}
+
+fn time_a_day(rest: &[&str]) -> ExitCode {
+    let people = match rest {
+        [] => Ok(DEFAULT_PEOPLE),
+        [people] => people.parse(),
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match people {
+        Ok(people) => report(day::run(people)),
+        Err(_) => {
+            eprintln!("the number of people must be a whole number\n{USAGE}");
+            ExitCode::FAILURE
+        }
     }
 }
 
