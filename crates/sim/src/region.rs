@@ -134,6 +134,12 @@ pub enum EntityError {
     /// It carries more than the crossing takes.
     #[error("{0:?} carries too many for this crossing")]
     TooMany(Id<Entity>),
+    /// It is too large or too small for the passage.
+    #[error("{0:?} is not of a size this passage takes")]
+    WrongSize(Id<Entity>),
+    /// The wait is longer than it accepts.
+    #[error("{0:?} would wait longer than it accepts")]
+    TooLong(Id<Entity>),
     /// Something lets no one through, and no curve goes round it.
     #[error("{0:?} has no way through")]
     NoWay(Id<Entity>),

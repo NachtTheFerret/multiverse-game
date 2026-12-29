@@ -10,7 +10,7 @@ use crate::photo;
 use crate::region::{Orbit, Position};
 use crate::time::SECONDS_PER_DAY;
 use crate::value::Value;
-use crate::world::{Hazard, LIGHT_YEAR, Means, Schedule};
+use crate::world::{Flow, Hazard, LIGHT_YEAR, Means, Schedule, Sizes, Transit};
 
 const PIETY: u64 = 1;
 const PASS: u64 = 1;
@@ -203,6 +203,7 @@ fn two() -> Two {
         access: None,
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     world
         .set_passage(here, there, Some(passage))
@@ -335,6 +336,7 @@ fn lets_who_has_the_tag_through_a_reserved_passage() {
         access: Some(Access::Reserved(id(PASS))),
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     let set = two.world.set_passage(two.here, two.there, Some(reserved));
     set.expect("two systems");
@@ -468,6 +470,7 @@ fn keeps_waiting_when_its_gate_has_left_and_the_world_goes_on() {
         access: None,
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     let inner = Gate {
         place: gate,
@@ -533,6 +536,7 @@ fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
         access: None,
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     let refused = two.world.set_passage(two.here, two.there, Some(endless));
     assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
@@ -544,6 +548,7 @@ fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
         access: None,
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     let refused = two.world.set_passage(two.here, two.there, Some(open));
     assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
@@ -614,6 +619,7 @@ fn waits_when_the_passage_shuts_during_the_crossing() {
         access: Some(Access::Closed),
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     two.world
         .set_passage(two.here, two.there, Some(shut))
@@ -757,6 +763,7 @@ fn a_passage_shut_between_the_same_places_does_not_hold_a_teleportation() {
         access: Some(Access::Closed),
         open: None,
         hazard: None,
+        ..Passage::default()
     };
     two.world
         .set_passage(two.here, two.there, Some(shut))
@@ -770,6 +777,11 @@ fn a_passage_shut_between_the_same_places_does_not_hold_a_teleportation() {
 #[test]
 fn comes_and_goes_by_its_schedule() {
     let mut two = two();
+    // Who accepts no wait is not put in line for the passage to come back.
+    two.world.set_transit(Transit {
+        usual_patience: Some(0),
+        ..Transit::default()
+    });
     let an_hour_a_day = Passage {
         seconds: 1,
         access: None,
@@ -779,13 +791,14 @@ fn comes_and_goes_by_its_schedule() {
             every: Some(SECONDS_PER_DAY),
         }),
         hazard: None,
+        ..Passage::default()
     };
     two.world
         .set_passage(two.here, two.there, Some(an_hour_a_day))
         .expect("two systems");
 
     two.world.run_until(GameTime::from_seconds(7_200));
-    assert_eq!(two.send(), Err(EntityError::Shut(two.there.place)));
+    assert_eq!(two.send(), Err(EntityError::TooLong(two.ship)));
     two.world.run_until(GameTime::from_seconds(SECONDS_PER_DAY));
 
     two.send().expect("it is back");
@@ -812,6 +825,7 @@ fn keeps_the_risk_the_passage_had_and_ignores_an_unknown_effect() {
                 chance: 100,
                 effect_id: id(effect),
             }),
+            ..Passage::default()
         };
         two.world
             .set_passage(two.here, two.there, Some(risky))
@@ -867,6 +881,11 @@ fn a_closed_place_stops_a_teleportation_unless_it_passes_through() {
 #[test]
 fn is_shut_when_a_passage_that_comes_and_goes_is_not_there() {
     let mut two = two();
+    // Who accepts no wait is not put in line for the passage to come back.
+    two.world.set_transit(Transit {
+        usual_patience: Some(0),
+        ..Transit::default()
+    });
     let later = Passage {
         seconds: 1,
         access: None,
@@ -876,11 +895,12 @@ fn is_shut_when_a_passage_that_comes_and_goes_is_not_there() {
             every: None,
         }),
         hazard: None,
+        ..Passage::default()
     };
     two.world
         .set_passage(two.here, two.there, Some(later))
         .expect("two systems");
-    assert_eq!(two.send(), Err(EntityError::Shut(two.there.place)));
+    assert_eq!(two.send(), Err(EntityError::TooLong(two.ship)));
 
     two.days(1);
 
@@ -901,6 +921,7 @@ fn may_harm_all_aboard_on_a_hazardous_passage() {
                 chance,
                 effect_id: id(1),
             }),
+            ..Passage::default()
         };
         two.world
             .set_passage(two.here, two.there, Some(passage))
@@ -911,4 +932,235 @@ fn may_harm_all_aboard_on_a_hazardous_passage() {
 
         assert_eq!(two.piety(two.there.region, sailor), points(felt));
     }
+}
+
+const HOUR: u64 = 3_600;
+
+// A passage of a second that lets one in every hour.
+fn narrow(two: &mut Two) -> Passage {
+    let passage = Passage {
+        seconds: 1,
+        flow: Some(Flow {
+            at_once: 1,
+            every: HOUR,
+        }),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    passage
+}
+
+// Ships at the first dock, the fixture's first.
+fn ships(two: &mut Two, others: usize) -> Vec<Id<Entity>> {
+    let mut ships = vec![two.ship];
+    for _ in 0..others {
+        let ship = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+        inside(&mut two.world, ship, two.here.place);
+        ships.push(ship);
+    }
+    ships
+}
+
+fn send(two: &mut Two, ship: Id<Entity>) -> Result<u64, EntityError> {
+    let (region, to) = (two.here.region, two.there);
+    let sent = two.world.send(&two.catalog, region, ship, to);
+    sent.map(GameTime::seconds)
+}
+
+fn line(two: &Two) -> Vec<Id<Entity>> {
+    two.world.waiting(two.here, two.there).collect()
+}
+
+#[test]
+fn lets_in_so_many_at_a_time_the_first_come_first_and_counts_the_wait() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 2);
+
+    let due: Vec<_> = ships.iter().map(|&ship| send(&mut two, ship)).collect();
+
+    assert_eq!(due, [Ok(1), Ok(HOUR + 1), Ok(2 * HOUR + 1)]);
+    assert_eq!(line(&two), ships[1..]);
+    assert_eq!(send(&mut two, ships[2]), Ok(2 * HOUR + 1), "its place");
+    two.days(1);
+    assert!(line(&two).is_empty());
+    let left = |ship| two.world.voyage(ship).map(|v| v.departs.seconds());
+    assert_eq!(left(ships[2]), None, "arrived");
+    assert!(ships.iter().all(|&ship| two.systems(ship) == 1));
+}
+
+#[test]
+fn does_not_line_up_to_wait_longer_than_it_accepts() {
+    let mut two = two();
+    narrow(&mut two);
+    two.world.set_transit(Transit {
+        usual_patience: Some(HOUR),
+        ..Transit::default()
+    });
+    let ships = ships(&mut two, 2);
+
+    send(&mut two, ships[0]).expect("free");
+    send(&mut two, ships[1]).expect("an hour");
+
+    let third = send(&mut two, ships[2]);
+    assert_eq!(third, Err(EntityError::TooLong(ships[2])));
+    two.world.set_transit(Transit {
+        patience: Some(id(RANGE)),
+        ..Transit::default()
+    });
+    let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, jumper, two.here.place);
+    send(&mut two, jumper).expect("it accepts ten hours");
+}
+
+#[test]
+fn takes_only_the_sizes_it_is_made_for() {
+    let mut two = two();
+    two.world.set_transit(Transit {
+        size: Some(id(LOAD)),
+        ..Transit::default()
+    });
+    let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, jumper, two.here.place);
+    let ship = two.ship;
+    for (smallest, largest, refused) in [(Some(1), None, ship), (None, Some(1), jumper)] {
+        let passage = Passage {
+            seconds: 1,
+            sizes: Sizes {
+                smallest: smallest.map(points),
+                largest: largest.map(points),
+            },
+            ..Passage::default()
+        };
+        two.world
+            .set_passage(two.here, two.there, Some(passage))
+            .expect("two systems");
+
+        assert_eq!(
+            send(&mut two, refused),
+            Err(EntityError::WrongSize(refused))
+        );
+    }
+}
+
+#[test]
+fn waits_for_a_reopening_that_is_known_and_near_only() {
+    let mut two = two();
+    let tomorrow = Passage {
+        seconds: 1,
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(SECONDS_PER_DAY),
+            lasts: None,
+            every: None,
+        }),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(tomorrow))
+        .expect("two systems");
+    let ship = two.ship;
+    two.world.set_transit(Transit {
+        usual_patience: Some(HOUR),
+        ..Transit::default()
+    });
+    assert_eq!(send(&mut two, ship), Err(EntityError::TooLong(ship)));
+
+    two.world.set_transit(Transit::default());
+    assert_eq!(send(&mut two, ship), Ok(SECONDS_PER_DAY + 1));
+    two.days(2);
+
+    assert_eq!(two.systems(ship), 1);
+    assert!(two.world.voyage(ship).is_none());
+}
+
+#[test]
+fn takes_another_way_when_the_passage_shuts_on_the_line() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    let jumper = teleport(&mut two, 9);
+    let ships = ships(&mut two, 0);
+    send(&mut two, ships[0]).expect("free");
+    send(&mut two, jumper).expect("an hour");
+    passage.access = Some(Access::Closed);
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+
+    two.days(2);
+
+    assert!(line(&two).is_empty());
+    assert!(
+        two.world
+            .region(two.there.region)
+            .is_some_and(|there| { there.entity(jumper).is_ok() })
+    );
+}
+
+#[test]
+fn leaves_the_line_on_a_new_order_and_stays_when_there_is_no_way() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    let ships = ships(&mut two, 2);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+    two.world.leave_queue(ships[1]);
+    assert_eq!(line(&two), ships[2..]);
+    passage.access = Some(Access::Closed);
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+
+    two.days(1);
+
+    assert!(line(&two).is_empty());
+    assert_eq!(two.systems(ships[2]), 1);
+    assert!(two.world.voyage(ships[2]).is_none());
+}
+
+#[test]
+fn offers_only_what_can_be_taken_the_soonest_first_and_travels_by_it() {
+    let mut two = two();
+    narrow(&mut two);
+    let jumper = teleport(&mut two, 9);
+    let ship = two.ship;
+    send(&mut two, ship).expect("free");
+    let (region, to) = (two.here.region, two.there);
+
+    let offers = two.world.offers(&two.catalog, region, jumper, to);
+
+    let means: Vec<_> = offers
+        .expect("a traveller")
+        .into_iter()
+        .map(|o| o.means)
+        .collect();
+    assert_eq!(means, [Some("teleport".to_owned()), None]);
+    two.world
+        .travel(&two.catalog, region, jumper, to)
+        .expect("a way");
+    assert!(line(&two).is_empty(), "it jumped");
+}
+
+#[test]
+fn is_saved_and_read_back_with_a_line() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 1);
+    for &ship in &ships {
+        send(&mut two, ship).expect("in line");
+    }
+
+    let photos = photo::Photos {
+        core: photo::take_core(&two.world),
+        regions: two
+            .world
+            .regions()
+            .map(|region| (region.id(), photo::take_region(region)))
+            .collect(),
+    };
+    two.world = photo::load(&photos).expect("a sound photo");
+
+    assert_eq!(line(&two), ships[1..]);
 }

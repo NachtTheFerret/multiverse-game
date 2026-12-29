@@ -56,6 +56,24 @@ impl World {
         name: &str,
         to: Gate,
     ) -> Result<GameTime, EntityError> {
+        self.serve(catalog, self.now)?;
+        let (place, lasting) = self.quote_means(catalog, region, traveller, name, to)?;
+        self.leave_queue(traveller);
+        let from = Gate { region, place };
+        let means = (Some(name.to_owned()), None);
+        let when = (self.now, lasting);
+        self.depart(catalog, (from, to), traveller, when, means)
+    }
+
+    // Where the traveller would leave from by a means, and how long it would take.
+    pub(super) fn quote_means(
+        &self,
+        catalog: &Catalog,
+        region: RegionId,
+        traveller: Id<Entity>,
+        name: &str,
+        to: Gate,
+    ) -> Result<(Id<Entity>, u64), EntityError> {
         let no_way = EntityError::NoWay(to.place);
         let Some(&means) = self.means.get(name) else {
             return Err(no_way);
@@ -94,9 +112,7 @@ impl World {
             Some(seconds) => seconds,
             None => duration(metres, here.speed(catalog, traveller)?),
         };
-        let from = Gate { region, place };
-        let means = (Some(name.to_owned()), None);
-        self.depart(catalog, (from, to), traveller, lasting, means)
+        Ok((place, lasting))
     }
 }
 
