@@ -128,15 +128,16 @@ impl Region {
                 if odds > 0 && draws(odds, seed, act, actor.id, now) {
                     // Found now: what happens later the same day cannot have caused it.
                     let cause = self.cause(actor, &trigger.conditions);
-                    held.push((act, actor.id, cause, now.after(trigger.cooldown)));
+                    let aim = self.aim(&mut reading, actor, &trigger.conditions)?;
+                    held.push((act, actor.id, cause, aim, now.after(trigger.cooldown)));
                 }
             }
         }
         // They happen act by act, then actor by actor.
         held.sort_by_key(|&(act, actor, ..)| (act, actor));
-        for (act, actor, cause, until) in held {
+        for (act, actor, cause, aim, until) in held {
             self.waits.insert((act, actor), until);
-            self.pending.push((act, actor, cause));
+            self.pending.push((act, actor, cause, aim));
             self.saved = false;
         }
         Ok(())
@@ -144,7 +145,7 @@ impl Region {
 
     // Does the acts noted at the last beat, and keeps a fact of each.
     pub(super) fn happen(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
-        for (act, actor, cause) in std::mem::take(&mut self.pending) {
+        for (act, actor, cause, aim) in std::mem::take(&mut self.pending) {
             self.saved = false;
             self.created += 1;
             let id = Id::new(self.id, self.created);
@@ -155,6 +156,7 @@ impl Region {
                 place_id: self.entity(actor)?.located_in_id,
                 at: now,
                 cause_id: cause,
+                aim,
             };
             self.facts.insert(id, fact);
             // An act brings the effects of its parents, as any profile does.

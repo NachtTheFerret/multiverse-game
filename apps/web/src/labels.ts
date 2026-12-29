@@ -60,6 +60,7 @@ export const labels = {
     risk
       ? `${property} ${atLeast ? "au-delà" : "en deçà"} de ${value}`
       : `${property} d'${atLeast ? "au moins" : "au plus"} ${value}`,
+  against: (who: string) => `contre ${who}`,
   restStep: "Au repos",
   restSays: (value: string) => `${value} : sa valeur si rien ne la pousse`,
   pushStep: "Ce qui la pousse",

@@ -24,3 +24,4 @@
 | N | A second bite only raises the degree and keeps the first biter | covered | `region/events/tests.rs` |
 | N | A gradual link rises little by little between levels | covered | `region/push/tests.rs`, settings |
 | N | A crisis comes at a risk that grows with a value and that the person sways | covered | `scenarios/risk.rs`, `region/events/tests.rs` |
+| N | A crisis names whoever pushed the hardest from outside, or nobody | covered | `scenarios/aim.rs` |

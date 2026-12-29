@@ -48,8 +48,18 @@ impl Region {
         id: Id<Entity>,
         property: Id<Property>,
     ) -> Result<Vec<Push>, EntityError> {
+        self.pushes_read(&mut Reading::new(self, catalog), id, property)
+    }
+
+    // The same, with what was already read.
+    pub(super) fn pushes_read(
+        &self,
+        reading: &mut Reading<'_>,
+        id: Id<Entity>,
+        property: Id<Property>,
+    ) -> Result<Vec<Push>, EntityError> {
         let entity = self.entity(id)?;
-        let mut reading = Reading::new(self, catalog);
+        let catalog = reading.catalog;
         let mut pushes = Vec::new();
         let Some(rules) = catalog.rules() else {
             return Ok(pushes);

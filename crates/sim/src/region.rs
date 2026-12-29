@@ -12,6 +12,7 @@ use crate::id::{Id, RegionId};
 use crate::time::GameTime;
 use crate::value::Value;
 
+mod aim;
 mod beat;
 mod effects;
 pub mod entity;
@@ -30,7 +31,12 @@ mod wear;
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
 // An act noted, who does it and the fact behind it.
-type Pending = (Id<Profile>, Id<Entity>, Option<Id<Fact>>);
+type Pending = (
+    Id<Profile>,
+    Id<Entity>,
+    Option<Id<Fact>>,
+    Option<entity::Aim>,
+);
 
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use outlook::{Outlook, ValueRead};
