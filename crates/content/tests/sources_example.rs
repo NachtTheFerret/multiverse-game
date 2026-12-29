@@ -312,3 +312,11 @@ fn takes_the_settings_of_a_swing_from_the_rules() {
         (42, 7, 9)
     );
 }
+
+#[test]
+fn leaves_a_tired_value_5_percent_of_its_pace_unless_the_rules_say_otherwise() {
+    let file = parse(WORLD).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+
+    assert_eq!(catalog.rules().expect("rules").slowest, 5);
+}

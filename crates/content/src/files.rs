@@ -289,7 +289,7 @@ fn turn_keeps() -> u8 {
 }
 
 fn slowest() -> u8 {
-    1
+    5
 }
 
 fn calm_days() -> u16 {
