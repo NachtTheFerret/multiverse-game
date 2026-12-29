@@ -53,7 +53,7 @@ impl Region {
             for id in groups {
                 let mut alike = None;
                 for (at, &other) in kept.iter().enumerate() {
-                    if self.alike(catalog, rules, other, id)? {
+                    if self.alike(catalog, rules, (other, id), now)? {
                         alike = Some(at);
                         break;
                     }
@@ -78,12 +78,13 @@ impl Region {
         &self,
         catalog: &Catalog,
         rules: &Rules,
-        one: Id<Entity>,
-        other: Id<Entity>,
+        (one, other): (Id<Entity>, Id<Entity>),
+        now: GameTime,
     ) -> Result<bool, EntityError> {
         let added = |id| {
             let profiles = self.added_profiles(id);
             profiles
+                .filter(|(_, added)| added.until.is_none_or(|until| until > now))
                 .map(|(profile, added)| (profile, added.degree, added.until))
                 .collect::<Vec<_>>()
         };
@@ -199,6 +200,7 @@ impl Region {
             }
         }
         self.merge_habits(stays, goes, sizes);
+        self.rename(goes, stays);
         for group in self.groups.values_mut() {
             if group.parent_id == Some(goes) {
                 group.parent_id = Some(stays);
@@ -242,16 +244,18 @@ impl Region {
                 .ok_or(EntityError::UnknownEffect(effect))?;
             let since = [&kept, &gone].into_iter().flatten().map(|put| put.since);
             let since = since.max().expect("one of them has it");
-            let by_id = kept.as_ref().or(gone.as_ref()).and_then(|put| put.by_id);
+            let by_id = [&kept, &gone]
+                .into_iter()
+                .flatten()
+                .find_map(|put| put.by_id);
             let whole =
                 |put: &Option<EntityEffect>| put.as_ref().is_some_and(|put| put.packets.is_empty());
-            let put = if whole(&kept) && whole(&gone) {
-                let ends = [&kept, &gone].into_iter().flatten();
-                let ends: Vec<_> = ends.map(|put| put.until).collect();
-                let forever = ends.contains(&None);
+            let until = |put: &Option<EntityEffect>| put.as_ref().and_then(|put| put.until);
+            // Held by all as one only when it ends for all of them together.
+            let put = if whole(&kept) && whole(&gone) && until(&kept) == until(&gone) {
                 EntityEffect {
                     since,
-                    until: ends.into_iter().flatten().max().filter(|_| !forever),
+                    until: until(&kept),
                     by_id,
                     packets: Vec::new(),
                 }
@@ -331,6 +335,29 @@ impl Region {
             {
                 self.causes.entry((stays, key.1)).or_insert(cause);
             }
+        }
+    }
+
+    // What names the group that ends as the doer of something still to come names the other.
+    fn rename(&mut self, goes: Id<Entity>, stays: Id<Entity>) {
+        let renamed = |by: &mut Option<Id<Entity>>| {
+            if *by == Some(goes) {
+                *by = Some(stays);
+            }
+        };
+        for mover in self.movers.values_mut() {
+            if mover.actor_id == goes {
+                mover.actor_id = stays;
+            }
+        }
+        for put in self.effects.values_mut() {
+            renamed(&mut put.by_id);
+        }
+        for own in self.tags.values_mut() {
+            renamed(&mut own.cause_id);
+        }
+        for added in self.profiles.values_mut() {
+            renamed(&mut added.origin_id);
         }
     }
 

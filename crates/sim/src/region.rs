@@ -100,6 +100,9 @@ pub enum EntityError {
     /// The catalogue holds no such effect.
     #[error("there is no effect {0:?}")]
     UnknownEffect(Id<Effect>),
+    /// Nothing lives in, or is at, what no longer exists.
+    #[error("{0:?} no longer exists")]
+    Ended(Id<Entity>),
     /// An entity would live, or be, inside itself.
     #[error("this would put {0:?} inside itself")]
     InsideItself(Id<Entity>),
@@ -465,6 +468,12 @@ impl Region {
         container: Option<Id<Entity>>,
     ) -> Result<(), EntityError> {
         self.entity(id)?;
+        let ended = |of| Ok::<_, EntityError>(self.entity(of)?.ended_at.is_some());
+        if let Some(container) = container
+            && ended(container)?
+        {
+            return Err(EntityError::Ended(container));
+        }
         let mut next = container;
         while let Some(current) = next {
             if current == id {

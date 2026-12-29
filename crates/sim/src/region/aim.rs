@@ -18,7 +18,7 @@ use crate::value::Value;
 /// The last to have moved a value of a place by much.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Mover {
-    actor_id: Id<Entity>,
+    pub(super) actor_id: Id<Entity>,
     at: GameTime,
     up: bool,
 }

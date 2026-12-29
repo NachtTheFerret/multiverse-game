@@ -287,9 +287,12 @@ pub(super) fn joined(catalog: &Catalog, row: &Effect, mut packets: Vec<Packet>) 
     let mut out: Vec<Packet> = Vec::new();
     for packet in packets {
         match out.last_mut() {
-            Some(last) if window(last.since) == window(packet.since) && last.of == packet.of => {
+            Some(last)
+                if window(last.since) == window(packet.since)
+                    && last.until == packet.until
+                    && last.of == packet.of =>
+            {
                 last.members += packet.members;
-                last.until = last.until.min(packet.until);
                 for (segment, count) in packet.parts {
                     *last.parts.entry(segment).or_default() += count;
                 }

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use sim::id::RegionId;
+use sim::time::SECONDS_PER_DAY;
 
 use super::*;
 use crate::compile::compile;
@@ -143,4 +144,23 @@ fn refuses_a_segment_that_is_not_a_number_or_is_written_twice() {
             "{refused:?}"
         );
     }
+}
+
+#[test]
+fn does_not_bring_back_an_entity_that_ended() {
+    let written = "[[entity]]\nname = \"Mob\"\nprofile = \"Humain\"\nheadcount = 10\nhome = \"Quartier d'essai\"\n\
+                   [[entity]]\nname = \"Crowd\"\nprofile = \"Humain\"\nheadcount = 10\nhome = \"Quartier d'essai\"\n";
+    let (mut file, catalog) = trial();
+    let extra = parse(written).expect("well written");
+    file.entity.extend(extra.entity);
+    let mut region = empty();
+    populate(&file, &catalog, &mut region, GameTime::START).expect("sound entities");
+    let month = GameTime::from_seconds(30 * SECONDS_PER_DAY);
+    let count = region.entities().count();
+    region.beat(&catalog, month, 1).expect("a sound region");
+    assert_eq!(region.entities().count(), count - 1);
+
+    let added = populate(&file, &catalog, &mut region, month).expect("sound entities");
+
+    assert_eq!(added, 0);
 }
