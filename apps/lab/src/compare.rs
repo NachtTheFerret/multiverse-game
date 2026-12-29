@@ -1,6 +1,7 @@
 //! Lives the same world twice, with the settings as they are and as they would be, with the same
 //! chance, and writes what differs.
 
+mod changes;
 pub mod measure;
 mod page;
 
@@ -86,7 +87,8 @@ pub fn run(asked: &Asked<'_>, report: &Path) -> Result<String, CompareError> {
     if let Some(folder) = report.parent() {
         fs::create_dir_all(folder).map_err(failed)?;
     }
-    fs::write(report, page::page(asked, &before, &after)).map_err(failed)?;
+    let changed = changes::changes(asked.before, asked.after);
+    fs::write(report, page::page(asked, &changed, &before, &after)).map_err(failed)?;
     Ok(format!("report written to {}", report.display()))
 }
 

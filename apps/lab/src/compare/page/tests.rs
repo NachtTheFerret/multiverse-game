@@ -7,6 +7,7 @@ fn measures(value: i64, times: u64) -> Measures {
         years: vec![(i128::from(value), 1)],
         lowest: 0,
         highest: value,
+        first_year: vec![0, value],
         pushed: [("War <here>".to_owned(), 1)].into(),
     };
     Measures {
@@ -24,10 +25,23 @@ fn shows_before_and_after_with_the_main_cause() {
         seeds: 2,
     };
 
-    let page = page(&asked, &measures(39_400, 36), &measures(18_600, 1));
+    let changed = ["link <x> : 20 → 10".to_owned()];
+
+    let page = page(
+        &asked,
+        &changed,
+        &measures(39_400, 36),
+        &measures(18_600, 1),
+    );
 
     assert!(page.contains("<td>39 → <b>19</b></td>"), "{page}");
-    assert!(page.contains("<td>18,0 → <b>0,5</b></td>"), "{page}");
+    assert!(page.contains("Shout : 18,0 → <b>0,5</b>"), "{page}");
+    assert!(page.contains("<li>link &lt;x&gt; : 20 → 10</li>"), "{page}");
+    assert!(
+        page.contains("change nettement : Anger · Ana (39 → 19)"),
+        "{page}"
+    );
+    assert_eq!(page.matches("<polyline").count(), 2);
     assert!(page.contains("War &lt;here&gt;"), "{page}");
 }
 
@@ -44,5 +58,8 @@ fn leaves_out_a_value_that_never_moves() {
         series.lowest = series.highest;
     }
 
-    assert!(!page(&asked, &still, &still).contains("<td>Anger</td>"));
+    let page = page(&asked, &[], &still, &still);
+
+    assert!(!page.contains("<td>Anger</td>"));
+    assert!(page.contains("Aucun réglage ne diffère."));
 }

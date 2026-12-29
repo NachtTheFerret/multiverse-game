@@ -30,6 +30,8 @@ pub struct Series {
     pub lowest: i64,
     /// The highest it was.
     pub highest: i64,
+    /// The value of each day of the first year of the first world, to draw it.
+    pub first_year: Vec<i64>,
     /// For each link that pushed it, the points pushed on the days looked at, either way.
     pub pushed: BTreeMap<String, i128>,
 }
@@ -74,7 +76,7 @@ pub fn measure(
         let mut world = World::new(FIRST_SEED + u64::from(seed));
         let now = world.now();
         content::world::populate(&file, &catalog, world.region_mut(RegionId::default()), now)?;
-        live(&mut world, &catalog, years, &mut measures)?;
+        live(&mut world, &catalog, years, seed == 0, &mut measures)?;
     }
     Ok(measures)
 }
@@ -83,6 +85,7 @@ fn live(
     world: &mut World,
     catalog: &Catalog,
     years: u32,
+    drawn: bool,
     measures: &mut Measures,
 ) -> Result<(), CompareError> {
     let per_year = catalog
@@ -113,13 +116,24 @@ fn live(
             series.years[year].1 += 1;
             series.lowest = series.lowest.min(value);
             series.highest = series.highest.max(value);
+            if drawn && year == 0 {
+                series.first_year.push(value);
+            }
             if day % DAYS_BETWEEN_REASONS == 0 {
                 for push in region.pushes(catalog, id, property)? {
                     let Some(link) = catalog.links().find(|link| link.id == push.link) else {
                         continue;
                     };
                     let points = push.amount.plus(push.worn).thousandths().unsigned_abs();
-                    *series.pushed.entry(link.name.clone()).or_default() += i128::from(points);
+                    // The strength is shown with the name: « Heat (+20) ».
+                    let coefficient = link.coefficient.to_string();
+                    let sign = if coefficient.starts_with('-') {
+                        ""
+                    } else {
+                        "+"
+                    };
+                    let cause = format!("{} ({sign}{coefficient})", link.name);
+                    *series.pushed.entry(cause).or_default() += i128::from(points);
                 }
             }
         }
