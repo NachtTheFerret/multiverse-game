@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use sha2::{Digest, Sha256};
 
 use super::entity::{Entity, Fact, OwnValue, TagChange};
+use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{
@@ -17,61 +18,22 @@ use crate::value::Value;
 
 const CERTAIN: u16 = 10_000;
 
-impl Region {
-    // Notes which acts happen next: every condition holds, the wait is over, chance agrees.
-    pub(super) fn watch(
-        &mut self,
-        catalog: &Catalog,
-        now: GameTime,
-        seed: u64,
-    ) -> Result<(), EntityError> {
-        let mut held = Vec::new();
-        for act in catalog.profiles() {
-            let trigger = act.trigger_id.and_then(|id| catalog.trigger(id));
-            let Some(trigger) = trigger else {
-                continue;
-            };
-            for actor in self.entities.values() {
-                let waits = self.waits.get(&(act.id, actor.id));
-                if waits.is_some_and(|&until| now < until) {
-                    continue;
-                }
-                if self.holds(catalog, actor, &trigger.conditions)?
-                    && draws(trigger, seed, act.id, actor.id, now)
-                {
-                    // Found now: what happens later the same day cannot have caused it.
-                    let cause = self.cause(actor, &trigger.conditions);
-                    held.push((act.id, actor.id, cause, now.after(trigger.cooldown)));
-                }
-            }
-        }
-        for (act, actor, cause, until) in held {
-            self.waits.insert((act, actor), until);
-            self.pending.push((act, actor, cause));
-            self.saved = false;
-        }
-        Ok(())
-    }
-
-    fn holds(
-        &self,
-        catalog: &Catalog,
-        actor: &Entity,
-        conditions: &[Condition],
-    ) -> Result<bool, EntityError> {
+impl Reading<'_> {
+    // Whether every condition of a trigger is true of an actor.
+    fn holds(&mut self, actor: &Entity, conditions: &[Condition]) -> Result<bool, EntityError> {
         for condition in conditions {
             let Some(subject) = subject(actor, condition.on) else {
                 return Ok(false);
             };
             let holds = match condition.test {
                 Test::AtLeast { property, value } => self
-                    .read(catalog, subject, property)?
+                    .read(subject, property)?
                     .is_some_and(|read| read >= value),
                 Test::AtMost { property, value } => self
-                    .read(catalog, subject, property)?
+                    .read(subject, property)?
                     .is_some_and(|read| read <= value),
-                Test::Has { tag } => self.tags(catalog, subject)?.iter().any(|t| t.tag == tag),
-                Test::Lacks { tag } => !self.tags(catalog, subject)?.iter().any(|t| t.tag == tag),
+                Test::Has { tag } => self.tagged(subject, tag)?,
+                Test::Lacks { tag } => !self.tagged(subject, tag)?,
             };
             if !holds {
                 return Ok(false);
@@ -82,15 +44,61 @@ impl Region {
 
     // What is read, or nothing for an entity that does not have the property.
     fn read(
-        &self,
-        catalog: &Catalog,
+        &mut self,
         id: Id<Entity>,
         property: Id<crate::catalog::records::Property>,
     ) -> Result<Option<Value>, EntityError> {
-        if self.model(catalog, self.entity(id)?, property).is_none() {
+        let entity = self.region.entity(id)?;
+        if self.region.model(self.catalog, entity, property).is_none() {
             return Ok(None);
         }
-        Ok(Some(self.resolve(catalog, id, property)?.value))
+        Ok(Some(self.found(id, property)?.value))
+    }
+
+    fn tagged(&self, id: Id<Entity>, tag: Id<Tag>) -> Result<bool, EntityError> {
+        let tags = self.region.tags(self.catalog, id)?;
+        Ok(tags.iter().any(|found| found.tag == tag))
+    }
+}
+
+impl Region {
+    // Notes which acts happen next: every condition holds, the wait is over, chance agrees.
+    pub(super) fn watch(
+        &mut self,
+        catalog: &Catalog,
+        now: GameTime,
+        seed: u64,
+    ) -> Result<(), EntityError> {
+        let acts: Vec<_> = catalog
+            .profiles()
+            .filter_map(|act| Some((act.id, catalog.trigger(act.trigger_id?)?)))
+            .collect();
+        let mut held = Vec::new();
+        let mut reading = Reading::new(self, catalog);
+        // Actor by actor: what one is like is read for all the triggers at once.
+        for actor in self.entities.values() {
+            for &(act, trigger) in &acts {
+                let waits = self.waits.get(&(act, actor.id));
+                if waits.is_some_and(|&until| now < until) {
+                    continue;
+                }
+                if reading.holds(actor, &trigger.conditions)?
+                    && draws(trigger, seed, act, actor.id, now)
+                {
+                    // Found now: what happens later the same day cannot have caused it.
+                    let cause = self.cause(actor, &trigger.conditions);
+                    held.push((act, actor.id, cause, now.after(trigger.cooldown)));
+                }
+            }
+        }
+        // They happen act by act, then actor by actor.
+        held.sort_by_key(|&(act, actor, ..)| (act, actor));
+        for (act, actor, cause, until) in held {
+            self.waits.insert((act, actor), until);
+            self.pending.push((act, actor, cause));
+            self.saved = false;
+        }
+        Ok(())
     }
 
     // Does the acts noted at the last beat, and keeps a fact of each.

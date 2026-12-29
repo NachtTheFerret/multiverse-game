@@ -1,7 +1,7 @@
 //! The value of a property for an entity, and where it comes from. The reasons are built each
 //! time they are asked for, and never kept.
 
-use super::effects::{self, Applied};
+use super::effects::{self, ActiveEffect, Applied};
 use super::entity::Entity;
 use super::gained::brought;
 use super::{EntityError, Region};
@@ -70,15 +70,27 @@ impl Region {
         id: Id<Entity>,
         property: Id<Property>,
     ) -> Result<Resolution, EntityError> {
+        let on_entity = self.effects_of(catalog, self.entity(id)?)?;
+        self.resolve_with(catalog, id, property, &on_entity)
+    }
+
+    // The same, for whoever already knows the effects of the entity: they are the same for
+    // all its properties.
+    pub(super) fn resolve_with(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Id<Property>,
+        on_entity: &[ActiveEffect],
+    ) -> Result<Resolution, EntityError> {
         let entity = self.entity(id)?;
         let row = catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
         let model = self.model(catalog, entity, property);
         let model = model.ok_or(EntityError::NotItsProperty(property))?;
-        let on_entity = self.effects_of(catalog, entity)?;
         let own = catalog.limits(model, row);
-        let limits = effects::limits(catalog, &on_entity, row, own);
+        let limits = effects::limits(catalog, on_entity, row, own);
         let mut steps = Vec::new();
         let found = self.rest(catalog, entity, model, property, &mut steps)?;
         // What is stored may go where an effect opens the way, and is never dragged back by one
@@ -92,7 +104,7 @@ impl Region {
             .map_or(rest, |own| own.value);
         let moment = current.clamp(reach.0, reach.1);
         // Effects are counted here and nowhere else: they never enter what is stored.
-        let (value, effects) = effects::modify(catalog, &on_entity, row, moment);
+        let (value, effects) = effects::modify(catalog, on_entity, row, moment);
         let read = value.clamp(limits.min, limits.max);
         Ok(Resolution {
             value: read,

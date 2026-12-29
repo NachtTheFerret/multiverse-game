@@ -40,6 +40,14 @@ fn draws_from_the_seed_the_act_the_actor_and_the_day() {
 
 // A lone actor and an act whose only condition is that it lacks a tag it never has.
 fn waiting() -> (Catalog, Region) {
+    lone_actor(&[2])
+}
+
+fn waiting_with_two_acts() -> (Catalog, Region) {
+    lone_actor(&[2, 3])
+}
+
+fn lone_actor(acts: &[u64]) -> (Catalog, Region) {
     let tag = crate::catalog::records::Tag {
         id: id(1),
         name: "calm".to_owned(),
@@ -68,7 +76,9 @@ fn waiting() -> (Catalog, Region) {
             name: "any".to_owned(),
             properties: Default::default(),
         }],
-        profiles: vec![profile(1, None, None), profile(2, Some(1), Some(id(1)))],
+        profiles: std::iter::once(profile(1, None, None))
+            .chain(acts.iter().map(|&act| profile(act, Some(1), Some(id(1)))))
+            .collect(),
         triggers: vec![boil],
         ..Rows::default()
     })
@@ -115,4 +125,27 @@ fn keeps_the_day_a_profile_ended_when_it_is_removed_again() {
     }
 
     assert_eq!(region.profiles[&(actor, id(2))].until, Some(day(1)));
+}
+
+#[test]
+fn does_what_happens_act_by_act_then_actor_by_actor() {
+    let (catalog, mut region) = waiting_with_two_acts();
+    region
+        .create(&catalog, None, id(1), GameTime::START)
+        .expect("a second actor");
+
+    region
+        .watch(&catalog, GameTime::START, 1)
+        .expect("a sound region");
+
+    let noted: Vec<_> = region
+        .pending
+        .iter()
+        .map(|&(act, actor, _)| (act, actor))
+        .collect();
+    let actors: Vec<_> = region.entities().map(|entity| entity.id).collect();
+    let expected = [2, 3]
+        .into_iter()
+        .flat_map(|act| actors.iter().map(move |&actor| (id(act), actor)));
+    assert_eq!(noted, expected.collect::<Vec<_>>());
 }

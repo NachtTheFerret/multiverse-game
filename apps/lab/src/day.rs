@@ -11,6 +11,9 @@ use thiserror::Error;
 const PROPERTIES: usize = 40;
 const LINKS: usize = 200;
 const PER_DISTRICT: usize = 50;
+// Carried by each person, each asking for a tag they have.
+const EFFECTS: usize = 3;
+const TRIGGERS: usize = 50;
 // Odd, so that the median is one of the days.
 const DAYS: usize = 7;
 
@@ -43,7 +46,7 @@ pub fn run(people: usize) -> Result<String, DayError> {
     }
     times.sort_by(f64::total_cmp);
     Ok(format!(
-        "{people} people, {PROPERTIES} properties, {LINKS} links: median {:.3} s, worst {:.3} s\n\
+        "{people} people, {PROPERTIES} properties, {LINKS} links, {EFFECTS} effects, {TRIGGERS} triggers: median {:.3} s, worst {:.3} s\n\
          world after {DAYS} days: {}",
         times[DAYS / 2],
         times[DAYS - 1],
@@ -68,11 +71,37 @@ fn load(people: usize) -> String {
         );
     }
     let names = names.join(", ");
+    for i in 0..EFFECTS {
+        let _ = write!(
+            text,
+            "[[tag]]\nname = \"g{i}\"\n[[effect]]\nname = \"f{i}\"\nfamily = \"f{i}\"\n\
+             tags = [\"g{i}\"]\nadd = {{ p{i} = 5 }}\n"
+        );
+    }
+    let carried = (0..EFFECTS)
+        .map(|i| format!("\"f{i}\""))
+        .collect::<Vec<_>>();
+    let tags = (0..EFFECTS)
+        .map(|i| format!("{{ tag = \"g{i}\" }}"))
+        .collect::<Vec<_>>();
+    let (carried, tags) = (carried.join(", "), tags.join(", "));
     for (kind, profile) in [("character", "person"), ("place", "district")] {
         let _ = write!(
             text,
             "[[profile_type]]\nname = \"{kind}\"\nproperties = [{names}]\n\
              [[profile]]\nname = \"{profile}\"\ntype = \"{kind}\"\n"
+        );
+        if kind == "character" {
+            let _ = write!(text, "tags = [{tags}]\neffects = [{carried}]\n");
+        }
+    }
+    for i in 0..TRIGGERS {
+        let (one, other) = (i % PROPERTIES, (i + 7) % PROPERTIES);
+        let _ = write!(
+            text,
+            "[[trigger]]\nname = \"t{i}\"\nwait_days = 7\n\
+             when = [{{ property = \"p{one}\", at_least = 60 }}, {{ property = \"p{other}\", at_least = 60 }}]\n\
+             [[profile]]\nname = \"a{i}\"\ntype = \"character\"\nparent = \"person\"\ntrigger = \"t{i}\"\n"
         );
     }
     for i in 0..LINKS {
