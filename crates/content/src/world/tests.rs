@@ -25,7 +25,7 @@ fn places_the_trial_entities_once() {
     let first = populate(&file, &catalog, &mut region, GameTime::START);
     let second = populate(&file, &catalog, &mut region, GameTime::START);
 
-    assert_eq!((first.ok(), second.ok()), (Some(9), Some(0)));
+    assert_eq!((first.ok(), second.ok()), (Some(10), Some(0)));
     let aria = region
         .entities()
         .find(|e| e.name.as_deref() == Some("Aria"));

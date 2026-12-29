@@ -36,7 +36,8 @@ export function EntityList({ entities, selected, onSelect }: Props) {
         >
           {entity.name}
           <small>
-            {entity.kind} · {entity.profile}
+            {entity.headcount === null ? entity.kind : labels.groupOf(entity.headcount)} ·{" "}
+            {entity.profile}
           </small>
         </button>
       ))}

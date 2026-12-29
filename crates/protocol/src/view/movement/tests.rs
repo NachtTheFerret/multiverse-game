@@ -1,5 +1,5 @@
 use sim::catalog::Catalog;
-use sim::id::RegionId;
+use sim::id::{Id, RegionId};
 use sim::world::World;
 
 use super::*;
@@ -435,5 +435,38 @@ fn shows_a_risk_that_grows_as_a_value_falls_the_other_way_round() {
     assert_eq!(
         (line.at_least, line.risk, line.value.as_str()),
         (false, true, "-50")
+    );
+}
+
+#[test]
+fn shows_how_a_group_differs_and_what_only_a_part_of_it_has() {
+    let group = "[[entity]]\nname = \"mob\"\nprofile = \"person\"\nheadcount = 200\nspread = { anger = { \"2\" = 40 } }\n";
+    let (mut world, catalog) = world_of(&format!("{CONTENT}{group}"));
+    let history = History::default();
+    let mob = view(&world, &catalog, &history, "mob");
+    let id = Id::from_bits(mob.id.parse().expect("an identifier"));
+    let ward = catalog
+        .effects()
+        .find(|effect| effect.name == "ward")
+        .expect("it");
+    let now = world.now();
+    world
+        .region_mut(RegionId::default())
+        .put_effect(&catalog, id, ward.id, Some(25), now)
+        .expect("a known effect");
+
+    let mob = view(&world, &catalog, &history, "mob");
+
+    let shown = mob.group.expect("a group");
+    assert_eq!(shown.members, 200);
+    let anger = &shown.bars[0];
+    let counts: Vec<_> = anger.temperaments.iter().map(|each| each.count).collect();
+    assert_eq!((counts, anger.segments.iter().sum()), (vec![160, 40], 200));
+    let [ward] = &shown.partial_effects[..] else {
+        panic!("{:?}", shown.partial_effects);
+    };
+    assert_eq!(
+        (ward.name.as_str(), ward.percent.as_str()),
+        ("ward", "12.50")
     );
 }

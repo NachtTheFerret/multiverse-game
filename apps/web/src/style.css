@@ -329,3 +329,26 @@ polyline {
   border-top: 2px solid #1a7f37;
   font-weight: 600;
 }
+.spread {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  border-bottom: 1px solid #d0d7de;
+}
+.spread span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.spread i {
+  width: 100%;
+  background: #0969da;
+  border-radius: 4px 4px 0 0;
+}
+.spread-ends {
+  display: flex;
+  justify-content: space-between;
+  color: #656d76;
+  font-size: 12px;
+}

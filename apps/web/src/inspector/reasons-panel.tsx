@@ -14,6 +14,8 @@ export function Reasons({ view, value, today }: Props) {
   const gap = Number(movement.target) - Number(movement.moment);
   const way = gap > 0 ? "up" : gap < 0 ? "down" : "still";
   const effects = value.is_bar ? null : effectSum(movement.effects, movement.moment, value.value);
+  const temperaments =
+    view.group?.bars.find((bar) => bar.property === value.property)?.temperaments ?? [];
   const steps = [
     <section key="rest" className="step">
       <h3>1. {labels.restStep}</h3>
@@ -96,6 +98,16 @@ export function Reasons({ view, value, today }: Props) {
         {labels.valueOf(value.name, view.name)}, {labels.day(today)}
       </div>
       <div className="big">{shown(value.value)}</div>
+      {temperaments.length > 0 && (
+        <section className="step">
+          <h3>{labels.temperaments(today)}</h3>
+          {temperaments.map((each) => (
+            <div key={`${each.rest} ${each.count} ${each.now}`}>
+              {labels.temperament(each.count, shown(each.rest), shown(each.now))}
+            </div>
+          ))}
+        </section>
+      )}
       {steps}
       {value.limited && <p>{labels.limited(shown(value.min), shown(value.max))}</p>}
     </>

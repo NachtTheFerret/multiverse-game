@@ -120,11 +120,15 @@ describe("factText", () => {
   it("names who did it and the bound that set it off", () => {
     const because = [{ property: "Colère", act: "Coup", at_least: true, risk: false, value: "70" }];
 
-    const fact = { day: 3, act: "Coup", actor: { id: "2", name: "Bo" }, against: null, because };
+    const bo = { id: "2", name: "Bo" };
+    const fact = { day: 3, act: "Coup", actor: bo, against: null, members: null, because };
 
     expect(factText(fact)).toBe("Bo, colère d'au moins 70");
     expect(factText({ ...fact, against: { id: "3", name: "Port" } })).toBe(
       "Bo, contre Port, colère d'au moins 70",
+    );
+    expect(factText({ ...fact, members: 18 })).toBe(
+      "Bo, 18 passages à l'acte, colère d'au moins 70",
     );
   });
 });

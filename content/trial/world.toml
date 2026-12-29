@@ -60,3 +60,12 @@ profile = "Humain"
 profiles = [{ name = "Soldat" }]
 home = "Quartier d'essai"
 location = "Quartier d'essai"
+
+# A crowd of humans, who do not all take things the same way.
+[[entity]]
+name = "Habitants du quartier"
+profile = "Humain"
+home = "Quartier d'essai"
+location = "Quartier d'essai"
+headcount = 2000
+spread = { "Colère" = { "-2" = 100, "-1" = 300, "1" = 350, "2" = 150 } }

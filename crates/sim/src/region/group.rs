@@ -24,6 +24,18 @@ pub struct Group {
     pub parent_id: Option<Id<Entity>>,
 }
 
+/// How the members of one temperament stand on a bar: how many, where they rest and where
+/// their bar is today, before effects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Temperament {
+    /// How many they are.
+    pub count: u32,
+    /// Where they come back to.
+    pub rest: Value,
+    /// Where their bar is today.
+    pub now: Value,
+}
+
 /// The members of one segment of temperament, on one bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Part {
@@ -172,6 +184,27 @@ impl Region {
         self.parts
             .range((id, property, i8::MIN)..=(id, property, i8::MAX))
             .map(|(&(.., segment), &part)| (segment, part))
+    }
+
+    /// The temperaments of a group on a bar, from the lowest. None when all its members are
+    /// alike.
+    pub fn temperaments(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Id<Property>,
+    ) -> Result<Vec<Temperament>, EntityError> {
+        let rules = catalog.rules().ok_or(EntityError::NoSegments)?;
+        let found = self.resolve(catalog, id, property)?;
+        let temperament = |(segment, part): (i8, Part)| {
+            let rest = found.rest.plus(middle(rules, segment));
+            Temperament {
+                count: part.count,
+                rest: rest.clamp(found.reach.0, found.reach.1),
+                now: part.value,
+            }
+        };
+        Ok(self.parts(id, property).map(temperament).collect())
     }
 
     /// How many members are read in each segment of a bar, from the lowest to the highest.
