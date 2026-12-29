@@ -11,8 +11,8 @@ use crate::value::Value;
 pub mod records;
 
 use records::{
-    Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind, Rules,
-    Scope, Tag,
+    Deed, Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind,
+    Rules, Scope, Tag, Target, Test, Trigger,
 };
 
 const BAR_LIMIT: i64 = 100_000;
@@ -77,6 +77,14 @@ pub enum CatalogError {
         /// What is wrong.
         reason: &'static str,
     },
+    /// A trigger that cannot be tested.
+    #[error("trigger `{name}`: {reason}")]
+    Trigger {
+        /// The trigger.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// A profile type needs exactly one profile without a parent: its default values.
     #[error("profile type `{name}` has {roots} profiles without a parent, it needs one")]
     Roots {
@@ -116,6 +124,7 @@ pub struct Catalog {
     profiles: BTreeMap<Id<Profile>, Profile>,
     effects: BTreeMap<Id<Effect>, Effect>,
     links: BTreeMap<Id<Link>, Link>,
+    triggers: BTreeMap<Id<Trigger>, Trigger>,
     rules: Option<Rules>,
 }
 
@@ -136,6 +145,8 @@ pub struct Rows {
     pub effects: Vec<Effect>,
     /// The links.
     pub links: Vec<Link>,
+    /// The triggers.
+    pub triggers: Vec<Trigger>,
     /// The world settings. Without them nothing moves, so links are refused.
     pub rules: Option<Rules>,
 }
@@ -168,6 +179,7 @@ impl Catalog {
             profiles: table(rows.profiles, "profile", |row| (row.id, &row.name))?,
             effects: table(rows.effects, "effect", |row| (row.id, &row.name))?,
             links: table(rows.links, "link", |row| (row.id, &row.name))?,
+            triggers: table(rows.triggers, "trigger", |row| (row.id, &row.name))?,
             rules: rows.rules,
         };
         catalog.check_properties()?;
@@ -176,6 +188,7 @@ impl Catalog {
         catalog.check_values()?;
         catalog.check_effects()?;
         catalog.check_links()?;
+        catalog.check_triggers()?;
         Ok(catalog)
     }
 
@@ -217,6 +230,16 @@ impl Catalog {
     /// The links, by identifier.
     pub fn links(&self) -> impl Iterator<Item = &Link> {
         self.links.values()
+    }
+
+    /// The triggers, by identifier.
+    pub fn triggers(&self) -> impl Iterator<Item = &Trigger> {
+        self.triggers.values()
+    }
+
+    /// The trigger with that identifier.
+    pub fn trigger(&self, id: Id<Trigger>) -> Option<&Trigger> {
+        self.triggers.get(&id)
     }
 
     /// The settings of the world, if the content gives them.
@@ -476,6 +499,73 @@ impl Catalog {
                 && link.intensity_property_id == link.changed_property_id;
             if link.replaces_copy && !copy {
                 return refuse("only a link to the same property of the contents replaces a copy");
+            }
+        }
+        Ok(())
+    }
+
+    // Everything a trigger or an action names exists.
+    fn check_triggers(&self) -> Result<(), CatalogError> {
+        for trigger in self.triggers.values() {
+            let refuse = |reason| {
+                Err(CatalogError::Trigger {
+                    name: trigger.name.clone(),
+                    reason,
+                })
+            };
+            if trigger.conditions.is_empty() {
+                return refuse("it has no condition");
+            }
+            if trigger.chance > 10_000 {
+                return refuse("a chance cannot pass 100 %");
+            }
+            for condition in &trigger.conditions {
+                if condition.on == Target::Present {
+                    return refuse("a condition is on the actor or its place");
+                }
+                let found = match condition.test {
+                    Test::AtLeast { property, .. } | Test::AtMost { property, .. } => {
+                        self.properties.contains_key(&property)
+                    }
+                    Test::Has { tag } | Test::Lacks { tag } => self.tags.contains_key(&tag),
+                };
+                if !found {
+                    return refuse("a condition names something unknown");
+                }
+            }
+        }
+        for profile in self.profiles.values() {
+            if profile
+                .trigger_id
+                .is_some_and(|id| !self.triggers.contains_key(&id))
+            {
+                return Err(CatalogError::Unknown {
+                    name: profile.name.clone(),
+                    table: "trigger",
+                });
+            }
+        }
+        for effect in self.effects.values() {
+            for action in &effect.actions {
+                let deed = match action.deed {
+                    Deed::Change { property, .. } => self.properties.contains_key(&property),
+                    Deed::AddTag { tag } | Deed::RemoveTag { tag } => self.tags.contains_key(&tag),
+                    Deed::PutEffect { effect } | Deed::RemoveEffect { effect } => {
+                        self.effects.contains_key(&effect)
+                    }
+                    Deed::AddProfile { profile, .. } | Deed::RemoveProfile { profile } => {
+                        self.profiles.contains_key(&profile)
+                    }
+                };
+                let tag = action
+                    .with_tag
+                    .is_none_or(|tag| self.tags.contains_key(&tag));
+                if !(deed && tag) {
+                    return Err(CatalogError::Unknown {
+                        name: effect.name.clone(),
+                        table: "row of an action",
+                    });
+                }
             }
         }
         Ok(())

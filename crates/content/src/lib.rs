@@ -45,6 +45,9 @@ pub enum ContentError {
     /// A number of points too large to hold.
     #[error("`{0}`: this number is too large")]
     TooLarge(String),
+    /// An action or a condition that does not say one thing.
+    #[error("`{0}`: an action does one thing, and a condition tests one thing")]
+    Unclear(String),
     /// The settings of the world are given twice.
     #[error("`[rules]` is written twice")]
     TwiceRules,

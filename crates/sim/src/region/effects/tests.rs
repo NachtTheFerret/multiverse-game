@@ -51,6 +51,7 @@ fn effect(counter: u64, modifiers: Vec<Modifier>) -> Effect {
         tag_mode: TagMode::All,
         tags: BTreeSet::new(),
         modifiers,
+        actions: Vec::new(),
     }
 }
 
@@ -101,6 +102,7 @@ fn profile(counter: u64, parent: Option<u64>, effects: &[u64]) -> Profile {
             visibility: Visibility::Visible,
         }],
         effects: effects.iter().map(|&effect| id(effect)).collect(),
+        trigger_id: None,
     }
 }
 
@@ -129,6 +131,7 @@ fn rows() -> Rows {
         }],
         families: Vec::new(),
         links: Vec::new(),
+        triggers: Vec::new(),
         rules: None,
         profiles: vec![
             profile(HUMAN, None, &[]),

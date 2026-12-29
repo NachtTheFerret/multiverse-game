@@ -1,6 +1,6 @@
 use super::*;
 use crate::catalog::records::{Carrier, Gesture, ProfileTag, PropertyRule, Visibility};
-use crate::catalog::records::{Link, Rules, Scope};
+use crate::catalog::records::{Condition, Link, Rules, Scope, Target, Test, Trigger};
 use crate::id::RegionId;
 
 fn id<T>(counter: u64) -> Id<T> {
@@ -34,6 +34,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         values: BTreeMap::new(),
         tags: Vec::new(),
         effects: Default::default(),
+        trigger_id: None,
     }
 }
 
@@ -344,6 +345,7 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
     Rows {
         rules: Some(sound_rules()),
         links: vec![link],
+        triggers: Vec::new(),
         ..rows()
     }
 }
@@ -407,4 +409,54 @@ fn refuses_a_link_it_cannot_follow() {
             "link `pull`: only a link to the same property of the contents replaces a copy",
         ]
     );
+}
+
+fn triggered(change: impl FnOnce(&mut Trigger)) -> Rows {
+    let mut trigger = Trigger {
+        id: id(1),
+        name: "boil".to_owned(),
+        conditions: vec![Condition {
+            on: Target::Actor,
+            test: Test::AtLeast {
+                property: id(1),
+                value: points(70),
+            },
+        }],
+        chance: 10_000,
+        cooldown: 0,
+    };
+    change(&mut trigger);
+    Rows {
+        triggers: vec![trigger],
+        ..rows()
+    }
+}
+
+#[test]
+fn refuses_a_trigger_that_cannot_be_tested() {
+    let empty = triggered(|trigger| trigger.conditions.clear());
+    let lucky = triggered(|trigger| trigger.chance = 10_001);
+    let crowd = triggered(|trigger| trigger.conditions[0].on = Target::Present);
+    let unknown = triggered(|trigger| trigger.conditions[0].test = Test::Has { tag: id(9) });
+
+    assert_eq!(
+        [empty, lucky, crowd, unknown].map(refusal),
+        [
+            "trigger `boil`: it has no condition",
+            "trigger `boil`: a chance cannot pass 100 %",
+            "trigger `boil`: a condition is on the actor or its place",
+            "trigger `boil`: a condition names something unknown",
+        ]
+    );
+}
+
+#[test]
+fn refuses_a_profile_with_an_unknown_trigger() {
+    let mut rows = rows();
+    rows.profiles[1].trigger_id = Some(id(9));
+
+    assert!(matches!(
+        Catalog::new(rows),
+        Err(CatalogError::Unknown { .. })
+    ));
 }

@@ -44,6 +44,7 @@ fn profile(
         parent_id: parent.map(id),
         values: BTreeMap::from([(id(PIETY), rule)]),
         effects: Default::default(),
+        trigger_id: None,
         tags: tags
             .iter()
             .map(|&(tag, gesture)| ProfileTag {
@@ -73,6 +74,7 @@ fn catalog(root_piety: Option<i64>) -> Catalog {
         }],
         effects: vec![],
         links: vec![],
+        triggers: Vec::new(),
         rules: None,
         tags: vec![tag(ALIVE, "alive"), tag(UNDEAD, "undead")],
         types: vec![

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use sim::catalog::records::{
     Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
-    PropertyRule, Rules, Tag,
+    PropertyRule, Rules, Tag, Trigger,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -73,6 +73,8 @@ pub struct IdBook {
     pub effects: Names<Effect>,
     /// Links.
     pub links: Names<Link>,
+    /// Triggers.
+    pub triggers: Names<Trigger>,
 }
 
 fn points(row: &str, points: i64) -> Result<Value, ContentError> {
@@ -151,7 +153,9 @@ fn effect(entry: &EffectEntry, book: &mut IdBook) -> Result<Effect, ContentError
     // The order in the files says nothing.
     modifiers.sort();
     modifiers.dedup();
+    let actions = acts::actions(entry, book)?;
     Ok(Effect {
+        actions,
         id: book.effects.give(name),
         name: entry.name.clone(),
         exclusive_family: entry.family.clone(),
@@ -233,6 +237,13 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
             name: entry.name.clone(),
         });
     }
+    for entry in &file.trigger {
+        rows.triggers.push(acts::trigger(entry, book)?);
+    }
+    // Profiles named by actions exist before the effects that name them.
+    for entry in &file.profile {
+        book.profiles.give(&entry.name);
+    }
     // Every effect gets its identifier first: one may cancel another written after it.
     for entry in &file.effect {
         book.effects.give(&entry.name);
@@ -282,6 +293,11 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 .iter()
                 .map(|effect| book.effects.find(name, "effect", effect))
                 .collect::<Result<_, _>>()?,
+            trigger_id: entry
+                .trigger
+                .as_ref()
+                .map(|trigger| book.triggers.find(name, "trigger", trigger))
+                .transpose()?,
         });
     }
     for entry in &file.link {
@@ -296,5 +312,6 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
     Ok(Catalog::new(rows)?)
 }
 
+mod acts;
 #[cfg(test)]
 mod tests;

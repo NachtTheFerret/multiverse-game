@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use sim::catalog::records::{Carrier, Gesture, PropertyKind, Scope, TagMode, Visibility};
+use sim::catalog::records::{Carrier, Gesture, PropertyKind, Scope, TagMode, Target, Visibility};
 
 /// One content file, or several put together.
 #[derive(Debug, Default, Deserialize)]
@@ -23,6 +23,8 @@ pub struct File {
     pub effect: Vec<EffectEntry>,
     /// The `[[link]]` tables.
     pub link: Vec<LinkEntry>,
+    /// The `[[trigger]]` tables.
+    pub trigger: Vec<TriggerEntry>,
     /// The `[rules]` table, written once.
     pub rules: Option<RulesEntry>,
     /// The `[[entity]]` tables: what a new world starts with.
@@ -42,6 +44,7 @@ impl File {
         self.profile.append(&mut other.profile);
         self.effect.append(&mut other.effect);
         self.link.append(&mut other.link);
+        self.trigger.append(&mut other.trigger);
         // Two files that both give them would leave one unread: the compiler refuses it.
         self.more_rules |= other.more_rules || (self.rules.is_some() && other.rules.is_some());
         self.rules = other.rules.or(self.rules.take());
@@ -161,6 +164,8 @@ pub struct ProfileEntry {
     /// The names of its effects.
     #[serde(default)]
     pub effects: Vec<String>,
+    /// For an act: the trigger that makes it happen.
+    pub trigger: Option<String>,
 }
 
 /// An effect. Amounts are whole points and whole percents, by property name.
@@ -203,6 +208,9 @@ pub struct EffectEntry {
     /// Effects it cancels.
     #[serde(default)]
     pub cut: Vec<String>,
+    /// What it does once, when it happens.
+    #[serde(default)]
+    pub actions: Vec<ActionEntry>,
 }
 
 /// An entity of the starting world.
@@ -217,6 +225,9 @@ pub struct EntityEntry {
     pub home: Option<String>,
     /// The name of the entity it is in.
     pub location: Option<String>,
+    /// Profiles added to it from the start.
+    #[serde(default)]
+    pub profiles: Vec<AddedEntry>,
     /// The names of the effects it starts with.
     #[serde(default)]
     pub effects: Vec<String>,
@@ -260,4 +271,89 @@ pub struct RulesEntry {
     pub max_intensity: u8,
     /// The most a number makes one react.
     pub max_sensitivity: u8,
+}
+
+/// One action. Exactly one of the deeds is written.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActionEntry {
+    /// `actor` (default), `place` or `present`.
+    #[serde(default)]
+    pub on: Target,
+    /// Only those with this tag.
+    pub with_tag: Option<String>,
+    /// The property to change.
+    pub change: Option<String>,
+    /// By how many points.
+    pub by: Option<i64>,
+    /// Whether the change stays. A number always does.
+    #[serde(default)]
+    pub lasting: bool,
+    /// The tag to give.
+    pub add_tag: Option<String>,
+    /// The tag to take away.
+    pub remove_tag: Option<String>,
+    /// The effect to put.
+    pub put_effect: Option<String>,
+    /// The effect to take away.
+    pub remove_effect: Option<String>,
+    /// The profile to add.
+    pub add_profile: Option<String>,
+    /// How much of the added profile, from 0 to 100.
+    pub degree: Option<u8>,
+    /// The added profile to end.
+    pub remove_profile: Option<String>,
+}
+
+/// A trigger.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TriggerEntry {
+    /// The name shown.
+    pub name: String,
+    /// Every condition that must hold.
+    pub when: Vec<ConditionEntry>,
+    /// The chance each day, in percent.
+    #[serde(default = "certain")]
+    pub chance: u16,
+    /// Days before the same act can happen again to the same actor.
+    pub wait_days: u32,
+}
+
+fn certain() -> u16 {
+    100
+}
+
+/// One condition: a property with `at_least` or `at_most`, or `has` or `lacks` a tag.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConditionEntry {
+    /// `actor` (default) or `place`.
+    #[serde(default)]
+    pub on: Target,
+    /// The property.
+    pub property: Option<String>,
+    /// Its lowest value.
+    pub at_least: Option<i64>,
+    /// Its highest value.
+    pub at_most: Option<i64>,
+    /// A tag that must be there.
+    pub has: Option<String>,
+    /// A tag that must not.
+    pub lacks: Option<String>,
+}
+
+/// A profile added to an entity.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddedEntry {
+    /// Its name.
+    pub name: String,
+    /// How much of it, from 0 to 100.
+    #[serde(default = "whole")]
+    pub degree: u8,
+}
+
+fn whole() -> u8 {
+    100
 }

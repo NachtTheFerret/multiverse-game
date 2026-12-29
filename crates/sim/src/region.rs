@@ -15,11 +15,12 @@ use crate::value::Value;
 mod beat;
 mod effects;
 pub mod entity;
+mod events;
 mod push;
 mod resolve;
 mod tags;
 
-use entity::{AddedProfile, Detail, Entity, EntityEffect, OwnTag, OwnValue, TagChange};
+use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use push::Push;
@@ -29,6 +30,9 @@ pub use tags::{EffectiveTag, TagSource};
 /// Why a change or a question about an entity was refused. Nothing changes then.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EntityError {
+    /// A degree past the whole.
+    #[error("a degree goes from 0 to 100, not {0}")]
+    Degree(u8),
     /// The region holds no such entity.
     #[error("there is no entity {0:?} in this region")]
     UnknownEntity(Id<Entity>),
@@ -76,6 +80,13 @@ pub struct Region {
     tags: BTreeMap<(Id<Entity>, Id<Tag>), OwnTag>,
     values: BTreeMap<(Id<Entity>, Id<Property>), OwnValue>,
     effects: BTreeMap<(Id<Entity>, Id<Effect>), EntityEffect>,
+    facts: BTreeMap<Id<Fact>, Fact>,
+    // Acts whose triggers held at the last beat: they happen at the next.
+    pending: Vec<(Id<Profile>, Id<Entity>)>,
+    // Until when an act cannot happen again to an actor.
+    waits: BTreeMap<(Id<Profile>, Id<Entity>), GameTime>,
+    // The last fact that moved a property of an entity.
+    causes: BTreeMap<(Id<Entity>, Id<Property>), Id<Fact>>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -97,6 +108,8 @@ impl Within {
     }
 }
 
+const FULL_DEGREE: u8 = 100;
+
 impl Region {
     /// An empty region, computed in detail from `now`.
     pub fn new(id: RegionId, now: GameTime) -> Self {
@@ -109,6 +122,10 @@ impl Region {
             tags: BTreeMap::new(),
             values: BTreeMap::new(),
             effects: BTreeMap::new(),
+            facts: BTreeMap::new(),
+            pending: Vec::new(),
+            waits: BTreeMap::new(),
+            causes: BTreeMap::new(),
             saved: false,
         }
     }
@@ -201,13 +218,30 @@ impl Region {
         Ok(())
     }
 
-    /// Adds a profile of the entity's own type, in full (degree 100). Adding one it already
-    /// has changes nothing.
+    /// Adds a profile of the entity's own type, in full. Adding one it already has changes
+    /// nothing.
     pub fn add_profile(
         &mut self,
         catalog: &Catalog,
         id: Id<Entity>,
         profile: Id<Profile>,
+        now: GameTime,
+    ) -> Result<(), EntityError> {
+        let had = self.profiles.get(&(id, profile));
+        if had.is_some_and(|had| had.until.is_none()) {
+            return Ok(());
+        }
+        self.add_profile_at(catalog, id, profile, FULL_DEGREE, now)
+    }
+
+    /// Adds a profile at a degree from 0 to 100: its effects count for that much. One the
+    /// entity already has takes the new degree.
+    pub fn add_profile_at(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        profile: Id<Profile>,
+        degree: u8,
         now: GameTime,
     ) -> Result<(), EntityError> {
         let birth = self.entity(id)?.birth_profile_id;
@@ -216,17 +250,17 @@ impl Region {
         if kind(profile) != kind(birth) {
             return Err(EntityError::OtherType(profile));
         }
-        if self
-            .profiles
-            .get(&(id, profile))
-            .is_some_and(|had| had.until.is_none())
-        {
-            return Ok(());
+        if degree > FULL_DEGREE {
+            return Err(EntityError::Degree(degree));
         }
+        let had = self.profiles.get(&(id, profile));
+        let since = had
+            .filter(|had| had.until.is_none())
+            .map_or(now, |had| had.since);
         let added = AddedProfile {
-            since: now,
+            since,
             until: None,
-            degree: 100,
+            degree,
         };
         self.profiles.insert((id, profile), added);
         self.saved = false;
@@ -252,6 +286,11 @@ impl Region {
         self.effects.insert((id, effect), put);
         self.saved = false;
         Ok(())
+    }
+
+    /// What happened here, oldest first.
+    pub fn facts(&self) -> impl Iterator<Item = &Fact> {
+        self.facts.values()
     }
 
     /// Takes away the effects whose time is over at `now`.

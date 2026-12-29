@@ -60,6 +60,13 @@ pub fn populate(
         draft
             .set_location(id, place)
             .map_err(|source| refused(entry, source))?;
+        for added in &entry.profiles {
+            let row = catalog.profiles().find(|row| row.name == added.name);
+            let row = row.ok_or_else(|| unknown(entry, "profile", &added.name))?;
+            draft
+                .add_profile_at(catalog, id, row.id, added.degree, now)
+                .map_err(|source| refused(entry, source))?;
+        }
         for effect in &entry.effects {
             let row = catalog.effects().find(|row| &row.name == effect);
             let row = row.ok_or_else(|| unknown(entry, "effect", effect))?;
