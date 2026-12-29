@@ -60,6 +60,9 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.entity(one)?;
         self.entity(other)?;
+        if one == other {
+            return Err(EntityError::InsideItself(one));
+        }
         match way {
             Some(way) => self.ways.insert(both(one, other), way),
             None => self.ways.remove(&both(one, other)),
@@ -69,7 +72,8 @@ impl Region {
     }
 
     // The first place that will not let the traveller through: those it goes into, and, when it
-    // is leaving, those it goes out of. A shut way answers with where it leads.
+    // is leaving, the closed ones it goes out of: a reserved place only checks who comes in. A
+    // shut way answers with where it leads.
     pub(super) fn barred(
         &self,
         catalog: &Catalog,
@@ -83,17 +87,33 @@ impl Region {
             Access::Closed => false,
             Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
         };
-        let shut = |place: &Id<Entity>| self.access.get(place).is_some_and(|a| !passes(a));
         let way = from.and_then(|from| self.way(from, to));
         if way.and_then(|way| way.access).is_some_and(|a| !passes(&a)) {
             return Ok(Some(to));
         }
         let (left, entered) = (self.around(from)?, self.around(Some(to))?);
-        let left_only = left
+        let closed = |place: &&Id<Entity>| {
+            leaving && !entered.contains(place) && self.access.get(place) == Some(&Access::Closed)
+        };
+        let shut = |place: &&Id<Entity>| {
+            !left.contains(place) && self.access.get(place).is_some_and(|a| !passes(a))
+        };
+        let found = left
             .iter()
-            .filter(|place| leaving && !entered.contains(place));
-        let entered_only = entered.iter().filter(|place| !left.contains(place));
-        Ok(left_only.chain(entered_only).copied().find(shut))
+            .find(closed)
+            .or_else(|| entered.iter().find(shut));
+        Ok(found.copied())
+    }
+
+    // The smallest place that holds both, if one does: where a door between them stands.
+    pub(super) fn common(
+        &self,
+        one: Option<Id<Entity>>,
+        other: Id<Entity>,
+    ) -> Result<Option<Id<Entity>>, EntityError> {
+        let others = self.around(Some(other))?;
+        let ones = self.around(one)?;
+        Ok(ones.into_iter().find(|place| others.contains(place)))
     }
 
     // A place and all those it is in, the smallest first.

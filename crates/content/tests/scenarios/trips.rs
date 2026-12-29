@@ -8,7 +8,7 @@ use sim::catalog::records::Property;
 use sim::id::{Id, RegionId};
 use sim::photo::{load, take};
 use sim::region::entity::Entity;
-use sim::region::{Access, EntityError, Region};
+use sim::region::{Access, EntityError, Region, Way};
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 use sim::world::World;
@@ -418,7 +418,7 @@ fn lets_the_tag_through_where_a_place_is_reserved() {
 #[test]
 fn does_not_let_out_of_a_closed_place() {
     let mut played = Played::new();
-    let (west, east) = (played.id("west"), played.id("east"));
+    let west = played.id("west");
     played
         .region
         .set_access(west, Some(Access::Closed))
@@ -428,7 +428,6 @@ fn does_not_let_out_of_a_closed_place() {
     assert_eq!(played.region.set_access(west, None), Ok(()));
     played.send("ship", "east", 0).expect("open again");
     assert_eq!(played.place_of("ship"), None);
-    let _ = east;
 }
 
 #[test]
@@ -446,16 +445,77 @@ fn waits_at_a_door_shut_on_the_way_until_it_opens_or_turns_back() {
     close(&mut played, None);
     played.beat(12);
     assert_eq!(played.place_of("ship"), Some(east));
+}
 
-    played.send("ship", "west", 12).expect("back");
-    let west = played.id("west");
+// Two rooms of one town, the ship in the first.
+fn town(access: &str) -> Played {
+    Played::with(&format!(
+        "[[entity]]\nname = \"town\"\nprofile = \"place\"\n{access}\n\
+         [[entity]]\nname = \"home\"\nprofile = \"place\"\nlocation = \"town\"\n\
+         [[entity]]\nname = \"shop\"\nprofile = \"place\"\nlocation = \"town\"\n\
+         [[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"home\"\n\
+         [[way]]\nbetween = [\"home\", \"shop\"]\nmetres = 2000000\n"
+    ))
+}
+
+#[test]
+fn counts_the_places_around_a_place() {
+    let mut closed = town("access = \"closed\"");
+    let town_id = closed.id("town");
+
+    // Inside the town, one moves freely; neither in from outside nor out of it.
+    closed.send("cart", "shop", 0).expect("inside");
+    assert_eq!(
+        closed.send("ship", "shop", 0),
+        Err(EntityError::Shut(town_id))
+    );
+    closed.beat(1);
+    assert_eq!(closed.place_of("cart"), Some(closed.id("shop")));
+    assert_eq!(
+        closed.send("cart", "east", 1),
+        Err(EntityError::Shut(town_id))
+    );
+}
+
+#[test]
+fn keeps_no_one_in_where_a_place_is_reserved() {
+    let mut reserved = town("access = \"reserved\"\npass_tag = \"guild\"");
+
+    reserved.send("cart", "east", 0).expect("leaving is free");
+}
+
+#[test]
+fn turns_back_the_way_it_came_from_a_door_shut_on_the_way() {
+    let mut played = town("");
+    let (home, shop, town_id) = (played.id("home"), played.id("shop"), played.id("town"));
+    let cart = played.id("cart");
+    let there = played.send("cart", "shop", 0).expect("by the road");
+    let shut = Way {
+        metres: Some(2_000_000),
+        seconds: None,
+        access: Some(Access::Closed),
+    };
     played
         .region
-        .set_access(west, Some(Access::Closed))
+        .set_way(home, shop, Some(shut))
+        .expect("two places");
+    played
+        .region
+        .set_access(town_id, Some(Access::Closed))
         .expect("a place");
-    played.beat(30);
-    // Turned away, it may go elsewhere.
-    assert_eq!(played.send("ship", "east", 30), Ok(CROSSING));
+
+    played.beat(1);
+    assert_eq!(played.place_of("cart"), None);
+    // Neither round the shut way nor anywhere else: it waits, or goes back.
+    for to in ["shop", "east"] {
+        assert_eq!(
+            played.send("cart", to, 1),
+            Err(EntityError::Travelling(cart))
+        );
+    }
+    assert_eq!(played.send("cart", "home", 1), Ok(there));
+    played.beat(2);
+    assert_eq!(played.place_of("cart"), Some(home));
 }
 
 #[test]

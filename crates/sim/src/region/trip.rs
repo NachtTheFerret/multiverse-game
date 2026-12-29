@@ -65,21 +65,31 @@ impl Region {
         if entity.ended_at.is_some() {
             return Err(EntityError::Ended(id));
         }
-        let from_id = entity.located_in_id;
-        if from_id == Some(to) {
-            return Err(EntityError::AlreadyThere(id));
-        }
-        // What waits at a shut door may go elsewhere.
-        if self.trips.get(&id).is_some_and(|trip| now < trip.arrives) {
+        let located = entity.located_in_id;
+        let trip = self.trips.get(&id).copied();
+        if trip.is_some_and(|trip| now < trip.arrives) {
             return Err(EntityError::Travelling(id));
         }
+        // What waits at a shut door only turns back, by the way it came, which lets it.
+        let (from_id, way) = match trip {
+            Some(trip) if trip.from_id != Some(to) => return Err(EntityError::Travelling(id)),
+            Some(trip) => {
+                let door = self.common(trip.from_id, trip.to_id)?;
+                let way = trip.from_id.and_then(|from| self.way(from, trip.to_id));
+                (door, way.copied())
+            }
+            None if located == Some(to) => return Err(EntityError::AlreadyThere(id)),
+            None => {
+                let way = located.and_then(|from| self.way(from, to));
+                (located, way.copied())
+            }
+        };
         self.check_within(Within::Location, id, Some(to))?;
         self.check_anchor(id, to)?;
-        if let Some(shut) = self.barred(catalog, id, from_id, to, true)? {
+        if let Some(shut) = self.barred(catalog, id, from_id, to, trip.is_none())? {
             return Err(EntityError::Shut(shut));
         }
         let from = self.position(id, now)?;
-        let way = from_id.and_then(|from| self.way(from, to)).copied();
         let way = way.unwrap_or_default();
         let lasting = match way.seconds {
             Some(seconds) => seconds,
@@ -91,7 +101,7 @@ impl Region {
                 }
             }
         };
-        let arrives = now.after(lasting);
+        let arrives = now.after(lasting.min(LONGEST));
         let trip = Trip {
             from_id,
             to_id: to,

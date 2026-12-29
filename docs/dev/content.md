@@ -55,7 +55,8 @@ needs a speed: `speed` in `[rules]` names the number that gives it, in kilometre
 
 ## Ways and access
 
-A place (`[[entity]]`) is open unless it says `access = "closed"`, or `access = "reserved"` with
+A reserved place only checks who comes in; a closed one also keeps who is inside. `seconds`
+wins over `metres`. A place (`[[entity]]`) is open unless it says `access = "closed"`, or `access = "reserved"` with
 `pass_tag`, the tag that passes. A `[[way]]` joins the two places of `between`, in both directions,
 with an optional length (`metres`), a fixed time (`seconds`, a portal) and the same access keys.
 A ship whose `going` is shut to it stays where it is.

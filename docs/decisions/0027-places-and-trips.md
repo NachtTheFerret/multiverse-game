@@ -71,8 +71,9 @@ flowchart TB
 
 - A way serves a trip that goes from one of its ends to the other; elsewhere a trip is a
   straight line. Owner, toll, capacity and danger come with the steps that use them.
-- Leaving checks the places left and those entered; arriving checks those entered. Turned away
-  at the door, a traveller waits, tried again at each beat, and may be sent elsewhere.
+- Leaving checks the closed places left and every shut place entered; arriving checks those
+  entered. A reserved place keeps no one in. Turned away at the door, a traveller waits, tried
+  again at each beat, or turns back the way it came.
 - The tags of the traveller alone are checked, not those of who is aboard: fraud and controls
   are stage 11.
 
