@@ -26,7 +26,7 @@ fn places_the_trial_entities_once() {
     let first = populate(&file, &catalog, &mut region, GameTime::START);
     let second = populate(&file, &catalog, &mut region, GameTime::START);
 
-    assert_eq!((first.ok(), second.ok()), (Some(13), Some(0)));
+    assert_eq!((first.ok(), second.ok()), (Some(16), Some(0)));
     let aria = region
         .entities()
         .find(|e| e.name.as_deref() == Some("Aria"));
@@ -163,4 +163,32 @@ fn does_not_bring_back_an_entity_that_ended() {
     let added = populate(&file, &catalog, &mut region, month).expect("sound entities");
 
     assert_eq!(added, 0);
+}
+
+#[test]
+fn turns_the_moon_with_its_planet_and_leaves_the_station_where_it_is() {
+    let (file, catalog) = trial();
+    let mut region = empty();
+    populate(&file, &catalog, &mut region, GameTime::START).expect("the trial world");
+    let at = |name: &str, day: u64| {
+        let entity = region.entities().find(|e| e.name.as_deref() == Some(name));
+        let date = GameTime::from_seconds(day * SECONDS_PER_DAY);
+        let found = region.position(entity.expect("an entity").id, date);
+        let found = found.expect("placed");
+        (found.x, found.y)
+    };
+    let metres = 1_000;
+
+    // A quarter of its year later, the planet is a quarter of a turn on, its city with it.
+    assert_eq!(at("Planète d'essai", 0), (150_000_000 * metres, 0));
+    assert_eq!(at("Planète d'essai", 91), (0, 150_000_000 * metres));
+    assert_eq!(at("Aria", 91), at("Planète d'essai", 91));
+    // Four weeks later the moon is where it was beside the planet.
+    let beside = |day| {
+        let (moon, planet) = (at("Lune d'essai", day), at("Planète d'essai", day));
+        (moon.0 - planet.0, moon.1 - planet.1)
+    };
+    assert_eq!(beside(28), beside(0));
+    assert_eq!(beside(0), (0, 400_000 * metres));
+    assert_eq!(at("Station d'essai", 0), at("Station d'essai", 1_000));
 }
