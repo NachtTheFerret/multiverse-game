@@ -1,0 +1,56 @@
+# 0027. Places, access and contact
+
+Date: 2026-12-29. Status: accepted. Diagram approved by the owner on 2026-12-29, the last part
+(contact by type of place) the same day.
+
+## Context
+
+Step 3 gives the world its places and the trips between them. It also asks what changes with the
+place one is in: who is around, how much is caught from them, and what the place itself does.
+
+## Decision
+
+- A place is an entity; places nest through where each one is. A vehicle is a place too.
+- Contacts are those at the same place, the smallest one. A link between contacts may name a
+  number of that place which multiplies its push, so each type of place says how much people
+  influence each other there, link by link.
+- Every way and every place is open, closed or reserved to a tag, checked on leaving and on
+  arriving.
+- A trip is timed to the second; its position is computed when asked and never stored step by
+  step. An arrival is an event of the world's queue.
+- Between systems a traveller goes as a message: never in two systems, never in none.
+- An effect of a place says whom it reaches: the place, those who are there or those who live
+  there.
+
+```mermaid
+flowchart TB
+  subgraph places["Places are nested entities"]
+    system["System"] --> planet["Planet (orbits)"] --> city["City"] --> district["District"] --> room["Building, room"]
+    system --> ship["Ship: a vehicle is a place"]
+    system --> station["Station: orbits or stays"]
+  end
+  access["Access of each way and place: open, closed or reserved"] --> leave{"On leaving: may it pass?"}
+  order["Order to leave"] --> leave
+  leave -->|no| stays["It stays, a fact says so"]
+  leave -->|yes| trip["Trip: who, from, to, way or vehicle, times to the second"]
+  trip --> length["Time = distance / speed, to where the target will be"]
+  length --> way["On the way: position computed when asked"]
+  way --> arrive{"On arriving"}
+  way -.->|interrupted| again["A new trip starts from there"]
+  way --> other["Another system: the traveller goes as a message"]
+  arrive -->|closed meanwhile| waits["It waits at the door or turns back"]
+  arrive -->|open| there["The traveller changes place"]
+  there --> causes["Its causes change with the place"]
+  reach["Effect of a place: the place, those there or those who live there"] --> causes
+  contact["Contact: those at the same place, scaled by the place"] --> causes
+```
+
+## Rejected
+
+- A fixed percentage written on each type of place, read by a rule of its own: a second way to set
+  a value, which effects and homes would not reach.
+- One percentage for every link: a disease and an opinion do not spread alike.
+
+## Consequences
+
+- A place declares the number in its type like any other value, so the inspector shows it.

@@ -27,6 +27,7 @@ const military: PushView = {
   weight: "4",
   strength: "20",
   sensitivity: null,
+  place: null,
   amount: "80",
   worn: "0",
 };
@@ -77,6 +78,15 @@ describe("pushLine", () => {
       sources: ["Bo : niveau 4", "Cyr : niveau 0"],
       others: 0,
     });
+  });
+
+  it("says what the place of the contacts lets through", () => {
+    const line = pushLine({
+      ...military,
+      place: { at: { id: "4", name: "Taverne" }, name: "Contact", value: "150", factor: "1.5" },
+    });
+
+    expect(line.detail).toBe("90, niveau 4 × force du lien 20 × lieu 1,5 (Taverne : Contact 150)");
   });
 
   it("counts the sources past the tenth rather than naming them", () => {

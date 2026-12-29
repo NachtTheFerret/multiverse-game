@@ -46,6 +46,10 @@ export function pushLine(push: PushView): PushLine {
     const { factor, name, value } = push.sensitivity;
     factors.push(labels.sensitivity(shown(factor), name, shown(value)));
   }
+  if (push.place) {
+    const { at, factor, name, value } = push.place;
+    factors.push(labels.place(shown(factor), at.name, name, shown(value)));
+  }
   const sum = factors.join(" × ");
   // Worn takes points off the push, worse adds some, whichever way it pushes.
   const worn = Number(push.worn);

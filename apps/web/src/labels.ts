@@ -115,6 +115,9 @@ export const labels = {
   worse: (worn: string) => `aggravation ${worn}`,
   sensitivity: (factor: string, name: string, value: string) =>
     `sensibilité ${factor} (${name} ${value})`,
+  // What the place lets through of what contacts push.
+  place: (factor: string, place: string, name: string, value: string) =>
+    `lieu ${factor} (${place} : ${name} ${value})`,
   source: (name: string, level: string) => `${name} : niveau ${level}`,
   others: (count: number) => `et ${count} autre${count > 1 ? "s" : ""}`,
   fromProfile: (profile: string) => `profil ${profile}`,

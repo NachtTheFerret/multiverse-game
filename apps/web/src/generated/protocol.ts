@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -340,6 +340,24 @@ thresholds: Array<ThresholdView>,
  */
 history: Array<PointView>, };
 
+export type PlaceView = { 
+/**
+ * The place.
+ */
+at: Link, 
+/**
+ * The number of the place that says it.
+ */
+name: string, 
+/**
+ * Its value there.
+ */
+value: string, 
+/**
+ * What the push is multiplied by.
+ */
+factor: string, };
+
 export type PushView = { 
 /**
  * The name of the link.
@@ -369,6 +387,10 @@ strength: string,
  * How much the entity cares, when the link asks.
  */
 sensitivity: SensitivityView | null, 
+/**
+ * How much the place lets through, when the link counts where the contacts are.
+ */
+place: PlaceView | null, 
 /**
  * The points that count: the push, and what getting used to it changes.
  */

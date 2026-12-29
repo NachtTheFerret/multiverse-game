@@ -82,6 +82,16 @@ min = -100
 max = 100
 speed = 4
 
+# How much people at a place catch from each other, in percent: 100 is in full.
+[[property]]
+name = "Contact"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 400
+speed = 400
+reference = 100
+
 [[profile_type]]
 name = "personnage"
 properties = [
@@ -97,7 +107,7 @@ properties = [
 [[profile_type]]
 name = "lieu"
 # The usual value of those who live there, and what the place itself is like.
-properties = ["Piété", "Militarisme"]
+properties = ["Piété", "Militarisme", "Contact"]
 
 [[profile]]
 name = "Personnage"
@@ -158,6 +168,7 @@ tags = [{ tag = "officiant" }]
 [[profile]]
 name = "Lieu"
 type = "lieu"
+values = { "Contact" = { base = 100 } }
 
 [[profile]]
 name = "Quartier"
@@ -169,6 +180,38 @@ name = "Ville"
 type = "lieu"
 parent = "Lieu"
 values = { "Piété" = { base = 40 } }
+
+[[profile]]
+name = "Système"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Planète"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Bâtiment"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Pièce"
+type = "lieu"
+parent = "Lieu"
+
+[[profile]]
+name = "Taverne"
+type = "lieu"
+parent = "Bâtiment"
+values = { "Contact" = { base = 150 } }
+
+[[profile]]
+name = "Bibliothèque"
+type = "lieu"
+parent = "Bâtiment"
+values = { "Contact" = { base = 50 } }
 
 # An act: what a person does when their trigger fires.
 [[profile]]
@@ -309,3 +352,5 @@ lasting = 200
 response = "gradual"
 # Anger feeds anger; calm does not feed itself.
 worsens = "up"
+# A tavern spreads a mood more than a street does, a library less.
+place = "Contact"

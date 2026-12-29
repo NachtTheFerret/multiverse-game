@@ -13,8 +13,8 @@ use ts_rs::TS;
 mod movement;
 
 pub use movement::{
-    EffectStatusView, EffectView, FactView, History, MovementView, PointView, PushView, ScopeView,
-    SensitivityView, SourceView, ThresholdView, day_of,
+    EffectStatusView, EffectView, FactView, History, MovementView, PlaceView, PointView, PushView,
+    ScopeView, SensitivityView, SourceView, ThresholdView, day_of,
 };
 
 /// An entity in the list.

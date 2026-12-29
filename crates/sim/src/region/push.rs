@@ -34,6 +34,8 @@ pub struct Push {
     pub intensity: i64,
     /// How strongly the pushed entity reacts, in thousandths.
     pub sensitivity: i64,
+    /// How much of it the place they are at lets through, in thousandths.
+    pub place: i64,
     /// The points pushed.
     pub amount: Value,
     /// What getting used to it adds to those points, or takes away.
@@ -95,12 +97,14 @@ impl Region {
                 continue;
             };
             let sensitivity = reading.sensitivity(rules, entity, link)?;
-            let amount = amount(link.coefficient, intensity, sensitivity);
+            let place = reading.place(rules, entity, link)?;
+            let amount = amount(link.coefficient, intensity, sensitivity, place);
             pushes.push(Push {
                 link: link.id,
                 sources,
                 intensity,
                 sensitivity,
+                place,
                 amount,
                 worn: Value::ZERO,
             });
@@ -154,7 +158,9 @@ impl<'a> Reading<'a> {
                 continue;
             };
             let sensitivity = self.sensitivity(rules, entity, link)?;
-            amounts.push((link, amount(link.coefficient, intensity, sensitivity)));
+            let place = self.place(rules, entity, link)?;
+            let pushed = amount(link.coefficient, intensity, sensitivity, place);
+            amounts.push((link, pushed));
         }
         Ok(())
     }
@@ -304,6 +310,20 @@ impl<'a> Reading<'a> {
         })
     }
 
+    // What the place of the pushed entity lets through of a push between contacts: in full
+    // where the link names nothing or the place does not have it.
+    fn place(&mut self, rules: &Rules, entity: &Entity, link: &Link) -> Result<i64, EntityError> {
+        let (Some(property), Some(place)) = (link.place_property_id, entity.located_in_id) else {
+            return Ok(ONE);
+        };
+        if !self.has(place, property)? {
+            return Ok(ONE);
+        }
+        // A number, so its weight is how many times its reference it is.
+        let weight = self.weight(rules, place, property, link.response)?;
+        Ok(weight.max(0))
+    }
+
     fn sensitivity(
         &mut self,
         rules: &Rules,
@@ -329,12 +349,14 @@ impl<'a> Reading<'a> {
     }
 }
 
-// Coefficient × intensity × sensitivity. Absurd settings give a huge push, not a stopped world.
-fn amount(coefficient: Value, intensity: i64, sensitivity: i64) -> Value {
+// Coefficient × intensity × sensitivity × place. Absurd settings give a huge push, not a
+// stopped world.
+fn amount(coefficient: Value, intensity: i64, sensitivity: i64, place: i64) -> Value {
     let product = i128::from(coefficient.thousandths())
         .saturating_mul(i128::from(intensity))
         .saturating_mul(i128::from(sensitivity))
-        / i128::from(ONE * ONE);
+        .saturating_mul(i128::from(place))
+        / i128::from(ONE * ONE * ONE);
     let bounded = product.clamp(-LARGEST_PUSH, LARGEST_PUSH);
     Value::from_thousandths(i64::try_from(bounded).expect("within the bound"))
 }

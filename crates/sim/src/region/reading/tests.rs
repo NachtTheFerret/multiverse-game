@@ -66,6 +66,7 @@ fn catalog() -> Catalog {
         coefficient: points(number.cast_signed()),
         scope,
         replaces_copy: false,
+        place_property_id: None,
         response: Default::default(),
         wear: None,
     });

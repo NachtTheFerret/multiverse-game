@@ -199,6 +199,7 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
     let name = entry.name.as_str();
     let property = |of: &String| book.properties.find(name, "property", of);
     let sensitivity = entry.sensitivity.as_ref().map(property).transpose()?;
+    let place = entry.place.as_ref().map(property).transpose()?;
     let of = entry.days_property.as_ref().map(property).transpose()?;
     let refuse = |reason| ContentError::Wear {
         name: entry.name.clone(),
@@ -238,6 +239,7 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
         coefficient: points(name, entry.coefficient)?,
         scope: entry.scope,
         replaces_copy: entry.replaces_copy,
+        place_property_id: place,
         response: entry.response,
         id: book.links.give(name),
         name: entry.name.clone(),

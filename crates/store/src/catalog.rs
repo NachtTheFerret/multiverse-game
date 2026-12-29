@@ -188,6 +188,9 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             coefficient: Value::from_thousandths(row.try_get("coefficient")?),
             scope: read(row.try_get("scope")?)?,
             replaces_copy: row.try_get("replaces_copy")?,
+            place_property_id: row
+                .try_get::<Option<i64>, _>("place_property_id")?
+                .map(identifier),
             wear: row.try_get::<Option<Json<Wear>>, _>("wear")?.map(|it| it.0),
             response: read(row.try_get("response")?)?,
         });

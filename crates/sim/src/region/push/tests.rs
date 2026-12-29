@@ -62,7 +62,7 @@ fn bounds_the_push_of_absurd_settings() {
     let coefficient = Value::from_thousandths(1_000_000_000_000_000);
     let most = 255 * ONE;
 
-    let pushed = [most, -most].map(|intensity| amount(coefficient, intensity, most));
+    let pushed = [most, -most].map(|intensity| amount(coefficient, intensity, most, ONE));
 
     assert_eq!(
         pushed.map(Value::thousandths),

@@ -456,7 +456,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
         }
     }
     for row in &rows.links {
-        sqlx::query("INSERT INTO link VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
+        sqlx::query("INSERT INTO link VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(stored(row.intensity_property_id))
@@ -467,6 +467,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .bind(row.replaces_copy)
             .bind(row.wear.as_ref().map(Json))
             .bind(word(&row.response))
+            .bind(row.place_property_id.map(stored))
             .execute(&mut *connection)
             .await?;
     }
