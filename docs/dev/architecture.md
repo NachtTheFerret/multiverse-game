@@ -25,6 +25,9 @@ One WebSocket (`ws://127.0.0.1:4000/ws`, this machine only), JSON messages writt
 answers each `watch` with a `snapshot` or a `refused`, and sends a new `snapshot` each time the
 world changes. It reads the world once, at start: restart it after an import.
 
+The curves of the inspector come from what the server noted since it started: it keeps each
+change of each value in memory, 400 at most per value. This fits a trial world, not a large one.
+
 ## Time
 
 Days go by on the server, at the pace a browser asks with `set_pace` (`paused`, `fast` a day a

@@ -2,7 +2,7 @@
 export const labels = {
   title: "Inspecteur du monde",
   world: (day: number) => `Monde d'essai · jour ${day}`,
-  connected: "connecté · lecture seule",
+  connected: "connecté",
   disconnected: "déconnecté",
   search: "Chercher une entité…",
   noResult: (query: string) => `Aucune entité ne s'appelle « ${query} ».`,
@@ -37,4 +37,58 @@ export const labels = {
   homeless: "ne vit nulle part",
   notAsked: "pas consultée",
   limited: (min: string, max: string) => `Ramenée dans les limites : ${min} à ${max}.`,
+  time: "Le temps",
+  paces: {
+    paused: "⏸ Pause",
+    fast: "1 jour/s",
+    faster: "10 jours/s",
+    game: "Vitesse du jeu",
+  },
+  step: "+1 jour",
+  dayFailed:
+    "Le temps s'est arrêté : un jour n'a pas pu être calculé ou enregistré. Le terminal du serveur dit pourquoi.",
+  day: (day: number) => `jour ${day}`,
+  shortDay: (day: number) => `j${day}`,
+  curve: (property: string, days: number) => `${property} sur ${days} jour${days > 1 ? "s" : ""}`,
+  target: (value: string) => `cible ${value}`,
+  boundOf: (act: string, value: string) => `seuil « ${act} » ${value}`,
+  mark: (act: string, day: number) => `${act} j${day}`,
+  journal: "Journal des faits",
+  quiet: "Il ne s'est encore rien passé.",
+  bound: (property: string, value: string, atLeast: boolean) =>
+    `${property} d'${atLeast ? "au moins" : "au plus"} ${value}`,
+  restStep: "Au repos",
+  restSays: (value: string) => `${value} : sa valeur si rien ne la pousse`,
+  pushStep: "Ce qui la pousse",
+  targetStep: "Cible",
+  momentStep: "Valeur du moment",
+  pace: (speed: string, isBar: boolean) =>
+    `elle bouge d'au plus ${speed} par jour${isBar ? ", de moins en moins vite loin de zéro" : ""}`,
+  effectStep: "Effets",
+  withEffects: (value: string) => `avec les effets : ${value}`,
+  total: "Total",
+  noEffect: "aucun",
+  sum: (rest: string, total: string, target: string) =>
+    `${rest} ${total.replace(/^([+−])/, "$1 ")} = ${target}`,
+  one: (property: string, name: string) => `${property} · ${name}`,
+  crowd: {
+    contacts: (property: string, count: number) => `${property} des voisins : moyenne de ${count}`,
+    container: (property: string, count: number) =>
+      `${property} des occupants : moyenne de ${count}`,
+  },
+  level: (value: string, level: string) => `${value}, niveau ${level}`,
+  averageLevel: (level: string) => `niveau moyen ${level}`,
+  strength: (value: string) => `force du lien ${value}`,
+  sensitivity: (factor: string, name: string, value: string) =>
+    `sensibilité ${factor} (${name} ${value})`,
+  source: (name: string, level: string) => `${name} : niveau ${level}`,
+  who: "Qui compte, le plus lourd d'abord",
+  fromProfile: (profile: string) => `profil ${profile}`,
+  putOn: "posé sur l'entité",
+  and: " et ",
+  effectStatus: {
+    cut: "annulé par un autre",
+    weaker: "plus faible qu'un autre de sa famille",
+    tags_missing: "il manque un tag",
+  },
 };

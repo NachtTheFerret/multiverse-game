@@ -6,6 +6,7 @@ use futures_util::{SinkExt, StreamExt};
 use protocol::Pace;
 use protocol::view::EntityView;
 use sim::id::RegionId;
+use sim::world::World;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite};

@@ -13,6 +13,17 @@ const piety = (value: string, steps: StepView[]): ValueView => ({
   max: "30",
   limited: false,
   steps,
+  movement: {
+    rest: value,
+    moment: value,
+    speed: "4",
+    target: value,
+    pushes: [],
+    total: "0",
+    effects: [],
+    thresholds: [],
+    history: [],
+  },
 });
 
 const home = (name: string, value: string | null): StepView => ({

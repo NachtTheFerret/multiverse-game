@@ -11,7 +11,7 @@
 | P | Server gone: what was shown stays, with its day | covered | e2e |
 | P | Database down or save damaged: the server does not start | covered | `crates/store/tests` |
 | X | Retry after the server went away | covered | e2e |
-| C | Several tabs | by construction: the server only reads | |
+| C | Several tabs | by construction: one world, one pace | |
 | E | Page and server of different versions | covered | e2e |
 | E | Narrow window: the columns stack | manual | |
 | S | A page of another site cannot read the world | covered | `socket/tests.rs` |

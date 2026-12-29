@@ -17,6 +17,7 @@ mod effects;
 pub mod entity;
 mod events;
 mod gained;
+mod outlook;
 mod push;
 mod reading;
 mod resolve;
@@ -29,6 +30,7 @@ use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue,
 type Pending = (Id<Profile>, Id<Entity>, Option<Id<Fact>>);
 
 pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
+pub use outlook::{Outlook, ValueRead};
 pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use tags::{EffectiveTag, TagSource};

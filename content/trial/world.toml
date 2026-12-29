@@ -30,5 +30,5 @@ name = "Nox"
 profile = "Vampire"
 home = "Quartier d'essai"
 location = "Quartier d'essai"
-values = { "Agilité" = 10 }
+values = { "Robustesse" = 10, "Agilité" = 10, "Vigueur" = 10, "Volonté" = 10, "Intellect" = 10, "Présence" = 10 }
 effects = ["Force vampirique"]

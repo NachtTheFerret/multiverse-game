@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use protocol::Pace;
+use protocol::view::History;
 use sim::catalog::Catalog;
 use sim::world::World;
 use store::{PgPool, StoreError};
@@ -40,6 +41,8 @@ pub struct Saves {
 pub struct State {
     /// The world.
     pub world: World,
+    /// What the values were, since the server started.
+    pub history: History,
     // Days went by since the last save.
     unsaved: bool,
     // A day stopped halfway: the world in memory is no longer one to go on with or to save.
@@ -64,10 +67,14 @@ pub struct Live {
 impl Live {
     /// A world at rest. Without saves, nothing is written.
     pub fn new(world: World, catalog: Catalog, saves: Option<Saves>, game_day: Duration) -> Self {
+        let mut history = History::default();
+        // A world that cannot be read says so on its first day.
+        let _ = history.record(&world, &catalog);
         Self {
             catalog,
             state: RwLock::new(State {
                 world,
+                history,
                 unsaved: false,
                 broken: false,
                 saved_at: Instant::now(),
@@ -133,6 +140,8 @@ impl Live {
             return Err(error.into());
         }
         state.unsaved = true;
+        let State { world, history, .. } = &mut *state;
+        history.record(world, &self.catalog)?;
         if self.pace() == Pace::Paused || state.saved_at.elapsed() >= SAVE_EVERY {
             self.write(&mut state).await?;
         }

@@ -1,5 +1,6 @@
 import type { EntityView, Link, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
+import { shown } from "#src/shown";
 
 type Props = {
   view: EntityView;
@@ -27,7 +28,7 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
     >
       <span>{value.name}</span>
       {value.is_bar && <Bar value={Number(value.value)} />}
-      <b>{value.value}</b>
+      <b>{shown(value.value)}</b>
     </button>
   );
   const numbers = view.values.filter((value) => !value.is_bar);

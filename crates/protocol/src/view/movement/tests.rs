@@ -1,0 +1,261 @@
+use sim::catalog::Catalog;
+use sim::id::RegionId;
+use sim::world::World;
+
+use super::*;
+use crate::view::{EntityView, ValueView, entity_view, summaries};
+
+// A military district, two people in it, one of whom boils over, and a charm on the other.
+const CONTENT: &str = r#"
+[rules]
+levels = [16, 46, 71, 89]
+resistance = 125
+reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
+max_intensity = 4
+max_sensitivity = 2
+
+[[property]]
+name = "war"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "anger"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+[[property]]
+name = "calm"
+kind = "number"
+carried_by = "mind"
+min = 0
+max = 100
+speed = 1
+
+[[tag]]
+name = "alive"
+
+[[profile_type]]
+name = "person"
+properties = ["anger", "calm"]
+[[profile_type]]
+name = "place"
+properties = ["war"]
+
+[[profile]]
+name = "person"
+type = "person"
+tags = [{ tag = "alive" }]
+[[profile]]
+name = "place"
+type = "place"
+[[profile]]
+name = "outburst"
+type = "person"
+parent = "person"
+trigger = "boiling"
+
+[[trigger]]
+name = "boiling"
+when = [{ property = "anger", at_least = 50 }]
+wait_days = 7
+
+[[effect]]
+name = "charm"
+family = "charm"
+add = { calm = 4 }
+percent = { calm = 10 }
+
+[[link]]
+name = "war heats"
+from = "war"
+to = "anger"
+coefficient = 20
+scope = "contents"
+[[link]]
+name = "anger spreads"
+from = "anger"
+to = "anger"
+sensitivity = "calm"
+coefficient = 3
+scope = "contacts"
+
+[[entity]]
+name = "barracks"
+profile = "place"
+values = { war = 90 }
+[[entity]]
+name = "ann"
+profile = "person"
+home = "barracks"
+location = "barracks"
+effects = ["charm"]
+values = { calm = 6 }
+[[entity]]
+name = "bob"
+profile = "person"
+home = "barracks"
+location = "barracks"
+values = { anger = 48, calm = 10 }
+"#;
+
+fn world() -> (World, Catalog) {
+    let file = content::parse(CONTENT).expect("well written");
+    let catalog = content::compile::compile(&file, &mut Default::default()).expect("sound");
+    let mut world = World::new(1);
+    let now = world.now();
+    let region = world.region_mut(RegionId::default());
+    content::world::populate(&file, &catalog, region, now).expect("entities");
+    (world, catalog)
+}
+
+fn view(world: &World, catalog: &Catalog, history: &History, name: &str) -> EntityView {
+    let found = summaries(world, catalog)
+        .into_iter()
+        .find(|e| e.name == name);
+    entity_view(world, catalog, history, &found.expect("it").id).expect("seen")
+}
+
+fn value<'a>(view: &'a EntityView, name: &str) -> &'a ValueView {
+    view.values.iter().find(|v| v.name == name).expect("it")
+}
+
+// The world after some days, with its history.
+fn after(days: u32) -> (World, Catalog, History) {
+    let (mut world, catalog) = world();
+    let mut history = History::default();
+    history.record(&world, &catalog).expect("readable");
+    for _ in 0..days {
+        world.pass_day(&catalog).expect("a sound world");
+        history.record(&world, &catalog).expect("readable");
+    }
+    (world, catalog, history)
+}
+
+#[test]
+fn says_who_pushes_a_value_by_how_much_and_where_to() {
+    let (world, catalog, history) = after(0);
+
+    let ann = view(&world, &catalog, &history, "ann");
+    let anger = &value(&ann, "anger").movement;
+
+    let [war, neighbours] = &anger.pushes[..] else {
+        panic!("two pushes: {:?}", anger.pushes);
+    };
+    assert_eq!((war.what.as_str(), war.scope), ("war", ScopeView::Contents));
+    assert_eq!(war.sources[0].entity.name, "barracks");
+    assert_eq!(
+        (war.sources[0].value.as_str(), war.weight.as_str()),
+        ("90", "4")
+    );
+    assert_eq!((war.strength.as_str(), war.amount.as_str()), ("20", "80"));
+    assert_eq!(war.sensitivity, None);
+    assert_eq!(neighbours.scope, ScopeView::Contacts);
+    let cares = neighbours.sensitivity.as_ref().expect("calm counts");
+    // 6, +4 and +10 %: the value the charm gives is the one that counts.
+    assert_eq!(
+        (
+            cares.name.as_str(),
+            cares.value.as_str(),
+            cares.factor.as_str()
+        ),
+        ("calm", "11", "1.1")
+    );
+    assert_eq!(
+        (neighbours.amount.as_str(), anger.total.as_str()),
+        ("6.6", "86.6")
+    );
+    assert_eq!(
+        (
+            anger.rest.as_str(),
+            anger.speed.as_str(),
+            anger.target.as_str()
+        ),
+        ("0", "4", "86.6")
+    );
+}
+
+#[test]
+fn says_what_each_effect_does() {
+    let (world, catalog, history) = after(0);
+
+    let ann = view(&world, &catalog, &history, "ann");
+    let calm = &value(&ann, "calm").movement;
+
+    let [charm] = &calm.effects[..] else {
+        panic!("one effect: {:?}", calm.effects);
+    };
+    assert_eq!(
+        (
+            charm.name.as_str(),
+            charm.add.as_str(),
+            charm.percent.as_str()
+        ),
+        ("charm", "4", "10")
+    );
+    assert!(charm.own && charm.profiles.is_empty());
+    assert_eq!(charm.status, EffectStatusView::Counted);
+    assert_eq!(calm.moment, "6");
+}
+
+#[test]
+fn keeps_each_change_of_a_value_and_nothing_else() {
+    let (world, catalog, history) = after(3);
+
+    let ann = view(&world, &catalog, &history, "ann");
+
+    let anger = &value(&ann, "anger").movement.history;
+    assert_eq!(
+        anger.iter().map(|p| p.day).collect::<Vec<_>>(),
+        [1, 2, 3, 4]
+    );
+    assert_eq!(
+        anger.last().map(|p| &p.value),
+        Some(&value(&ann, "anger").value)
+    );
+    // A value that stays takes one point.
+    assert_eq!(value(&ann, "calm").movement.history.len(), 1);
+}
+
+#[test]
+fn forgets_the_oldest_change_past_the_most_it_keeps() {
+    let (world, catalog) = world();
+    let mut history = History::default();
+    history.record(&world, &catalog).expect("readable");
+    for points in history.changes.values_mut() {
+        points.resize(POINTS, (0, Value::from_thousandths(-1)));
+    }
+
+    history.record(&world, &catalog).expect("readable");
+
+    assert!(history.changes.values().all(|p| p.len() == POINTS));
+}
+
+#[test]
+fn shows_the_bound_watched_and_what_happened_because_of_it() {
+    let (world, catalog, history) = after(3);
+
+    let ann = view(&world, &catalog, &history, "ann");
+
+    let watched = &value(&ann, "anger").movement.thresholds;
+    let [bound] = &watched[..] else {
+        panic!("one bound: {watched:?}");
+    };
+    assert_eq!(
+        (bound.act.as_str(), bound.at_least, bound.value.as_str()),
+        ("outburst", true, "50")
+    );
+    assert!(value(&ann, "calm").movement.thresholds.is_empty());
+    let [fact] = &ann.facts[..] else {
+        panic!("one fact: {:?}", ann.facts);
+    };
+    assert_eq!(
+        (fact.act.as_str(), fact.actor.name.as_str()),
+        ("outburst", "bob")
+    );
+    assert_eq!(fact.because, *watched);
+}

@@ -5,6 +5,7 @@ import type {
   ClientMessage,
   EntitySummary,
   EntityView,
+  Pace,
   ServerMessage,
 } from "#src/generated/protocol";
 
@@ -14,9 +15,19 @@ export type WorldState = {
   day: number | null;
   entities: EntitySummary[];
   view: EntityView | null;
+  pace: Pace;
+  /** A day failed: time is stopped until it is asked to go again. */
+  stopped: boolean;
 };
 
-const EMPTY: WorldState = { status: "loading", day: null, entities: [], view: null };
+const EMPTY: WorldState = {
+  status: "loading",
+  day: null,
+  entities: [],
+  view: null,
+  pace: "paused",
+  stopped: false,
+};
 
 // Our own server writes the messages, from the types this file imports: only the frame is checked.
 function isServerMessage(data: unknown): data is ServerMessage {
@@ -30,13 +41,32 @@ export function useWorld() {
   const socket = useRef<WebSocket | null>(null);
   const watched = useRef<string | null>(null);
 
-  const watch = useCallback((entity: string | null) => {
-    watched.current = entity;
-    const message: ClientMessage = { type: "watch", entity };
+  const send = useCallback((message: ClientMessage) => {
     if (socket.current?.readyState === WebSocket.OPEN) {
       socket.current.send(JSON.stringify(message));
     }
   }, []);
+
+  const watch = useCallback(
+    (entity: string | null) => {
+      watched.current = entity;
+      send({ type: "watch", entity });
+    },
+    [send],
+  );
+
+  const setPace = useCallback(
+    (pace: Pace) => {
+      setState((old) => ({ ...old, stopped: false }));
+      send({ type: "set_pace", pace });
+    },
+    [send],
+  );
+
+  const step = useCallback(() => {
+    setState((old) => ({ ...old, stopped: false }));
+    send({ type: "step" });
+  }, [send]);
 
   useEffect(() => {
     const scheme = window.location.protocol === "https:" ? "wss" : "ws";
@@ -54,10 +84,12 @@ export function useWorld() {
         setState((old) => ({ ...old, status, day: message.day }));
         if (!outdated) watch(watched.current);
       } else if (message.type === "snapshot") {
-        const { day, entities, view } = message;
-        setState((old) => ({ ...old, day, entities, view: view ?? old.view }));
+        const { day, pace, entities, view } = message;
+        setState((old) => ({ ...old, day, pace, entities, view: view ?? old.view }));
         const first = entities.toSorted((a, b) => a.name.localeCompare(b.name))[0];
         if (!view && first) watch(first.id);
+      } else if (message.code === "day_failed") {
+        setState((old) => ({ ...old, stopped: true }));
       } else if (message.code === "unknown_entity") {
         // The world no longer holds it: start over from the list.
         setState((old) => ({ ...old, view: null }));
@@ -78,5 +110,5 @@ export function useWorld() {
     setAttempt((old) => old + 1);
   }, []);
 
-  return { ...state, watch, retry };
+  return { ...state, watch, retry, setPace, step };
 }
