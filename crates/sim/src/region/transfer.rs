@@ -41,6 +41,13 @@ impl Region {
         }
     }
 
+    // How many a traveller takes with it, itself left aside.
+    pub(crate) fn carried(&self, traveller: Id<Entity>) -> u64 {
+        let aboard = self.aboard(traveller).into_iter();
+        let all: u64 = aboard.map(|id| u64::from(self.members(id))).sum();
+        all.saturating_sub(u64::from(self.members(traveller)))
+    }
+
     // Takes out a traveller at `gate`, to be put in another region. What was flying to it, or
     // from it, now flies to the gate, or from it.
     pub(crate) fn take(

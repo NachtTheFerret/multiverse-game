@@ -16,7 +16,7 @@ mod access;
 mod aim;
 mod beat;
 mod crowd;
-mod danger;
+pub(crate) mod danger;
 mod effects;
 pub mod entity;
 mod events;
@@ -30,7 +30,7 @@ mod outlook;
 mod pace;
 mod packet;
 mod past;
-mod path;
+pub(crate) mod path;
 mod push;
 mod reading;
 mod resolve;
@@ -38,9 +38,9 @@ mod split;
 mod swing;
 mod tags;
 mod transfer;
-mod trip;
+pub(crate) mod trip;
 mod wear;
-mod zone;
+pub(crate) mod zone;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
 
@@ -128,6 +128,12 @@ pub enum EntityError {
     /// A place, or the way to it, is shut to whoever asks.
     #[error("{0:?} is closed to it")]
     Shut(Id<Entity>),
+    /// The crossing is farther than it reaches.
+    #[error("{0:?} cannot reach that far")]
+    TooFar(Id<Entity>),
+    /// It carries more than the crossing takes.
+    #[error("{0:?} carries too many for this crossing")]
+    TooMany(Id<Entity>),
     /// Something lets no one through, and no curve goes round it.
     #[error("{0:?} has no way through")]
     NoWay(Id<Entity>),

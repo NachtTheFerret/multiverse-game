@@ -3,19 +3,24 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{
-    Carrier, Gesture, Profile, ProfileTag, ProfileType, Property, PropertyKind, PropertyRule, Tag,
-    Visibility,
+    Carrier, Effect, Gesture, Modifier, Profile, ProfileTag, ProfileType, Property, PropertyKind,
+    PropertyRule, Tag, TagMode, Visibility,
 };
 use crate::photo;
-use crate::region::Orbit;
+use crate::region::{Orbit, Position};
 use crate::time::SECONDS_PER_DAY;
 use crate::value::Value;
+use crate::world::{Hazard, LIGHT_YEAR, Means, Schedule};
 
 const PIETY: u64 = 1;
 const PASS: u64 = 1;
 const PLAIN: u64 = 1;
 const TOWN: u64 = 2;
 const BEARER: u64 = 3;
+// What can reach ten light-years and take two others.
+const JUMPER: u64 = 4;
+const RANGE: u64 = 2;
+const LOAD: u64 = 3;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -52,19 +57,64 @@ fn profile(counter: u64, piety: Option<i64>, tag: Option<u64>) -> Profile {
     }
 }
 
+fn number(counter: u64) -> Property {
+    Property {
+        id: id(counter),
+        name: format!("number {counter}"),
+        kind: PropertyKind::Number,
+        carried_by: Carrier::Body,
+        default_min: Value::ZERO,
+        default_max: points(1_000),
+        default_speed: points(1),
+        reference: points(1),
+        pacing: Default::default(),
+        splits_groups: false,
+    }
+}
+
+fn jumper() -> Profile {
+    let mut jumper = profile(JUMPER, None, None);
+    for (property, value) in [(RANGE, 10), (LOAD, 2)] {
+        let rule = PropertyRule {
+            base: Some(points(value)),
+            ..PropertyRule::default()
+        };
+        jumper.values.insert(id(property), rule);
+    }
+    jumper
+}
+
 fn catalog() -> Catalog {
     Catalog::new(Rows {
-        properties: vec![Property {
-            id: id(PIETY),
-            name: "piety".to_owned(),
-            kind: PropertyKind::Bar,
-            carried_by: Carrier::Mind,
-            default_min: points(-100),
-            default_max: points(100),
-            default_speed: points(4),
-            reference: points(10),
-            pacing: Default::default(),
-            splits_groups: false,
+        properties: vec![
+            number(RANGE),
+            number(LOAD),
+            Property {
+                id: id(PIETY),
+                name: "piety".to_owned(),
+                kind: PropertyKind::Bar,
+                carried_by: Carrier::Mind,
+                default_min: points(-100),
+                default_max: points(100),
+                default_speed: points(4),
+                reference: points(10),
+                pacing: Default::default(),
+                splits_groups: false,
+            },
+        ],
+        effects: vec![Effect {
+            id: id(1),
+            name: "shaken".to_owned(),
+            exclusive_family: None,
+            strength: 0,
+            duration: None,
+            tag_mode: TagMode::All,
+            tags: Default::default(),
+            modifiers: vec![Modifier::Add {
+                property: id(PIETY),
+                amount: points(10),
+            }],
+            actions: Vec::new(),
         }],
         tags: vec![Tag {
             id: id(PASS),
@@ -73,12 +123,13 @@ fn catalog() -> Catalog {
         types: vec![ProfileType {
             id: id(1),
             name: "any".to_owned(),
-            properties: [id(PIETY)].into(),
+            properties: [id(PIETY), id(RANGE), id(LOAD)].into(),
         }],
         profiles: vec![
             profile(PLAIN, None, None),
             profile(TOWN, Some(40), None),
             profile(BEARER, None, Some(PASS)),
+            jumper(),
         ],
         ..Rows::default()
     })
@@ -114,6 +165,8 @@ fn two() -> Two {
     let passage = Passage {
         seconds: 2 * SECONDS_PER_DAY,
         access: None,
+        open: None,
+        hazard: None,
     };
     world
         .set_passage(here, there, Some(passage))
@@ -244,6 +297,8 @@ fn lets_who_has_the_tag_through_a_reserved_passage() {
     let reserved = Passage {
         seconds: SECONDS_PER_DAY,
         access: Some(Access::Reserved(id(PASS))),
+        open: None,
+        hazard: None,
     };
     let set = two.world.set_passage(two.here, two.there, Some(reserved));
     set.expect("two systems");
@@ -375,6 +430,8 @@ fn keeps_waiting_when_its_gate_has_left_and_the_world_goes_on() {
     let passage = Passage {
         seconds: SECONDS_PER_DAY,
         access: None,
+        open: None,
+        hazard: None,
     };
     let inner = Gate {
         place: gate,
@@ -438,6 +495,8 @@ fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
     let endless = Passage {
         seconds: u64::MAX,
         access: None,
+        open: None,
+        hazard: None,
     };
     let refused = two.world.set_passage(two.here, two.there, Some(endless));
     assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
@@ -447,6 +506,8 @@ fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
     let open = Passage {
         seconds: 1,
         access: None,
+        open: None,
+        hazard: None,
     };
     let refused = two.world.set_passage(two.here, two.there, Some(open));
     assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
@@ -515,6 +576,8 @@ fn waits_when_the_passage_shuts_during_the_crossing() {
     let shut = Passage {
         seconds: SECONDS_PER_DAY,
         access: Some(Access::Closed),
+        open: None,
+        hazard: None,
     };
     two.world
         .set_passage(two.here, two.there, Some(shut))
@@ -568,4 +631,159 @@ fn opens_a_loop_of_homes_made_while_apart() {
     let region = two.world.region(two.here.region).expect("a system");
     assert_eq!(region.entity(ship).expect("back").lives_in_id, None);
     two.piety(two.here.region, child);
+}
+
+// A teleportation: within range, a few others at most, in a second.
+fn teleport(two: &mut Two, light_years: u64) -> Id<Entity> {
+    let far = i64::try_from(light_years * LIGHT_YEAR).expect("near enough");
+    two.world.set_star(two.here.region, Position::default());
+    two.world
+        .set_star(two.there.region, Position { x: far, y: 0 });
+    let means = Means {
+        range: Some(id(RANGE)),
+        load: Some(id(LOAD)),
+        seconds: Some(1),
+        through: Some(id(PASS)),
+    };
+    two.world.set_means("teleport", Some(means));
+    let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, jumper, two.here.place);
+    jumper
+}
+
+fn jump(two: &mut Two, traveller: Id<Entity>) -> Result<GameTime, EntityError> {
+    let (region, to) = (two.here.region, two.there);
+    two.world
+        .cross(&two.catalog, region, traveller, "teleport", to)
+}
+
+#[test]
+fn crosses_without_a_passage_by_a_means_within_its_range() {
+    let mut two = two();
+    let jumper = teleport(&mut two, 9);
+
+    jump(&mut two, jumper).expect("within range");
+    two.days(1);
+
+    let there = two.world.region(two.there.region).expect("a system");
+    let found = there.entity(jumper).expect("arrived").located_in_id;
+    assert_eq!(found, Some(two.there.place));
+}
+
+#[test]
+fn refuses_what_is_out_of_reach_too_loaded_or_without_the_means() {
+    let mut two = two();
+    let jumper = teleport(&mut two, 11);
+    assert_eq!(jump(&mut two, jumper), Err(EntityError::TooFar(jumper)));
+
+    let jumper = teleport(&mut two, 9);
+    for _ in 0..3 {
+        let aboard = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+        inside(&mut two.world, aboard, jumper);
+    }
+    assert_eq!(jump(&mut two, jumper), Err(EntityError::TooMany(jumper)));
+
+    let ship = two.ship;
+    assert_eq!(jump(&mut two, ship), Err(EntityError::TooFar(ship)));
+    two.world.set_means("teleport", None);
+    let gone = Err(EntityError::NoWay(two.there.place));
+    assert_eq!(jump(&mut two, jumper), gone);
+}
+
+#[test]
+fn takes_the_time_of_the_distance_through_the_void() {
+    let mut two = two();
+    let jumper = teleport(&mut two, 1);
+    two.world.set_means("void", Some(Means::default()));
+    let (region, to) = (two.here.region, two.there);
+
+    let slow = two.world.cross(&two.catalog, region, jumper, "void", to);
+
+    assert_eq!(slow, Err(EntityError::CannotTravel(jumper)), "no speed");
+}
+
+#[test]
+fn a_closed_place_stops_a_teleportation_unless_it_passes_through() {
+    let mut two = two();
+    let jumper = teleport(&mut two, 9);
+    let region = two.world.region_mut(two.here.region);
+    region
+        .set_access(two.here.place, Some(Access::Closed))
+        .expect("a place");
+    assert_eq!(
+        jump(&mut two, jumper),
+        Err(EntityError::Shut(two.here.place))
+    );
+
+    let bearer = born(&mut two.world, &two.catalog, two.here.region, BEARER);
+    inside(&mut two.world, bearer, two.here.place);
+    two.world.set_means(
+        "ghost",
+        Some(Means {
+            seconds: Some(1),
+            through: Some(id(PASS)),
+            ..Means::default()
+        }),
+    );
+    let region = two.world.region_mut(two.there.region);
+    region
+        .set_access(two.there.place, Some(Access::Closed))
+        .expect("a place");
+    let (from, to) = (two.here.region, two.there);
+    two.world
+        .cross(&two.catalog, from, bearer, "ghost", to)
+        .expect("it passes through");
+    two.days(1);
+
+    assert_eq!(two.systems(bearer), 1);
+    assert!(two.world.voyage(bearer).is_none());
+}
+
+#[test]
+fn is_shut_when_a_passage_that_comes_and_goes_is_not_there() {
+    let mut two = two();
+    let later = Passage {
+        seconds: 1,
+        access: None,
+        open: Some(Schedule {
+            starts: GameTime::from_seconds(SECONDS_PER_DAY),
+            lasts: None,
+            every: None,
+        }),
+        hazard: None,
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(later))
+        .expect("two systems");
+    assert_eq!(two.send(), Err(EntityError::Shut(two.there.place)));
+
+    two.days(1);
+
+    two.send().expect("it is there now");
+}
+
+#[test]
+fn may_harm_all_aboard_on_a_hazardous_passage() {
+    for (chance, felt) in [(100, 10), (0, 0)] {
+        let mut two = two();
+        let sailor = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+        inside(&mut two.world, sailor, two.ship);
+        let passage = Passage {
+            seconds: 1,
+            access: None,
+            open: None,
+            hazard: Some(Hazard {
+                chance,
+                effect_id: id(1),
+            }),
+        };
+        two.world
+            .set_passage(two.here, two.there, Some(passage))
+            .expect("two systems");
+
+        two.send().expect("an open passage");
+        two.days(1);
+
+        assert_eq!(two.piety(two.there.region, sailor), points(felt));
+    }
 }

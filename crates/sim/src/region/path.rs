@@ -383,7 +383,7 @@ pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> b
 }
 
 // In a straight line, in whole metres.
-pub(super) fn distance(from: Position, to: Position) -> u64 {
+pub(crate) fn distance(from: Position, to: Position) -> u64 {
     let square = |from: i64, to: i64| u128::from(from.abs_diff(to)).pow(2);
     let sum = square(from.x, to.x).saturating_add(square(from.y, to.y));
     u64::try_from(sum.isqrt()).unwrap_or(u64::MAX)

@@ -4,9 +4,13 @@
 use serde::{Deserialize, Serialize};
 
 use super::World;
+use super::means::passes_through;
 use crate::catalog::Catalog;
+use crate::catalog::records::Effect;
 use crate::id::{Id, RegionId};
+use crate::region::danger::draw;
 use crate::region::entity::Entity;
+use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 
@@ -22,6 +26,26 @@ pub struct Gate {
     pub place: Id<Entity>,
 }
 
+/// When a passage that comes and goes is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Schedule {
+    /// When it first is there.
+    pub starts: GameTime,
+    /// How long it stays each time, in seconds; for good without it.
+    pub lasts: Option<u64>,
+    /// How often it comes back, in seconds from one start to the next.
+    pub every: Option<u64>,
+}
+
+/// What a crossing risks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hazard {
+    /// The chance in percent, for one crossing, that harm is done.
+    pub chance: u8,
+    /// The effect then put on the traveller and all aboard.
+    pub effect_id: Id<Effect>,
+}
+
 /// A way between two gates of two systems, the same in both directions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
@@ -29,6 +53,10 @@ pub struct Passage {
     pub seconds: u64,
     /// What shuts it.
     pub access: Option<Access>,
+    /// When it is there, for one that comes and goes.
+    pub open: Option<Schedule>,
+    /// What crossing it risks.
+    pub hazard: Option<Hazard>,
 }
 
 /// A traveller between two systems, with all that is aboard.
@@ -44,6 +72,8 @@ pub struct Voyage {
     pub arrives: GameTime,
     /// Whether it is going back the way it came, which then lets it through whatever it says.
     pub back: bool,
+    /// The means it crosses by, when not a passage.
+    pub means: Option<String>,
     load: Region,
 }
 
@@ -99,19 +129,7 @@ impl World {
         to: Gate,
     ) -> Result<GameTime, EntityError> {
         let now = self.now;
-        let here = self
-            .regions
-            .get(&region)
-            .ok_or(EntityError::UnknownEntity(traveller))?;
-        let entity = here.entity(traveller)?;
-        if entity.ended_at.is_some() {
-            return Err(EntityError::Ended(traveller));
-        }
-        if here.trip(traveller).is_some() {
-            return Err(EntityError::Travelling(traveller));
-        }
-        let no_way = EntityError::NoWay(to.place);
-        let place = entity.located_in_id.ok_or(no_way)?;
+        let (here, place) = self.ready(region, traveller)?;
         let from = Gate { region, place };
         let passage = *self.passage(from, to).ok_or(EntityError::NoWay(to.place))?;
         self.check_gate(to)?;
@@ -126,16 +144,59 @@ impl World {
         if let Some(shut) = here.closed_around(place)? {
             return Err(EntityError::Shut(shut));
         }
+        let there = passage
+            .open
+            .is_none_or(|open| recurring(open.starts, open.lasts, open.every, now));
+        if !there {
+            return Err(EntityError::Shut(to.place));
+        }
+        self.depart(catalog, (from, to), traveller, passage.seconds, None)
+    }
+
+    // The region and place of a traveller that may set out.
+    pub(super) fn ready(
+        &self,
+        region: RegionId,
+        traveller: Id<Entity>,
+    ) -> Result<(&Region, Id<Entity>), EntityError> {
+        let here = self
+            .regions
+            .get(&region)
+            .ok_or(EntityError::UnknownEntity(traveller))?;
+        let entity = here.entity(traveller)?;
+        if entity.ended_at.is_some() {
+            return Err(EntityError::Ended(traveller));
+        }
+        if here.trip(traveller).is_some() {
+            return Err(EntityError::Travelling(traveller));
+        }
+        let place = entity
+            .located_in_id
+            .ok_or(EntityError::CannotTravel(traveller))?;
+        Ok((here, place))
+    }
+
+    // Takes the traveller out of its system, to arrive that many seconds from now.
+    pub(super) fn depart(
+        &mut self,
+        catalog: &Catalog,
+        (from, to): (Gate, Gate),
+        traveller: Id<Entity>,
+        lasting: u64,
+        means: Option<String>,
+    ) -> Result<GameTime, EntityError> {
+        let now = self.now;
         let load = self
-            .region_mut(region)
-            .take(catalog, traveller, place, now)?;
-        let arrives = now.after(passage.seconds);
+            .region_mut(from.region)
+            .take(catalog, traveller, from.place, now)?;
+        let arrives = now.after(lasting.min(LONGEST));
         let voyage = Voyage {
             from,
             to,
             departs: now,
             arrives,
             back: false,
+            means,
             load,
         };
         self.voyages.insert(traveller, voyage);
@@ -163,6 +224,7 @@ impl World {
     // Hands the voyages due by that date to their systems, the first to arrive first. Shut to
     // it, a door keeps the traveller waiting: the next day tries again.
     pub(super) fn deliver(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        let seed = self.randomness.seed();
         let due = self
             .voyages
             .iter()
@@ -173,12 +235,31 @@ impl World {
             if !self.admitted(catalog, id)? {
                 continue;
             }
-            if let Some(voyage) = self.voyages.remove(&id) {
-                self.region_mut(voyage.to.region)
-                    .put_in(voyage.load, id, voyage.to.place)?;
+            let Some(voyage) = self.voyages.remove(&id) else {
+                continue;
+            };
+            let harm = self.harm(&voyage, id, seed);
+            let aboard: Vec<_> = voyage.load.entities().map(|entity| entity.id).collect();
+            let region = self.region_mut(voyage.to.region);
+            region.put_in(voyage.load, id, voyage.to.place)?;
+            if let Some(effect) = harm {
+                for entity in aboard {
+                    region.add_effect(catalog, entity, effect, now)?;
+                }
             }
         }
         Ok(())
+    }
+
+    // The effect the crossing did, drawn once for it: the same seed, traveller and departure
+    // always draw the same.
+    fn harm(&self, voyage: &Voyage, traveller: Id<Entity>, seed: u64) -> Option<Id<Effect>> {
+        if voyage.means.is_some() {
+            return None;
+        }
+        let hazard = self.passage(voyage.from, voyage.to)?.hazard?;
+        let name = [seed, traveller.bits(), 0, 0, voyage.departs.seconds()];
+        (draw(name) % 100 < u64::from(hazard.chance)).then_some(hazard.effect_id)
     }
 
     fn admitted(&self, catalog: &Catalog, traveller: Id<Entity>) -> Result<bool, EntityError> {
@@ -193,13 +274,21 @@ impl World {
         if gate.map_or(true, |gate| gate.ended_at.is_some()) {
             return Ok(false);
         }
+        if let Some(name) = &voyage.means {
+            let through = self.means.get(name).and_then(|means| means.through);
+            if passes_through(&voyage.load, catalog, traveller, through)? {
+                return Ok(true);
+            }
+        }
         let tags = voyage.load.tags(catalog, traveller)?;
         let passes = |access: &Access| match access {
             Access::Closed => false,
             Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
         };
         // A passage taken away since does not stop who was already in it.
-        let through = self.passage(voyage.from, voyage.to);
+        let through = self
+            .passage(voyage.from, voyage.to)
+            .filter(|_| voyage.means.is_none());
         let held = through.and_then(|passage| passage.access);
         if !voyage.back && held.is_some_and(|access| !passes(&access)) {
             return Ok(false);
@@ -207,7 +296,7 @@ impl World {
         Ok(there.shut_to(voyage.to.place, passes)?.is_none())
     }
 
-    fn check_gate(&self, gate: Gate) -> Result<(), EntityError> {
+    pub(super) fn check_gate(&self, gate: Gate) -> Result<(), EntityError> {
         let unknown = EntityError::UnknownEntity(gate.place);
         let entity = self
             .regions
