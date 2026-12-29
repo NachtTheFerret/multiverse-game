@@ -184,8 +184,7 @@ async fn neither_saves_nor_goes_on_after_a_day_stopped_halfway(pool: PgPool) {
     store::migrate(&pool).await.expect("a new database");
     let folder = Folder::new("broken");
     let live = trial(Some(saves(&pool, &folder)));
-    // No sound content makes a day fail: the mark it leaves is put by hand.
-    live.state.write().await.broken = true;
+    live.break_for_test().await;
 
     live.step().await;
     live.set_pace(Pace::Paused).await;

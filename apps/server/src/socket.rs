@@ -24,7 +24,8 @@ pub fn router(live: Arc<Live>) -> Router {
     Router::new().route("/ws", get(connect)).with_state(live)
 }
 
-// A browser lets any page open a WebSocket to this machine: only local pages may read.
+// A browser lets any page open a WebSocket to this machine: only local pages may read the
+// world and drive its time.
 fn is_local(headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(ORIGIN) else {
         return true;
@@ -99,6 +100,10 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
     let mut watched: Option<Option<String>> = None;
     loop {
         let message = tokio::select! {
+            // In this order: a failure is said before the world it left is shown, and a request
+            // is read however fast the world changes.
+            biased;
+            Ok(()) = failures.changed() => refused(RefusalCode::DayFailed),
             received = socket.recv() => {
                 let Some(Ok(message)) = received else { return };
                 let Message::Text(request) = message else { continue };
@@ -119,8 +124,6 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
                     Err(_) => refused(RefusalCode::InvalidMessage),
                 }
             }
-            // A failure is said before the world it left is shown.
-            Ok(()) = failures.changed() => refused(RefusalCode::DayFailed),
             Ok(()) = changes.changed() => match &watched {
                 Some(entity) => snapshot(&live, entity.as_deref()).await,
                 None => continue,

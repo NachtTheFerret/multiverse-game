@@ -113,7 +113,8 @@ impl Live {
         self.tell();
     }
 
-    /// Lets one day go by and saves it, at once when time stands still.
+    /// Lets one day go by and saves it, at once when time stands still. Asked while time runs,
+    /// it adds a day, saved with the running ones.
     pub async fn step(&self) {
         let done = self.pass_day().await;
         if let Err(error) = done {
@@ -196,6 +197,14 @@ impl Live {
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+impl Live {
+    // No sound content makes a day fail: the mark it leaves is put by hand.
+    pub(crate) async fn break_for_test(&self) {
+        self.state.write().await.broken = true;
     }
 }
 

@@ -1,5 +1,6 @@
 //! Runs the live world and serves the players. For now it imports content and shows the world.
 
+mod game_day;
 mod live;
 mod socket;
 
@@ -19,8 +20,6 @@ const WORLD_SEED: u64 = 42;
 const USAGE: &str = "usage: server import <folder> | server serve";
 // This machine only: there is no account or password yet.
 const ADDRESS: &str = "127.0.0.1:4000";
-// A year of the game in a week: a day of the game lasts 7/365 of a day.
-const GAME_DAY_SECONDS: u64 = 1_657;
 
 /// Why the command failed.
 #[derive(Debug, Error)]
@@ -29,8 +28,8 @@ enum ServerError {
     NoDatabase,
     #[error("set PHOTO_DIR to the folder of the world's photos, or run through `just`")]
     NoPhotoFolder,
-    #[error("GAME_DAY_SECONDS must be a whole number of seconds above zero")]
-    GameDay,
+    #[error(transparent)]
+    GameDay(#[from] game_day::GameDayError),
     #[error(transparent)]
     Day(#[from] live::DayError),
     #[error("the world is empty: run `just import` first")]
@@ -75,17 +74,6 @@ fn photo_folder() -> Result<PathBuf, ServerError> {
     Ok(PathBuf::from(folder))
 }
 
-fn game_day() -> Result<Duration, ServerError> {
-    let seconds = match std::env::var("GAME_DAY_SECONDS") {
-        Ok(text) => text.parse().map_err(|_| ServerError::GameDay)?,
-        Err(_) => GAME_DAY_SECONDS,
-    };
-    if seconds == 0 {
-        return Err(ServerError::GameDay);
-    }
-    Ok(Duration::from_secs(seconds))
-}
-
 // The catalogue first, then the entities of the files that the world does not hold yet.
 async fn import(folder: &Path) -> Result<String, ServerError> {
     let photos = photo_folder()?;
@@ -121,7 +109,12 @@ async fn serve() -> Result<String, ServerError> {
         pool,
         folder: photos,
     };
-    let live = Arc::new(Live::new(world, catalog, Some(saves), game_day()?));
+    let live = Arc::new(Live::new(
+        world,
+        catalog,
+        Some(saves),
+        game_day::read(std::env::var("GAME_DAY_SECONDS"))?,
+    ));
     let clock = Arc::clone(&live);
     tokio::spawn(async move { clock.run().await });
     println!("server: listening on ws://{ADDRESS}/ws");
