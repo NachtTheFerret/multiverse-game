@@ -45,6 +45,9 @@ pub enum ContentError {
     /// A number of points too large to hold.
     #[error("`{0}`: this number is too large")]
     TooLarge(String),
+    /// The settings of the world are given twice.
+    #[error("`[rules]` is written twice")]
+    TwiceRules,
     /// Two entities of the files share a name.
     #[error("entity `{0}` is written twice")]
     TwiceEntity(String),

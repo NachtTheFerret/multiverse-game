@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use sim::catalog::records::{
-    Effect, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
+    Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
+    PropertyRule, Rules, Tag,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -11,7 +12,7 @@ use sim::time::SECONDS_PER_DAY;
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{EffectEntry, File, PropertyEntry, RuleEntry};
+use crate::files::{EffectEntry, File, LinkEntry, PropertyEntry, RuleEntry, RulesEntry};
 
 /// The identifiers of one table: a name keeps the identifier it was first given.
 #[derive(Debug)]
@@ -70,6 +71,8 @@ pub struct IdBook {
     pub profiles: Names<Profile>,
     /// Effects.
     pub effects: Names<Effect>,
+    /// Links.
+    pub links: Names<Link>,
 }
 
 fn points(row: &str, points: i64) -> Result<Value, ContentError> {
@@ -164,6 +167,35 @@ fn effect(entry: &EffectEntry, book: &mut IdBook) -> Result<Effect, ContentError
     })
 }
 
+fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
+    let name = entry.name.as_str();
+    let property = |of: &String| book.properties.find(name, "property", of);
+    let sensitivity = entry.sensitivity.as_ref().map(property).transpose()?;
+    Ok(Link {
+        intensity_property_id: property(&entry.from)?,
+        sensitivity_property_id: sensitivity,
+        changed_property_id: property(&entry.to)?,
+        coefficient: points(name, entry.coefficient)?,
+        scope: entry.scope,
+        replaces_copy: entry.replaces_copy,
+        id: book.links.give(name),
+        name: entry.name.clone(),
+    })
+}
+
+fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
+    let value = |number| points("rules", number);
+    let [first, second, third, fourth] = entry.levels;
+    Ok(Rules {
+        levels: [value(first)?, value(second)?, value(third)?, value(fourth)?],
+        resistance: value(entry.resistance)?,
+        // A percent is ten thousandths.
+        reactions: entry.reactions.map(|percent| i64::from(percent) * 10),
+        max_intensity: entry.max_intensity,
+        max_sensitivity: entry.max_sensitivity,
+    })
+}
+
 /// Makes a checked catalogue of the files, keeping the identifiers of the book. Names written
 /// twice are refused by the catalogue, as the two rows then share one identifier.
 pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> {
@@ -251,6 +283,15 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 .map(|effect| book.effects.find(name, "effect", effect))
                 .collect::<Result<_, _>>()?,
         });
+    }
+    for entry in &file.link {
+        rows.links.push(link(entry, book)?);
+    }
+    if file.more_rules {
+        return Err(ContentError::TwiceRules);
+    }
+    if let Some(entry) = &file.rules {
+        rows.rules = Some(rules(entry)?);
     }
     Ok(Catalog::new(rows)?)
 }

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use sim::catalog::records::{Carrier, Gesture, PropertyKind, TagMode, Visibility};
+use sim::catalog::records::{Carrier, Gesture, PropertyKind, Scope, TagMode, Visibility};
 
 /// One content file, or several put together.
 #[derive(Debug, Default, Deserialize)]
@@ -21,8 +21,15 @@ pub struct File {
     pub profile: Vec<ProfileEntry>,
     /// The `[[effect]]` tables.
     pub effect: Vec<EffectEntry>,
+    /// The `[[link]]` tables.
+    pub link: Vec<LinkEntry>,
+    /// The `[rules]` table, written once.
+    pub rules: Option<RulesEntry>,
     /// The `[[entity]]` tables: what a new world starts with.
     pub entity: Vec<EntityEntry>,
+    /// Whether two files gave `[rules]`.
+    #[serde(skip)]
+    pub more_rules: bool,
 }
 
 impl File {
@@ -34,6 +41,10 @@ impl File {
         self.profile_family.append(&mut other.profile_family);
         self.profile.append(&mut other.profile);
         self.effect.append(&mut other.effect);
+        self.link.append(&mut other.link);
+        // Two files that both give them would leave one unread: the compiler refuses it.
+        self.more_rules |= other.more_rules || (self.rules.is_some() && other.rules.is_some());
+        self.rules = other.rules.or(self.rules.take());
         self.entity.append(&mut other.entity);
     }
 }
@@ -212,4 +223,41 @@ pub struct EntityEntry {
     /// Its own resting values, in whole points, by property name.
     #[serde(default)]
     pub values: BTreeMap<String, i64>,
+}
+
+/// A link. The coefficient is in whole points.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkEntry {
+    /// The name shown.
+    pub name: String,
+    /// The property of the source.
+    pub from: String,
+    /// The property pushed.
+    pub to: String,
+    /// The property that makes the pushed entity react more or less.
+    pub sensitivity: Option<String>,
+    /// The points for one level.
+    pub coefficient: i64,
+    /// `self`, `contents`, `contacts` or `container`.
+    pub scope: Scope,
+    /// Whether the pushed entity stops copying this value from where it lives.
+    #[serde(default)]
+    pub replaces_copy: bool,
+}
+
+/// The settings of the whole world, in whole points.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RulesEntry {
+    /// Where the levels 1 to 4 of a bar start.
+    pub levels: [i64; 4],
+    /// How hard it is to move a bar away from zero.
+    pub resistance: i64,
+    /// The reaction of each segment of a bar, from -4 to 4, in percent.
+    pub reactions: [i32; 9],
+    /// The most a source weighs.
+    pub max_intensity: u8,
+    /// The most a number makes one react.
+    pub max_sensitivity: u8,
 }

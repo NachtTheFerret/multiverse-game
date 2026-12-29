@@ -12,6 +12,8 @@ Numbers are whole points.
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects` |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut` |
+| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` |
+| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. Any other does not exist for its entities:
@@ -23,6 +25,8 @@ Numbers are whole points.
 - `tags` is a list of `{ tag, gesture, visibility }`. `gesture` is `gives` (default), `removes`,
   `shows` or `masks`; `visibility` is `visible` (default), `discreet` or `hidden`.
 - A bar stays between -100 and 100.
+- `[rules]`: `levels` is where the four levels of a bar start; `reactions` gives, for the nine
+  segments from -4 to 4, how strongly a bar used as sensitivity makes one react, in percent.
 - `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
   `cut` lists effects. `days` is how long the effect lasts once put on an entity.
 

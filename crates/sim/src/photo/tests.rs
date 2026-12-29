@@ -31,6 +31,8 @@ fn settle(world: &mut World) {
             reference: Value::from_thousandths(1_000),
         }],
         effects: vec![],
+        links: vec![],
+        rules: None,
         tags: vec![Tag {
             id: Id::new(RegionId::default(), 1),
             name: "tall".to_owned(),

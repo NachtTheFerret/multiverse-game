@@ -128,6 +128,8 @@ fn rows() -> Rows {
             properties: [id(AGILITY), id(ANGER)].into(),
         }],
         families: Vec::new(),
+        links: Vec::new(),
+        rules: None,
         profiles: vec![
             profile(HUMAN, None, &[]),
             profile(VAMPIRE_KIND, Some(HUMAN), &[VAMPIRE]),

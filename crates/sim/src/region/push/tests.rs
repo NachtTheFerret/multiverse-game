@@ -1,0 +1,36 @@
+use super::*;
+
+fn points(points: i64) -> Value {
+    Value::from_points(points).expect("a small number of points")
+}
+
+fn rules() -> Rules {
+    Rules {
+        levels: [points(16), points(46), points(71), points(89)],
+        resistance: points(125),
+        reactions: [-2_000, -1_500, -1_000, -500, 0, 500, 1_000, 1_500, 2_000],
+        max_intensity: 4,
+        max_sensitivity: 2,
+    }
+}
+
+#[test]
+fn changes_level_exactly_at_each_bound() {
+    let rules = rules();
+    let level = |value| level(&rules, points(value));
+
+    assert_eq!([level(15), level(16), level(45), level(46)], [0, 1, 1, 2]);
+    assert_eq!([level(89), level(-16), level(-100)], [4, -1, -4]);
+}
+
+#[test]
+fn ignores_what_one_does_not_care_about_and_turns_around_what_one_hates() {
+    let rules = rules();
+    let reaction = |value| reaction(&rules, points(value));
+
+    assert_eq!(
+        [reaction(0), reaction(50), reaction(100)],
+        [0, 1_000, 2_000]
+    );
+    assert_eq!([reaction(-50), reaction(-100)], [-1_000, -2_000]);
+}

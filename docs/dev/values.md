@@ -18,7 +18,7 @@ The first source that answers wins:
 4. the root profile of its type, else zero.
 
 The current value is the resting one unless the entity has its own, and is read within the
-limits of its birth profile and of its effects. Movement comes later in step 2.
+limits of its birth profile and of its effects.
 
 `Region::resolve` returns the value and the sources it asked. They are built on demand and
 never stored.
@@ -51,3 +51,25 @@ them. An effect that narrows them changes what is read, never what is stored.
 
 A number reads `(moment + additions) × (100 % + percentages)`, never with a negative factor. A
 bar takes additions only: a percentage on one is refused with the file. Limits apply last.
+
+## Links and movement
+
+A link pushes a property of an entity: `coefficient × intensity × sensitivity`. The intensity is
+the level of a bar (-4 to 4), or a number over its reference (at most 4). The sensitivity is
+for a bar, what `reactions` says of its segment (zero ignores the source, a negative one turns
+the push around); for a number, the number over its reference; 1 without one. The caps and the
+reactions are settings of the world (`[rules]`).
+Several sources of one link are averaged; several links add up.
+
+| Scope | Sources |
+| --- | --- |
+| `self` | the entity |
+| `contents` | the nearest thing it lives in, else is in, that has the property |
+| `contacts` | the others at the same place |
+| `container` | what lives in it or is in it, directly |
+
+Once a day, every push is read on the values of the day before, then each value takes one step
+towards `rest + pushes`, by at most its speed. A bar leaving zero keeps `(resistance - size) ÷
+resistance` of its speed, a slow bar does so both ways. A link with `replaces_copy` also stops
+the pushed entity from copying that value from where it lives, so that it is not counted twice:
+a district pushed by its town takes the town through the link only.

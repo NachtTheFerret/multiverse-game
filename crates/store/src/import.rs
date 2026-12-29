@@ -85,6 +85,21 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
             |r| (r.id, &r.name),
             changed,
         ),
+        links: new_rows(
+            "link",
+            wanted.links(),
+            &rows.links,
+            |r| (r.id, &r.name),
+            changed,
+        ),
+        rules: match (&rows.rules, wanted.rules()) {
+            (None, new) => new.cloned(),
+            (Some(old), Some(new)) if old != new => {
+                changed.push("the rules of the world".to_owned());
+                None
+            }
+            (Some(_), _) => None,
+        },
         profiles: new_rows(
             "profile",
             wanted.profiles(),
@@ -103,6 +118,8 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
             + added.properties.len()
             + added.tags.len()
             + added.effects.len()
+            + added.links.len()
+            + usize::from(added.rules.is_some())
             + gained.len(),
     };
     // The stored rows and the new ones must hold together, not only the files.
@@ -111,6 +128,8 @@ pub async fn import(pool: &PgPool, file: &File) -> Result<Imported, StoreError> 
     rows.properties.extend(added.properties.iter().cloned());
     rows.tags.extend(added.tags.iter().cloned());
     rows.effects.extend(added.effects.iter().cloned());
+    rows.links.extend(added.links.iter().cloned());
+    rows.rules = rows.rules.or_else(|| added.rules.clone());
     rows.profiles.extend(added.profiles.iter().cloned());
     Catalog::new(rows)?;
 
@@ -145,6 +164,7 @@ fn book(rows: &Rows) -> IdBook {
     keep(&mut book.tags, &rows.tags, |r| (r.id, &r.name));
     keep(&mut book.profiles, &rows.profiles, |r| (r.id, &r.name));
     keep(&mut book.effects, &rows.effects, |r| (r.id, &r.name));
+    keep(&mut book.links, &rows.links, |r| (r.id, &r.name));
     book
 }
 
@@ -224,6 +244,25 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
                 .execute(&mut *connection)
                 .await?;
         }
+    }
+    for row in &rows.links {
+        sqlx::query("INSERT INTO link VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+            .bind(stored(row.id))
+            .bind(&row.name)
+            .bind(stored(row.intensity_property_id))
+            .bind(row.sensitivity_property_id.map(stored))
+            .bind(stored(row.changed_property_id))
+            .bind(row.coefficient.thousandths())
+            .bind(word(&row.scope))
+            .bind(row.replaces_copy)
+            .execute(&mut *connection)
+            .await?;
+    }
+    if let Some(rules) = &rows.rules {
+        sqlx::query("INSERT INTO world_rules (rules) VALUES ($1)")
+            .bind(Json(rules))
+            .execute(&mut *connection)
+            .await?;
     }
     for row in &rows.profiles {
         sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6)")

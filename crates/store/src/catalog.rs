@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
-    Effect, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property, PropertyRule, Tag,
+    Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType, Property,
+    PropertyRule, Rules, Tag,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
@@ -165,6 +166,30 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             tags: tags.remove(&id).unwrap_or_default(),
             effects: effects.remove(&id).unwrap_or_default(),
         });
+    }
+    for row in sqlx::query("SELECT * FROM link ORDER BY id")
+        .fetch_all(&mut *connection)
+        .await?
+    {
+        rows.links.push(Link {
+            id: identifier(row.try_get("id")?),
+            name: row.try_get("name")?,
+            intensity_property_id: identifier(row.try_get("intensity_property_id")?),
+            sensitivity_property_id: row
+                .try_get::<Option<i64>, _>("sensitivity_property_id")?
+                .map(identifier),
+            changed_property_id: identifier(row.try_get("changed_property_id")?),
+            coefficient: Value::from_thousandths(row.try_get("coefficient")?),
+            scope: read(row.try_get("scope")?)?,
+            replaces_copy: row.try_get("replaces_copy")?,
+        });
+    }
+    let rules = sqlx::query("SELECT rules FROM world_rules")
+        .fetch_optional(&mut *connection)
+        .await?;
+    if let Some(row) = rules {
+        let rules: Json<Rules> = row.try_get("rules")?;
+        rows.rules = Some(rules.0);
     }
     Ok(rows)
 }
