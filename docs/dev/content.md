@@ -1,6 +1,7 @@
 # Content files
 
-Every `.toml` file of a folder is read as one content. Rows name each other, in any order.
+Every `.toml` file of a folder is read as one content, but `objectives.toml`, which says what that
+world should hold to (see [tests](tests.md)). Rows name each other, in any order.
 An unknown field, an unknown name, a name used twice or limits that cannot hold refuse it all.
 Numbers are whole points.
 

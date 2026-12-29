@@ -38,7 +38,10 @@ fn settings(folder: &Path) -> Settings {
     let mut paths: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
     paths.sort();
     for path in paths {
-        if path.extension().is_none_or(|extension| extension != "toml") {
+        let content = path
+            .extension()
+            .is_some_and(|extension| extension == "toml");
+        if !content || path.ends_with(content::OBJECTIVES_FILE) {
             continue;
         }
         let Some(table) = fs::read_to_string(&path)

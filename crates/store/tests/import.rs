@@ -70,7 +70,7 @@ async fn duplicates_nothing_when_importing_twice(pool: PgPool) {
         .await
         .expect("the same content");
 
-    assert_eq!(first.profiles, 12);
+    assert_eq!(first.profiles, 13);
     assert_eq!(second, Imported::default());
 }
 
@@ -183,7 +183,7 @@ async fn lets_two_imports_at_once_add_each_row_once(pool: PgPool) {
     );
 
     let added = first.expect("imported").profiles + second.expect("imported").profiles;
-    assert_eq!(added, 12);
+    assert_eq!(added, 13);
 }
 
 #[tokio::test]

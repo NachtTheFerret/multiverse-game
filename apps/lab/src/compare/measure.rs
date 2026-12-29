@@ -221,7 +221,10 @@ fn mark(
                     *fastest = (*fastest).min(took);
                 }
             }
-            Bound::ActsAYear { .. } | Bound::Spread { .. } | Bound::Swing { .. } => {}
+            Bound::ActsAYear { .. }
+            | Bound::ActsInAll { .. }
+            | Bound::Spread { .. }
+            | Bound::Swing { .. } => {}
         }
     }
 }
