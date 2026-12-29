@@ -112,9 +112,10 @@ its reference, that divides or multiplies the chance, within `risk_ratio`. Sever
 
 The fact of an act whose profile says `aims` keeps who it was aimed at: on the day the trigger draws, the source of the
 strongest push towards the bound, after wear. The actor is never a source. Among neighbours taken
-on average, the one who pushes the most. A place that pushes is the target, unless somebody moved
-the value it pushes with, for good, the way it pushes, by a level or more and less than
-`author_days` ago: then they are. A level is the first of `levels` for a bar, the reference for a
+on average, the one who pushes the most. A place that pushes is the target, unless somebody is
+behind it, the way it pushes: whoever put by an act an effect that still counts on the place and
+changes the value it pushes with, for as long as it lasts, or moved that value for good, by a level
+or more and less than `author_days` ago. The later of the two is aimed at. A level is the first of `levels` for a bar, the reference for a
 number. What counts is what the value really moved, after habit and bounds. Each place remembers,
 for each value, the last move that large and who made it: smaller moves leave it standing, another
 large one replaces it. Nothing from outside, nobody.

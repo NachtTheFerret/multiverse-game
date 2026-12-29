@@ -234,7 +234,7 @@ fn does_not_count_what_an_act_did_to_its_own_author_as_done_to_the_place() {
     let rows = [
         link("piety", "contents", 10),
         person("bob", "vigour = 50"),
-        "[[effect]]\nname = \"shrine\"\nadd = { piety = 80 }\n\
+        "[[effect]]\nname = \"shrine\"\nadd = { piety = -10 }\n\
          [[effect]]\nname = \"pray\"\nactions = [{ on = \"place\", put_effect = \"shrine\" }, \
          { change = \"piety\", by = 10, lasting = true }]\n\
          [[profile]]\nname = \"prayer\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"pray\"]\n\
@@ -242,7 +242,11 @@ fn does_not_count_what_an_act_did_to_its_own_author_as_done_to_the_place() {
             .to_owned(),
     ]
     .concat();
-    let mut world = World::new(&format!("{ANGER}{rows}"));
+    let devout = ANGER.replace(
+        "profile = \"place\"",
+        "profile = \"place\"\nvalues = { piety = 90 }",
+    );
+    let mut world = World::new(&format!("{devout}{rows}"));
     world.pass_days(60);
 
     let ana = world.id("ana");
@@ -366,4 +370,52 @@ fn counts_what_really_moved_not_what_the_act_says() {
 
     let aim = fact.expect("an outburst").aim.expect("a target");
     assert_eq!(aim.entity_id, world.id("district"));
+}
+
+// Bob acts once, leaving on the district an effect of these fields, after what else is written;
+// then whom Ana's last outburst names.
+fn after_bob_puts(effect: &str, militarism: i64) -> &'static str {
+    let rows = [
+        link("militarism", "contents", 10),
+        person("bob", "vigour = 50"),
+        format!(
+            "[[effect]]\nname = \"garrison\"\n{effect}\n\
+             [[effect]]\nname = \"order\"\nactions = [{{ on = \"place\", put_effect = \"garrison\" }}]\n\
+             [[profile]]\nname = \"levy\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"order\"]\n\
+             [[trigger]]\nname = \"keen\"\nwhen = [{{ property = \"vigour\", at_least = 40 }}]\nwait_days = 1000\n"
+        ),
+    ]
+    .concat();
+    let text = militarist_district(&rows)
+        .replacen("militarism = 90", &format!("militarism = {militarism}"), 1)
+        // Ana breaks again and again, so that the last time comes long after Bob acted.
+        .replacen("wait_days = 1000", "wait_days = 5", 1);
+    let mut world = World::new(&text);
+    world.pass_days(60);
+    let ana = world.id("ana");
+    let fact = world
+        .region
+        .facts()
+        .filter(|fact| fact.actor_id == ana)
+        .last();
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    ["district", "bob"]
+        .into_iter()
+        .find(|&name| world.id(name) == aim.entity_id)
+        .expect("one of them")
+}
+
+#[test]
+fn names_whoever_put_an_effect_on_the_place_while_it_lasts() {
+    assert_eq!(after_bob_puts("add = { militarism = 20 }", 70), "bob");
+}
+
+#[test]
+fn leaves_the_place_named_once_the_effect_is_over_or_when_it_calms_the_place() {
+    for effect in [
+        "days = 2\nadd = { militarism = 20 }",
+        "add = { militarism = -10 }",
+    ] {
+        assert_eq!(after_bob_puts(effect, 70), "district", "{effect}");
+    }
 }

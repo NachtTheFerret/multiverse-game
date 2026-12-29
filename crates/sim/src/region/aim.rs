@@ -5,11 +5,14 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+use super::effects::EffectStatus;
 use super::entity::{Aim, Entity};
 use super::reading::Reading;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
-use crate::catalog::records::{Condition, Link, Property, PropertyKind, Scope, Target, Test};
+use crate::catalog::records::{
+    Condition, Link, Modifier, Property, PropertyKind, Scope, Target, Test,
+};
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::value::Value;
@@ -81,7 +84,8 @@ impl Region {
         // A place that pushes because of what someone did to it: that one is aimed at.
         if let Some(link) = catalog.links().find(|link| link.id == link_id)
             && link.scope == Scope::Contents
-            && let Some(author) = self.author(catalog, target, link.intensity_property_id, way, now)
+            && let Some(author) =
+                self.author(catalog, target, link.intensity_property_id, way, now)?
             && author != actor.id
         {
             target = author;
@@ -92,8 +96,9 @@ impl Region {
         }))
     }
 
-    // Who last moved a value of a place by much, lately and the way it now pushes: calming a
-    // place makes nobody the cause of its anger.
+    // Who is behind what a place now pushes: whoever put an effect that still holds on it, or
+    // last moved it for good by much, lately. The later of the two, and only one that goes the
+    // way it now pushes: calming a place makes nobody the cause of its anger.
     fn author(
         &self,
         catalog: &Catalog,
@@ -101,12 +106,33 @@ impl Region {
         property: Id<Property>,
         way: i64,
         now: GameTime,
-    ) -> Option<Id<Entity>> {
-        let mover = self.movers.get(&(place, property))?;
-        let rules = catalog.rules()?;
-        let days = now.seconds().saturating_sub(mover.at.seconds()) / SECONDS_PER_DAY;
-        let lately = days < u64::from(rules.author_days);
-        (lately && mover.up == (way > 0)).then_some(mover.actor_id)
+    ) -> Result<Option<Id<Entity>>, EntityError> {
+        let moved = self.movers.get(&(place, property)).filter(|mover| {
+            let days = now.seconds().saturating_sub(mover.at.seconds()) / SECONDS_PER_DAY;
+            let lately = catalog
+                .rules()
+                .is_some_and(|rules| days < u64::from(rules.author_days));
+            lately && mover.up == (way > 0)
+        });
+        let mut latest = moved.map(|mover| (mover.at, mover.actor_id));
+        for active in self.effects_of(catalog, self.entity(place)?)? {
+            let goes = catalog.effect(active.effect).is_some_and(|row| {
+                row.modifiers
+                    .iter()
+                    .any(|modifier| way_of(*modifier, property) == way)
+            });
+            if active.status != EffectStatus::Counted || !goes {
+                continue;
+            }
+            let put = self.effects.get(&(place, active.effect));
+            let put = put.and_then(|put| Some((put.since, put.by_id?)));
+            if let Some((since, by)) = put
+                && latest.is_none_or(|(at, _)| since >= at)
+            {
+                latest = Some((since, by));
+            }
+        }
+        Ok(latest.map(|(_, author)| author))
     }
 
     // Notes who moved a value of a place for good by a level or more, counting what it really
@@ -139,6 +165,21 @@ impl Region {
             };
             self.movers.insert((place, property), mover);
         }
+    }
+}
+
+// Which way an effect moves what is read of a property: up, down, or not at all.
+fn way_of(modifier: Modifier, property: Id<Property>) -> i64 {
+    match modifier {
+        Modifier::Add {
+            property: of,
+            amount,
+        } if of == property => amount.thousandths().signum(),
+        Modifier::Percent {
+            property: of,
+            ratio,
+        } if of == property => i64::from(ratio.signum()),
+        _ => 0,
     }
 }
 

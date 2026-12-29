@@ -48,6 +48,9 @@ pub struct EntityEffect {
     pub since: GameTime,
     /// When it stops, if it does.
     pub until: Option<GameTime>,
+    /// Whose act put it, when one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_id: Option<Id<Entity>>,
 }
 
 /// Something that happened.
