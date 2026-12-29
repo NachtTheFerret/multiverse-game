@@ -5,7 +5,7 @@ use sim::catalog::Catalog;
 use sim::catalog::records::{Carrier, Profile, PropertyKind};
 use sim::id::Id;
 use sim::region::entity::Entity;
-use sim::region::{Answer, Region, Step};
+use sim::region::{ALL_MEMBERS, Answer, Region, Step};
 use sim::value::Value;
 use sim::world::World;
 use ts_rs::TS;
@@ -28,6 +28,8 @@ pub struct EntitySummary {
     pub kind: String,
     /// Its birth profile.
     pub profile: String,
+    /// How many it stands for, if it is a group.
+    pub headcount: Option<u32>,
 }
 
 /// Another entity, to click on.
@@ -62,6 +64,50 @@ pub struct EntityView {
     pub facts: Vec<FactView>,
     /// Everything it did that is still known, the newest first: the marks on its curves.
     pub marks: Vec<FactView>,
+    /// How its members differ, if it is a group.
+    pub group: Option<GroupView>,
+}
+
+/// What a group has and one person does not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GroupView {
+    /// How many members it has.
+    pub members: u32,
+    /// Its bars.
+    pub bars: Vec<GroupBarView>,
+    /// The effects only a part of it has.
+    pub partial_effects: Vec<PartialEffectView>,
+}
+
+/// An effect that only some members of a group have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PartialEffectView {
+    /// Its name.
+    pub name: String,
+    /// The percentage of the members who have it, to one decimal.
+    pub percent: String,
+}
+
+/// The members of a group on one bar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GroupBarView {
+    /// The identifier of the property.
+    pub property: String,
+    /// How many are read in each segment, from the lowest to the highest.
+    pub segments: Vec<u32>,
+    /// Its temperaments, from the lowest. Empty when all its members are alike.
+    pub temperaments: Vec<TemperamentView>,
+}
+
+/// The members of one temperament.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TemperamentView {
+    /// How many they are.
+    pub count: u32,
+    /// Where they come back to.
+    pub rest: String,
+    /// Where their bar is today.
+    pub now: String,
 }
 
 /// One property of an entity.
@@ -174,6 +220,7 @@ pub fn summaries(world: &World, catalog: &Catalog) -> Vec<EntitySummary> {
                 name: name_of(entity),
                 kind: kind.map(|kind| kind.name.clone()).unwrap_or_default(),
                 profile: profile_name(catalog, entity.birth_profile_id),
+                headcount: headcount(world, entity.id),
             }
         })
         .collect()
@@ -235,6 +282,53 @@ pub fn entity_view(
         values: values.collect(),
         facts: movement::facts(region, catalog),
         marks: movement::marks(region, catalog, id),
+        group: group_view(region, catalog, id),
+    })
+}
+
+fn headcount(world: &World, id: Id<Entity>) -> Option<u32> {
+    let group = world.regions().find_map(|region| region.group(id));
+    group.map(|group| group.headcount)
+}
+
+fn group_view(region: &Region, catalog: &Catalog, id: Id<Entity>) -> Option<GroupView> {
+    let members = region.group(id)?.headcount;
+    let bars = catalog.properties().filter_map(|property| {
+        // A number, or a property the group lacks, has no segments.
+        let segments = region.distribution(catalog, id, property.id).ok()?;
+        let temperaments = region.temperaments(catalog, id, property.id).ok()?;
+        Some(GroupBarView {
+            property: property.id.bits().to_string(),
+            segments: segments
+                .into_iter()
+                .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
+                .collect(),
+            temperaments: temperaments
+                .into_iter()
+                .map(|each| TemperamentView {
+                    count: each.count,
+                    rest: each.rest.to_string(),
+                    now: each.now.to_string(),
+                })
+                .collect(),
+        })
+    });
+    let effects = region.effects(catalog, id).ok()?;
+    let partial_effects = effects
+        .into_iter()
+        .filter(|effect| effect.held < ALL_MEMBERS)
+        .filter_map(|effect| {
+            // Tenths of a percent, from a share in millionths.
+            let tenths = effect.held / (ALL_MEMBERS / 1_000);
+            Some(PartialEffectView {
+                name: catalog.effect(effect.effect)?.name.clone(),
+                percent: format!("{}.{}", tenths / 10, tenths % 10),
+            })
+        });
+    Some(GroupView {
+        members,
+        bars: bars.collect(),
+        partial_effects: partial_effects.collect(),
     })
 }
 

@@ -191,6 +191,8 @@ pub struct FactView {
     pub against: Option<Link>,
     /// The bounds its trigger watches on the actor.
     pub because: Vec<ThresholdView>,
+    /// For a group, how many of its members did it, over the days the fact tells.
+    pub members: Option<u32>,
 }
 
 /// How a value moves.
@@ -393,6 +395,7 @@ fn newest(
                 actor: link(region, fact.actor_id)?,
                 against: fact.aim.and_then(|aim| link(region, aim.entity_id)),
                 because,
+                members: fact.members,
             })
         })
         .collect()

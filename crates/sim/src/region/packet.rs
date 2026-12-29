@@ -16,8 +16,8 @@ use crate::time::{GameTime, SECONDS_PER_DAY};
 impl Region {
     /// Puts an effect on that many members of a group, drawn from the whole of it, from `now`
     /// for as long as it lasts. All of the group, or anything else than a group, is given it as
-    /// a whole. Those who had it already start it over, and the others of those who had it keep
-    /// their end.
+    /// a whole. Those who had it already start it over; the others of those who had it keep
+    /// their end, at most cut to the end of its stretch when all had it.
     pub fn put_effect(
         &mut self,
         catalog: &Catalog,

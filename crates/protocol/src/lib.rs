@@ -8,13 +8,13 @@ use ts_rs::{Config, TS};
 pub mod view;
 
 use view::{
-    AnswerView, EffectStatusView, EffectView, EntitySummary, EntityView, FactView, HomeView, Link,
-    MovementView, PointView, PushView, ScopeView, SensitivityView, SourceView, StepView,
-    ThresholdView, ValueView,
+    AnswerView, EffectStatusView, EffectView, EntitySummary, EntityView, FactView, GroupBarView,
+    GroupView, HomeView, Link, MovementView, PartialEffectView, PointView, PushView, ScopeView,
+    SensitivityView, SourceView, StepView, TemperamentView, ThresholdView, ValueView,
 };
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// How fast the days of the world go by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -100,6 +100,10 @@ pub fn typescript() -> String {
         ServerMessage::decl(&config),
         EntitySummary::decl(&config),
         EntityView::decl(&config),
+        GroupView::decl(&config),
+        GroupBarView::decl(&config),
+        TemperamentView::decl(&config),
+        PartialEffectView::decl(&config),
         Link::decl(&config),
         ValueView::decl(&config),
         StepView::decl(&config),

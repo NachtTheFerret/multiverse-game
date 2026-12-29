@@ -44,7 +44,7 @@ type Pending = (
 );
 
 pub use effects::{ALL_MEMBERS, ActiveEffect, Applied, EffectSource, EffectStatus};
-pub use group::{Group, Part};
+pub use group::{Group, Part, Temperament};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
 pub use push::{Push, Source};

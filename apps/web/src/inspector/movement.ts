@@ -101,7 +101,8 @@ export function bound(threshold: ThresholdView): string {
 
 export function factText(fact: FactView): string {
   const against = fact.against ? [labels.against(fact.against.name)] : [];
-  return [fact.actor.name, ...against, ...fact.because.map(bound)].join(", ");
+  const count = fact.members === null ? [] : [labels.acts(fact.members)];
+  return [fact.actor.name, ...count, ...against, ...fact.because.map(bound)].join(", ");
 }
 
 /** A day and its value, as a number to be drawn. */

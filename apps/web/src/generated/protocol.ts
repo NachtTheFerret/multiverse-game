@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -62,7 +62,11 @@ kind: string,
 /**
  * Its birth profile.
  */
-profile: string, };
+profile: string, 
+/**
+ * How many it stands for, if it is a group.
+ */
+headcount: number | null, };
 
 export type EntityView = { 
 /**
@@ -104,7 +108,63 @@ facts: Array<FactView>,
 /**
  * Everything it did that is still known, the newest first: the marks on its curves.
  */
-marks: Array<FactView>, };
+marks: Array<FactView>, 
+/**
+ * How its members differ, if it is a group.
+ */
+group: GroupView | null, };
+
+export type GroupView = { 
+/**
+ * How many members it has.
+ */
+members: number, 
+/**
+ * Its bars.
+ */
+bars: Array<GroupBarView>, 
+/**
+ * The effects only a part of it has.
+ */
+partial_effects: Array<PartialEffectView>, };
+
+export type GroupBarView = { 
+/**
+ * The identifier of the property.
+ */
+property: string, 
+/**
+ * How many are read in each segment, from the lowest to the highest.
+ */
+segments: Array<number>, 
+/**
+ * Its temperaments, from the lowest. Empty when all its members are alike.
+ */
+temperaments: Array<TemperamentView>, };
+
+export type TemperamentView = { 
+/**
+ * How many they are.
+ */
+count: number, 
+/**
+ * Where they come back to.
+ */
+rest: string, 
+/**
+ * Where their bar is today.
+ */
+now: string, };
+
+export type PartialEffectView = { 
+/**
+ * Its name.
+ */
+name: string, 
+/**
+ * The percentage of the members who have it, to one decimal.
+ */
+percent: string, };
 
 export type Link = { 
 /**
@@ -392,7 +452,11 @@ against: Link | null,
 /**
  * The bounds its trigger watches on the actor.
  */
-because: Array<ThresholdView>, };
+because: Array<ThresholdView>, 
+/**
+ * For a group, how many of its members did it, over the days the fact tells.
+ */
+members: number | null, };
 
 export type PointView = { 
 /**

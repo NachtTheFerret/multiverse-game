@@ -127,6 +127,9 @@ fn live(
 ) -> Result<(), CompareError> {
     // The last day each bar was near zero, for each objective that times a rise.
     let mut calm: BTreeMap<(usize, Place), u64> = BTreeMap::new();
+    // The members of each group who did each act, as told by its facts so far.
+    let mut told = BTreeMap::new();
+    let mut by_members: BTreeMap<(Id<Entity>, String), u64> = BTreeMap::new();
     let per_year = catalog
         .rules()
         .map_or(DAYS_PER_YEAR, |rules| rules.days_per_year);
@@ -184,12 +187,32 @@ fn live(
             }
         }
         // The facts of the day are never already counted away: the day is the newest there is.
-        for fact in region.facts().filter(|fact| fact.at == now) {
+        // The fact of a group is from the first day of its stretch and gains members after it.
+        for fact in region.facts() {
+            if fact.members.is_none() && fact.at != now {
+                continue;
+            }
             let Some(act) = catalog.profile(fact.act_profile_id) else {
                 continue;
             };
-            let key = (name(region, fact.actor_id), act.name.clone());
-            *measures.acts.entry(key).or_default() += 1;
+            if let Some(members) = fact.members {
+                let had = told.insert(fact.id, members).unwrap_or(0);
+                let key = (fact.actor_id, act.name.clone());
+                *by_members.entry(key).or_default() += u64::from(members - had);
+            } else {
+                let key = (name(region, fact.actor_id), act.name.clone());
+                *measures.acts.entry(key).or_default() += 1;
+            }
+        }
+    }
+    // A group has acted as many times as one of its members did on average.
+    if let Some(region) = world.region(RegionId::default()) {
+        for ((actor, act), members) in by_members {
+            let Some(group) = region.group(actor) else {
+                continue;
+            };
+            let times = members / u64::from(group.headcount);
+            *measures.acts.entry((name(region, actor), act)).or_default() += times;
         }
     }
     Ok(())

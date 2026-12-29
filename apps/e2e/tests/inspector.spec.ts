@@ -97,3 +97,15 @@ test("lets the days go by and shows what pushes anger, its curve and what it set
     "true",
   );
 });
+
+test("shows how the members of a group differ on a bar", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /^Habitants du quartier/ }).click();
+  await page.getByRole("button", { name: /^Colère/ }).click();
+
+  await expect(page.getByText("2 000 membres")).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Colère, membres par segment/ })).toBeVisible();
+  const why = page.getByRole("complementary");
+  await expect(why.getByRole("heading", { name: /^Tempéraments/ })).toBeVisible();
+});

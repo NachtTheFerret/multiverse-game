@@ -2,6 +2,8 @@ import type { EntityView, Link, ValueView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 import { shown } from "#src/shown";
 
+import { GroupChart } from "./group-chart";
+
 type Props = {
   view: EntityView;
   property: string | null;
@@ -37,10 +39,18 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
     { title: labels.mind, values: numbers.filter((value) => !value.of_body) },
   ].filter((group) => group.values.length > 0);
   const bars = view.values.filter((value) => value.is_bar);
+  const { group } = view;
+  // The bar picked, else the first on which the members differ.
+  const spread =
+    group?.bars.find((bar) => bar.property === property) ??
+    group?.bars.find((bar) => bar.temperaments.length > 0) ??
+    group?.bars[0];
+  const spreadValue = bars.find((value) => value.property === spread?.property);
 
   return (
     <>
       <h1>{view.name}</h1>
+      {group && <p>{labels.members(group.members)}</p>}
       {view.tags.map((tag) => (
         <span key={tag} className="tag">
           {tag}
@@ -64,15 +74,34 @@ export function EntitySheet({ view, property, onEntity, onValue }: Props) {
         <dd>{view.located_in ? link(view.located_in) : labels.nowhere}</dd>
       </dl>
       <div className="groups">
-        {groups.map((group) => (
-          <section key={group.title}>
-            <h2>{group.title}</h2>
-            {group.values.map(row)}
+        {groups.map((kind) => (
+          <section key={kind.title}>
+            <h2>{kind.title}</h2>
+            {kind.values.map(row)}
           </section>
         ))}
       </div>
+      {spread && spreadValue && (
+        <GroupChart
+          name={spreadValue.name}
+          bar={spread}
+          bounds={spreadValue.bar_bounds}
+          average={spreadValue.value}
+        />
+      )}
       {bars[0] && <h2>{labels.bars(...written(bars[0].bar_bounds))}</h2>}
       {bars.map(row)}
+      {group && group.partial_effects.length > 0 && (
+        <section>
+          <h2>{labels.partialEffects}</h2>
+          {group.partial_effects.map((effect) => (
+            <div key={effect.name} className="row">
+              <span>{effect.name}</span>
+              <b>{labels.ofTheGroup(shown(effect.percent))}</b>
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
 }
