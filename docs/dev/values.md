@@ -77,7 +77,8 @@ keeps every source and what it weighs, the heaviest first.
 
 Once a day, every push is read on the values of the day before, then each value takes one step
 towards `rest + pushes`. A number moves by at most its speed. A bar covers `speed` percent of the
-way left, never more than `speed` points and never rounded to nothing, so that a weak cause moves
+way left, never more than `speed` points for a bar that reaches 100 (in proportion to the furthest
+bound of `bar` otherwise) and never rounded to nothing, so that a weak cause moves
 it slowly. Its speed may follow a property of its bearer, rising and falling apart (`rise_pace`,
 `fall_pace`, within `speed_ratio`). A bar leaving zero keeps `(resistance - size) ÷
 resistance` of its speed, a slow bar does so both ways. A link with `replaces_copy` also stops

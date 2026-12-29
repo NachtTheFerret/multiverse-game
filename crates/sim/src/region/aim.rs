@@ -95,6 +95,7 @@ impl Region {
             .flat_map(|act| act.effects.iter())
             .filter_map(|&effect| catalog.effect(effect))
             .flat_map(|effect| &effect.actions)
+            .filter(|action| action.on == Target::Place)
             .any(|action| match action.deed {
                 Deed::Change {
                     property: of,

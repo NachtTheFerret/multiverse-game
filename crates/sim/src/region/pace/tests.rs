@@ -1,4 +1,4 @@
-use super::{changed, of_the_way, rises};
+use super::{changed, most, of_the_way, rises};
 use crate::catalog::records::{More, Rules};
 use crate::value::Value;
 
@@ -31,19 +31,33 @@ fn rules() -> Rules {
 #[test]
 fn covers_a_share_of_the_way_left() {
     // A speed of 4: 4 % of what is left, so 40 points away is 1.6 points today.
-    assert_eq!(of_the_way(40_000, 4_000), 1_600);
-    assert_eq!(of_the_way(-10_000, 4_000), 400);
+    assert_eq!(of_the_way(40_000, 4_000, 4_000), 1_600);
+    assert_eq!(of_the_way(-10_000, 4_000, 4_000), 400);
 }
 
 #[test]
 fn never_moves_more_than_its_speed_in_points() {
-    assert_eq!(of_the_way(200_000, 4_000), 4_000);
+    assert_eq!(of_the_way(200_000, 4_000, 4_000), 4_000);
+}
+
+#[test]
+fn lets_the_most_points_a_day_grow_with_the_furthest_bound() {
+    let reaching = |bar: [i64; 2]| {
+        let mut rules = rules();
+        rules.bar = bar.map(|points| Value::from_points(points).expect("a small number"));
+        most(&rules, 4_000)
+    };
+
+    assert_eq!(
+        [[-100, 100], [-1_000, 1_000], [-20, 10]].map(reaching),
+        [4_000, 40_000, 800]
+    );
 }
 
 #[test]
 fn arrives_however_little_is_left_unless_it_cannot_move() {
-    assert_eq!(of_the_way(3, 4_000), 1);
-    assert_eq!(of_the_way(3, 0), 0);
+    assert_eq!(of_the_way(3, 4_000, 4_000), 1);
+    assert_eq!(of_the_way(3, 0, 0), 0);
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Where a value is heading and why, for whoever watches it. The beat finds the same target.
 
 use super::entity::Entity;
+use super::pace;
 use super::reading::Reading;
 use super::{EntityError, Push, Region, Resolution, beat};
 use crate::catalog::Catalog;
@@ -22,6 +23,8 @@ pub struct Outlook {
     pub target: Value,
     /// Its speed for this entity today, before what slows it far from zero or as it swings.
     pub speed: Value,
+    /// For a bar, the most points that speed moves it in a day.
+    pub most: Value,
 }
 
 impl Region {
@@ -43,9 +46,13 @@ impl Region {
         let mut reading = Reading::new(self, catalog);
         let way = (found.moment, target);
         let speed = self.paced(&mut reading, entity, row, found.limits.speed, way)?;
+        let most = catalog.rules().map_or(speed, |rules| {
+            Value::from_thousandths(pace::most(rules, speed.thousandths()))
+        });
         Ok(Outlook {
             target,
             speed,
+            most,
             found,
             pushes,
         })

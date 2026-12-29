@@ -176,8 +176,11 @@ impl Region {
                     }
                     continue;
                 }
-                // All of an effect or none of it: it is tried on a copy first.
+                // All of an effect or none of it: it is tried on a copy first. The past stays
+                // out of the copy, which only reads the fact being done: it grows for ever.
+                let past = std::mem::take(&mut self.facts);
                 let mut draft = self.clone();
+                draft.facts.insert(id, fact);
                 let put = if lasts {
                     draft.add_effect(catalog, actor, effect, now)
                 } else {
@@ -189,7 +192,10 @@ impl Region {
                         .try_for_each(|action| draft.act(catalog, fact, action, now))
                 });
                 if done.is_ok() {
+                    draft.facts = past;
                     *self = draft;
+                } else {
+                    self.facts = past;
                 }
             }
         }

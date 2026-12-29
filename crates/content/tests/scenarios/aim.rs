@@ -204,3 +204,44 @@ fn takes_the_first_link_and_the_first_neighbour_at_the_same_strength() {
     let first = world.catalog.links().next().expect("a link").id;
     assert_eq!(aim.link_id, first);
 }
+
+#[test]
+fn keeps_the_whole_past_when_an_act_cannot_do_what_it_says() {
+    // Nobody has a militarism of their own: the second outburst and the first can do nothing.
+    let rows = militarist_district(&link("militarism", "contents", 10))
+        .replace("wait_days = 1000", "wait_days = 5")
+        .replace(
+            "change = \"anger\", by = -50",
+            "change = \"militarism\", by = -50",
+        );
+    let mut world = World::new(&rows);
+
+    world.pass_days(60);
+
+    assert!(world.region.facts().count() > 5);
+}
+
+#[test]
+fn does_not_count_what_an_act_did_to_its_own_author_as_done_to_the_place() {
+    // Bob leaves an effect on the district, which is noted as what last moved its piety, and
+    // raises his own: nothing he did moved the piety of the place for good.
+    let rows = [
+        link("piety", "contents", 10),
+        person("bob", "vigour = 50"),
+        "[[effect]]\nname = \"shrine\"\nadd = { piety = 80 }\n\
+         [[effect]]\nname = \"pray\"\nactions = [{ on = \"place\", put_effect = \"shrine\" }, \
+         { change = \"piety\", by = 10, lasting = true }]\n\
+         [[profile]]\nname = \"prayer\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"pray\"]\n\
+         [[trigger]]\nname = \"keen\"\nwhen = [{ property = \"vigour\", at_least = 40 }]\nwait_days = 1000\n"
+            .to_owned(),
+    ]
+    .concat();
+    let mut world = World::new(&format!("{ANGER}{rows}"));
+    world.pass_days(60);
+
+    let ana = world.id("ana");
+    let fact = world.region.facts().find(|fact| fact.actor_id == ana);
+
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    assert_eq!(aim.entity_id, world.id("district"));
+}

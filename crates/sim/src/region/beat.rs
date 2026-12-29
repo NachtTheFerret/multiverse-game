@@ -130,7 +130,10 @@ fn step(
         speed = i64::try_from(kept).expect("less than the speed");
     }
     if kind != PropertyKind::Number {
-        speed = pace::of_the_way(gap, speed);
+        let most = catalog
+            .rules()
+            .map_or(speed, |rules| pace::most(rules, speed));
+        speed = pace::of_the_way(gap, speed, most);
     }
     from.plus(Value::from_thousandths(gap.clamp(-speed, speed)))
 }

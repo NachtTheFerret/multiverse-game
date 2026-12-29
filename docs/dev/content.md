@@ -38,7 +38,8 @@ Numbers are whole points.
 ## Speed
 
 A number moves towards its target by at most `speed` points a day. A bar covers `speed` percent
-of the way left, never more than `speed` points, so that a weak cause moves it slowly. What slows
+of the way left, never more than `speed` points for a bar that reaches 100 (in proportion to the
+furthest bound of `bar` otherwise), so that a weak cause moves it slowly. What slows
 it far from zero, and after turning back again and again, applies to the result. A value within
 `arrived` points of its target no longer counts as moving for the calm days.
 
