@@ -51,6 +51,13 @@ up to `most_acting` for one act on one target in a day, counted over groups and 
 The owner approved on 2026-12-29 that it depends on how many act, with a ceiling: done once
 whatever the number, 100 officiants calmed a room like one, and twice as much once split.
 
+```mermaid
+flowchart LR
+  A["People and group members doing the same act today"] --> C["Count them on each target"]
+  C --> M["At most most_acting count"]
+  M --> E["The change is made once for each"]
+```
+
 ## An effect on a part
 
 ```mermaid
@@ -65,8 +72,8 @@ each day of each effect on each group.
 Noting the temperament of those who did the act was decided while coding: drawn from the whole group,
 an effect meant to calm rioters would land mostly on members who were already calm.
 
-What a group does to its place happens each day, at full strength: how to weigh it, and how the lab
-counts the acts of a group, are left to #141.
+What a group does to others is weighed by how many did it, below. How the lab counts the acts of a
+group is left to #141.
 
 ## A group that splits
 
