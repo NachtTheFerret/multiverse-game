@@ -68,3 +68,23 @@ fn keeps_the_fact_behind_an_act_on_its_way() {
     assert_eq!(kept, [id(2)]);
     assert_eq!(region.totals().map(|total| total.times).sum::<u64>(), 1);
 }
+
+#[test]
+fn counts_each_member_of_a_group_who_did_it() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let fact = Fact {
+        members: Some(150),
+        id: id(1),
+        act_profile_id: id(1),
+        actor_id: id(1),
+        place_id: None,
+        at: GameTime::START,
+        cause_id: None,
+        aim: None,
+    };
+    region.facts = BTreeMap::from([(fact.id, fact)]);
+
+    region.forget(&catalog(), GameTime::from_seconds(SECONDS_PER_DAY * 5));
+
+    assert_eq!(region.totals().map(|total| total.times).sum::<u64>(), 150);
+}

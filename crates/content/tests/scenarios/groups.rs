@@ -265,6 +265,18 @@ fn tells_what_a_group_does_in_one_fact_for_each_stretch_of_days() {
 }
 
 #[test]
+fn tells_apart_what_a_group_does_at_another_place() {
+    let mut world = riot("", ONE_PERCENT, 10);
+    world.pass_days(10);
+    let crowd = world.id("crowd");
+
+    world.region.set_location(crowd, None).expect("a group");
+    world.pass_days(10);
+
+    assert_eq!(turnouts(&world).len(), 2);
+}
+
+#[test]
 fn has_one_of_a_small_group_act_now_and_then() {
     // Three members, 1 % a day: one acts about once in thirty-six days.
     let mut world = riot("", ONE_PERCENT, 10);

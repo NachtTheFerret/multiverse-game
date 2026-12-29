@@ -160,13 +160,14 @@ each other. The groups it is part of hold it, as a home does, for links that pus
 It gets used to a push with one habit, and turns back and forth as one.
 
 A group acts through some of its members: those of each part the conditions are true of each have
-the chance a person would, and a condition with `share` asks for that much of the group at least.
-A few do it each day: as many as would in the long run of people alone, who do it and then wait
+the chance a person would, and a condition with `share` asks for that much of the group at least. A
+few do it each day: as many as would in the long run of people alone, who do it and then wait
 `wait_days`. With a chance `p` a day, a member does it once in `wait_days - 1 + 1/p` days; a group
 does not wait itself. The part of a member left over is one on the days chance has it. What a group
 does is told by one fact for each stretch of `tally_days` days, place and target, which counts the
-members who did it. The first value the conditions read counts the members part by part; the others
-thin them out.
+members who did it. That fact keeps the date and the cause of the first time in the stretch. What a
+group does to its place happens each day a member does it, at full strength (#141). The first value
+the conditions read counts the members part by part; the others thin them out.
 
 A change the group makes to itself reaches each part by the share of it that did it; a `lasting`
 one moves the rest of the group by the share of the whole. Anything else it does to itself (a tag, a

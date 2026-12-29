@@ -45,6 +45,9 @@ instead of 150 at once". The wait of each member is not held: a group does it at
 of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
 starts at that rate, where people alone would mostly do it in the first days and then wait.
 
+What a group does to its place happens each day, at full strength: how to weigh it, and how the lab
+counts the acts of a group, are left to #141.
+
 ## Consequences
 
 - A group holds the groups inside it for links of scope `contents`, the nearest holder with the
