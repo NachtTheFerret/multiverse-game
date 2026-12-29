@@ -4,6 +4,8 @@ use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{Carrier, Effect, Modifier, Profile, ProfileType, TagMode};
 use crate::id::RegionId;
+use crate::region::entity::{OwnValue, Packet};
+use crate::region::habit::ActHabit;
 use crate::value::Value;
 
 const ANGER: u64 = 1;
@@ -269,4 +271,77 @@ fn splits_on_the_beat() {
             assert!(placed == 0 || placed == group.headcount);
         }
     }
+}
+
+#[test]
+fn moves_those_who_are_below_today_whatever_their_temperament() {
+    let catalog = catalog_with(|_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    // Those of the middle temperament are calmer than usual today.
+    let middle = region
+        .parts
+        .get_mut(&(group, id(ANGER), 0))
+        .expect("a part");
+    middle.value = points(-20);
+
+    region.split_groups(&catalog, day(30));
+
+    assert_eq!(counts(&region, group, ANGER), [(2, 40)]);
+    assert_eq!(counts(&region, second(&region), ANGER), [(-2, 30), (0, 30)]);
+}
+
+#[test]
+fn keeps_on_both_what_the_members_are_and_got_used_to() {
+    let catalog = catalog_with(|_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    let own = OwnValue {
+        base: Some(points(5)),
+        value: points(7),
+    };
+    region.values.insert((group, id(FEAR)), own);
+    region.habits.insert((group, id(1)), 1_000);
+    let habit = ActHabit {
+        times: 2_000,
+        last: day(3),
+    };
+    region.act_habits.insert((group, id(1), id(FEAR)), habit);
+    region.waits.insert((id(1), group), day(40));
+
+    region.split_groups(&catalog, day(30));
+
+    let gone = second(&region);
+    assert_eq!(region.values.get(&(gone, id(FEAR))), Some(&own));
+    assert_eq!(region.habits.get(&(gone, id(1))), Some(&1_000));
+    assert_eq!(
+        region.act_habits.get(&(gone, id(1), id(FEAR))),
+        Some(&habit)
+    );
+    assert_eq!(region.waits.get(&(id(1), gone)), Some(&day(40)));
+}
+
+#[test]
+fn sends_an_effect_with_the_temperaments_that_hold_it() {
+    let catalog = catalog_with(|_| {});
+    let (mut region, group) = crowd(&catalog, 30, 40);
+    let packet = Packet {
+        members: 30,
+        since: day(1),
+        until: None,
+        of: Some(id(ANGER)),
+        parts: BTreeMap::from([(-2, 20), (2, 10)]),
+    };
+    let put = EntityEffect {
+        since: day(1),
+        until: None,
+        by_id: None,
+        packets: vec![packet],
+    };
+    region.effects.insert((group, id(SOOTHED)), put);
+
+    region.split_groups(&catalog, day(30));
+
+    let held = |of| region.effects[&(of, id::<Effect>(SOOTHED))].packets[0].clone();
+    assert_eq!(held(group).parts, BTreeMap::from([(2, 10)]));
+    assert_eq!(held(second(&region)).parts, BTreeMap::from([(-2, 20)]));
+    assert_eq!(held(second(&region)).members, 20);
 }

@@ -67,8 +67,8 @@ counts the acts of a group, are left to #141.
 
 Checked every `sorting_days` days, a month by default, on where the members are on a bar, effects
 left aside: a passing effect does not divide a group for good. The camps are counted past the
-segment next to the middle one, as the approved mockup shows. Those whose temperament is below the
-middle leave; those in the middle stay. The thresholds are world rules.
+segment next to the middle one, as the approved mockup shows. Those below the middle that day leave;
+those in the middle stay. The thresholds are world rules.
 
 ## Consequences
 
