@@ -187,6 +187,9 @@ pub struct ProfileEntry {
     pub effects: Vec<String>,
     /// For an act: the trigger that makes it happen.
     pub trigger: Option<String>,
+    /// For an act: whether it is aimed at someone.
+    #[serde(default)]
+    pub aims: bool,
 }
 
 /// An effect. Amounts are whole points and whole percents, by property name.
@@ -337,6 +340,9 @@ pub struct RulesEntry {
     /// The least and the most a property changes a risk, in percent.
     #[serde(default = "Rules::default_risk_ratio")]
     pub risk_ratio: [u16; 2],
+    /// Days during which whoever moved a place can still be blamed for it.
+    #[serde(default = "Rules::default_author_days")]
+    pub author_days: u32,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,

@@ -151,6 +151,7 @@ name = "Coup de colère"
 type = "personnage"
 parent = "Personnage"
 trigger = "À bout"
+aims = true
 effects = ["Retombée"]
 
 [[trigger]]

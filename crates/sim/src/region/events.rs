@@ -128,7 +128,12 @@ impl Region {
                 if odds > 0 && draws(odds, seed, act, actor.id, now) {
                     // Found now: what happens later the same day cannot have caused it.
                     let cause = self.cause(actor, &trigger.conditions);
-                    let aim = self.aim(&mut reading, actor, &trigger.conditions)?;
+                    let aimed = catalog.profile(act).is_some_and(|row| row.aims);
+                    let aim = if aimed {
+                        self.aim(&mut reading, actor, &trigger.conditions, now)?
+                    } else {
+                        None
+                    };
                     held.push((act, actor.id, cause, aim, now.after(trigger.cooldown)));
                 }
             }

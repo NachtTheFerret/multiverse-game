@@ -110,10 +110,13 @@ risk that grows as the value falls. `less_with` or `more_with` names a number of
 its reference, that divides or multiplies the chance, within `risk_ratio`. Several risks, and the
 `chance` of the trigger, multiply. The act waits `wait_days` whatever brought it.
 
-The fact of an act keeps who it was aimed at: on the day the trigger draws, the source of the
+The fact of an act whose profile says `aims` keeps who it was aimed at: on the day the trigger draws, the source of the
 strongest push towards the bound, after wear. The actor is never a source. Among neighbours taken
 on average, the one who pushes the most. A place that pushes is the target, unless somebody moved
-the value it pushes with, for good and the way it pushes: then they are. Nothing from outside, nobody.
+the value it pushes with, for good, the way it pushes, by a level or more and less than
+`author_days` ago: then they are. A level is the first of `levels` for a bar, the reference for a
+number; it is read from what the act says it changes, and only the last act that moved the value
+counts. Nothing from outside, nobody.
 
 The effects of an act, and of the acts above it, are put on the actor, and their `actions` are done once, in order: all the
 actions of one effect, or none. An action is on the `actor`, the `place` or everyone `present`

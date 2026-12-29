@@ -22,6 +22,7 @@ type = "act"
 parent = "act"
 trigger = "brim"
 effects = ["spent"]
+aims = true
 
 [[trigger]]
 name = "brim"
@@ -138,14 +139,18 @@ fn after_bob(change: &str) -> (Option<String>, World) {
 
 #[test]
 fn names_whoever_made_the_place_push() {
-    let (named, _) = after_bob("by = 10, lasting = true");
+    let (named, _) = after_bob("by = 20, lasting = true");
 
     assert_eq!(named.as_deref(), Some("bob"));
 }
 
 #[test]
 fn leaves_the_place_named_when_the_last_to_touch_it_calmed_it_or_only_for_a_while() {
-    for change in ["by = -10, lasting = true", "by = 10"] {
+    for change in [
+        "by = -20, lasting = true",
+        "by = 20",
+        "by = 10, lasting = true",
+    ] {
         let (named, _) = after_bob(change);
 
         assert_eq!(named.as_deref(), Some("district"), "{change}");
@@ -237,6 +242,41 @@ fn does_not_count_what_an_act_did_to_its_own_author_as_done_to_the_place() {
     ]
     .concat();
     let mut world = World::new(&format!("{ANGER}{rows}"));
+    world.pass_days(60);
+
+    let ana = world.id("ana");
+    let fact = world.region.facts().find(|fact| fact.actor_id == ana);
+
+    let aim = fact.expect("an outburst").aim.expect("a target");
+    assert_eq!(aim.entity_id, world.id("district"));
+}
+
+#[test]
+fn aims_at_nobody_when_the_act_is_not_one_that_aims() {
+    let rows =
+        militarist_district(&link("militarism", "contents", 10)).replace("aims = true\n", "");
+    let mut world = World::new(&rows);
+    world.pass_days(60);
+
+    let fact = world.region.facts().next().expect("an outburst");
+
+    assert_eq!(fact.aim, None);
+}
+
+#[test]
+fn stops_blaming_the_author_once_their_days_are_over() {
+    let rows = [
+        link("militarism", "contents", 10),
+        person("bob", "vigour = 50"),
+        "[[effect]]\nname = \"agitate\"\nactions = [{ on = \"place\", change = \"militarism\", by = 90, lasting = true }]\n\
+         [[profile]]\nname = \"agitation\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"keen\"\neffects = [\"agitate\"]\n\
+         [[trigger]]\nname = \"keen\"\nwhen = [{ property = \"vigour\", at_least = 40 }]\nwait_days = 1000\n"
+            .to_owned(),
+    ]
+    .concat();
+    let text = format!("{ANGER}{rows}");
+    let changes = [("resistance = 125", "resistance = 125\nauthor_days = 1")];
+    let mut world = World::with_rules(&text, &changes);
     world.pass_days(60);
 
     let ana = world.id("ana");

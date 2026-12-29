@@ -188,6 +188,9 @@ pub struct Profile {
     pub effects: BTreeSet<Id<Effect>>,
     /// For an act: what makes it happen by itself.
     pub trigger_id: Option<Id<Trigger>>,
+    /// For an act: whether it is aimed at someone. A vigil or a day of work is not.
+    #[serde(default)]
+    pub aims: bool,
 }
 
 /// Whether an effect needs all its tags, or one of them.
@@ -426,6 +429,9 @@ pub struct Rules {
     /// The least and the most a property changes a risk, in percent.
     #[serde(default = "Rules::default_risk_ratio")]
     pub risk_ratio: [u16; 2],
+    /// Days during which whoever moved a place can still be blamed for what it pushes.
+    #[serde(default = "Rules::default_author_days")]
+    pub author_days: u32,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -466,6 +472,11 @@ impl Rules {
     /// The bounds on a number of days when the content says nothing.
     pub const fn default_days_ratio() -> [u16; 2] {
         [25, 400]
+    }
+
+    /// How long an author stays one when the content says nothing.
+    pub const fn default_author_days() -> u32 {
+        90
     }
 
     /// The bounds on a risk when the content says nothing.

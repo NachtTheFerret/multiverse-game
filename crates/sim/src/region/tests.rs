@@ -45,6 +45,7 @@ fn profile(
         values: BTreeMap::from([(id(PIETY), rule)]),
         effects: Default::default(),
         trigger_id: None,
+        aims: false,
         tags: tags
             .iter()
             .map(|&(tag, gesture)| ProfileTag {

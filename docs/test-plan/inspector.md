@@ -26,3 +26,4 @@
 | N | A crisis comes at a risk that grows with a value and that the person sways | covered | `scenarios/risk.rs`, `region/events/tests.rs` |
 | N | A crisis names whoever pushed the hardest from outside, or nobody | covered | `scenarios/aim.rs` |
 | N | An act done again and again is felt less, and comes back when it stops | covered | `scenarios/habit.rs`, `region/habit/tests.rs` |
+| N | Only an act that aims names a target; a place is blamed on its author for a time | covered | `scenarios/aim.rs`, settings |

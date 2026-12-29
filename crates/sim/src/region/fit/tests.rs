@@ -25,6 +25,7 @@ fn profile(number: u64, name: &str, kind: u64, parent: Option<u64>) -> Profile {
         tags: Vec::new(),
         effects: Default::default(),
         trigger_id: None,
+        aims: false,
     }
 }
 

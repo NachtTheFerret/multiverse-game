@@ -305,6 +305,44 @@ fn habit_cases() -> Vec<Case> {
     ]
 }
 
+// Who an act is aimed at: a neighbour stirs the district up, and its anger sets one off.
+fn aim_cases() -> Vec<Case> {
+    let deed = |name: &str, will: u8, action: &str, aims: &str| {
+        format!(
+            "[[profile]]\nname = \"{name}\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"{name}\"\n\
+             effects = [\"{name}\"]\n{aims}[[trigger]]\nname = \"{name}\"\n\
+             when = [{{ property = \"will\", at_least = {will} }}]\nwait_days = 40\n\
+             [[effect]]\nname = \"{name}\"\nactions = [{action}]\n"
+        )
+    };
+    let text = [
+        "[[link]]\nname = \"stirred\"\nfrom = \"militarism\"\nto = \"anger\"\ncoefficient = 10\nscope = \"contents\"\n"
+            .to_owned(),
+        deed(
+            "stir",
+            20,
+            "{ on = \"place\", change = \"militarism\", by = 30, lasting = true }",
+            "",
+        ),
+        deed("brood", 1, "{ change = \"karma\", by = 1 }", "aims = true\n"),
+        "[[entity]]\nname = \"two\"\nprofile = \"person\"\nlocation = \"district\"\nvalues = { will = 30 }\n"
+            .to_owned(),
+    ]
+    .concat()
+    // Late enough for the anger to have risen.
+    .replace("at_least = 1 }]", "at_least = 1 }, { property = \"anger\", at_least = 16 }]");
+    vec![
+        case("profile", "aims", &text, "aims = true\n", ""),
+        case(
+            "rules",
+            "author_days",
+            &text,
+            "resistance = 125",
+            "resistance = 125\nauthor_days = 1",
+        ),
+    ]
+}
+
 fn wear_cases() -> Vec<Case> {
     let worn = format!("{LINK}days = 5\nlasting = 40\n");
     let paced = format!("{worn}days_property = \"will\"\ndays_with = \"shorter\"\n");
@@ -527,7 +565,8 @@ fn look(seen: &mut String, region: &Region, catalog: &Catalog, day: u64) {
         }
         seen.push('\n');
     }
-    writeln!(seen, "facts {}", region.facts().count()).expect("written");
+    let aims: Vec<_> = region.facts().map(|fact| fact.aim).collect();
+    writeln!(seen, "facts {aims:?}").expect("written");
 }
 
 // What can be seen of the world over its first days.
@@ -561,6 +600,7 @@ fn changes_the_world_with_every_setting() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(habit_cases())
+        .chain(aim_cases())
     {
         // The rows of a case go after the last entity, so that they can begin with its fields.
         let before = format!("{BASE}{}", case.rows);
@@ -625,6 +665,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(habit_cases())
+        .chain(aim_cases())
     {
         let before = format!("{BASE}{}", case.rows);
         let after = before.replacen(&case.from, &case.to, 1);
@@ -694,6 +735,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(habit_cases())
+        .chain(aim_cases())
     {
         covered
             .entry(case.table)
