@@ -45,6 +45,10 @@ types $UPDATE_TYPES="1":
 lab *args:
     cargo run --release -p lab -- {{args}}
 
+# Compare two folders of content, for example `just compare content/trial /tmp/changed 100`
+compare *args:
+    cargo run --release -p lab -- compare {{args}}
+
 # Prove that a world replays identically, even when stopped halfway
 proof:
     cargo run --release -p lab -- proof

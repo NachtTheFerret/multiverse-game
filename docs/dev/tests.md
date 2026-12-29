@@ -18,3 +18,11 @@ Each step ends with scenarios, from simple to tangled (`crates/content/tests/sce
 expected results follow the decisions of the owner and are written before running; later steps
 replay them. A scenario of a rule not built yet is ignored with its reason. `settings.rs` changes each field
 of the content files one by one: a new field needs its case there.
+
+## Comparing two settings
+
+To see what a change of settings does, copy `content/trial`, change a figure and run
+`just compare content/trial <the copy>`, with a number of years (10) and of worlds (3) if wanted.
+Both sides live with the same chance. The report, `target/lab/compare.html`, shows the average of
+each value in years 1, 10 and the last one, its lowest and highest, the link that pushed it the
+most, and how often each entity acted.
