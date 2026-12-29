@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::path::{Leg, Met, distance};
 use super::{EntityError, Position, Region, Within};
 use crate::catalog::Catalog;
 use crate::id::Id;
@@ -10,11 +11,11 @@ use crate::region::entity::Entity;
 use crate::time::GameTime;
 
 // No trip is aimed past this many seconds, some thirty million years.
-const LONGEST: u64 = 1 << 50;
+pub(super) const LONGEST: u64 = 1 << 50;
 
 /// A trip under way. It is forgotten on arrival. One whose date has passed waits at a door
 /// that was shut on the way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trip {
     /// The place it left, if it was in one; after turning back, the door it turned from.
     pub from_id: Option<Id<Entity>>,
@@ -30,21 +31,41 @@ pub struct Trip {
     pub from: Position,
     /// Where the destination will be when it arrives.
     pub toward: Position,
+    /// The points it goes through where zones curve or slow its way; a straight line without.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legs: Vec<Leg>,
 }
 
 impl Trip {
-    // In a straight line at a steady speed.
+    // Along its legs when it has them, at a steady pace between two points.
     pub(super) fn position(&self, at: GameTime) -> Position {
-        let whole = i128::from(self.arrives.seconds() - self.departs.seconds());
-        let gone = i128::from(at.seconds().saturating_sub(self.departs.seconds())).min(whole);
+        let gone = at.seconds().saturating_sub(self.departs.seconds());
+        let mut last = Leg {
+            after: 0,
+            at: self.from,
+        };
+        let end = Leg {
+            after: self.arrives.seconds() - self.departs.seconds(),
+            at: self.toward,
+        };
+        let next = self.legs.iter().copied().find(|leg| {
+            let ahead = leg.after > gone;
+            if !ahead {
+                last = *leg;
+            }
+            ahead
+        });
+        let next = next.unwrap_or(end);
+        let whole = i128::from(next.after.saturating_sub(last.after));
+        let part = i128::from(gone.saturating_sub(last.after)).min(whole);
         let along = |from: i64, to: i64| {
             let gap = i128::from(to) - i128::from(from);
-            let part = (gap * gone).checked_div(whole).unwrap_or(gap);
-            i64::try_from(i128::from(from) + part).expect("between two positions")
+            let done = (gap * part).checked_div(whole).unwrap_or(gap);
+            i64::try_from(i128::from(from) + done).expect("between two positions")
         };
         Position {
-            x: along(self.from.x, self.toward.x),
-            y: along(self.from.y, self.toward.y),
+            x: along(last.at.x, next.at.x),
+            y: along(last.at.y, next.at.y),
         }
     }
 }
@@ -68,13 +89,13 @@ impl Region {
             return Err(EntityError::Ended(id));
         }
         let located = entity.located_in_id;
-        let trip = self.trips.get(&id).copied();
-        if trip.is_some_and(|trip| now < trip.arrives) {
+        let trip = self.trips.get(&id).cloned();
+        if trip.as_ref().is_some_and(|trip| now < trip.arrives) {
             return Err(EntityError::Travelling(id));
         }
         // What waits at a shut door only turns back, by the way it came. Turning round a second
         // time is setting out again: the way is asked.
-        let (from_id, back) = match trip {
+        let (from_id, back) = match &trip {
             Some(trip) if trip.from_id != Some(to) => return Err(EntityError::Travelling(id)),
             Some(trip) => (Some(trip.to_id), !trip.back),
             None if located == Some(to) => return Err(EntityError::AlreadyThere(id)),
@@ -89,13 +110,23 @@ impl Region {
         }
         let from = self.position(id, now)?;
         let way = way.unwrap_or_default();
+        let mut legs = Vec::new();
         let lasting = match way.seconds {
             Some(seconds) => seconds,
             None => {
                 let speed = self.speed(catalog, id)?;
                 match way.metres {
                     Some(metres) => duration(metres, speed),
-                    None => self.lasting(from, to, speed, now)?,
+                    None => {
+                        let met = self.met(catalog, id)?;
+                        let seconds = self.lasting(&met, from, to, speed, now)?;
+                        if !met.is_empty() {
+                            let toward = self.position(to, now.after(seconds))?;
+                            let path = self.path(&met, [from, toward], speed, now)?;
+                            legs = path.ok_or(EntityError::NoWay(id))?.legs;
+                        }
+                        seconds
+                    }
                 }
             }
         };
@@ -108,6 +139,7 @@ impl Region {
             arrives,
             from,
             toward: self.position(to, arrives)?,
+            legs,
         };
         self.orbits.remove(&id);
         self.entity_mut(id)?.located_in_id = None;
@@ -135,18 +167,32 @@ impl Region {
     // by doubling, then halving.
     fn lasting(
         &self,
+        met: &[Met],
         from: Position,
         to: Id<Entity>,
         speed: u64,
         now: GameTime,
     ) -> Result<u64, EntityError> {
         let reached = |seconds: u64| {
-            let metres = distance(from, self.position(to, now.after(seconds))?);
-            Ok::<_, EntityError>(duration(metres, speed) <= seconds)
+            let toward = self.position(to, now.after(seconds))?;
+            if met.is_empty() {
+                return Ok(duration(distance(from, toward), speed) <= seconds);
+            }
+            let path = self.path(met, [from, toward], speed, now)?;
+            Ok::<_, EntityError>(path.is_some_and(|path| path.seconds <= seconds))
         };
-        let mut high = 1;
-        while high < LONGEST && !reached(high)? {
-            high *= 2;
+        // Doubled from the straight line of the day, and no farther than a thousand times it:
+        // past that, nothing gets through, and looking longer costs too much.
+        let straight = duration(distance(from, self.position(to, now)?), speed).max(1);
+        let limit = straight.saturating_mul(1 << 10).min(LONGEST);
+        let mut high = straight.min(limit);
+        let mut found = reached(high)?;
+        while !found && high < limit {
+            high = high.saturating_mul(2).min(limit);
+            found = reached(high)?;
+        }
+        if !found {
+            return Err(EntityError::NoWay(to));
         }
         let mut low = 0;
         while low < high {
@@ -177,7 +223,7 @@ impl Region {
 
     // Shut since it left, the door keeps it waiting: the next beat tries again.
     fn arrive(&mut self, catalog: &Catalog, id: Id<Entity>) -> Result<(), EntityError> {
-        let Some(&trip) = self.trips.get(&id) else {
+        let Some(trip) = self.trips.get(&id).cloned() else {
             return Ok(());
         };
         if self
@@ -205,11 +251,4 @@ impl Region {
 fn duration(metres: u64, speed: u64) -> u64 {
     let seconds = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
     u64::try_from(seconds).unwrap_or(u64::MAX)
-}
-
-// In a straight line, in whole metres.
-fn distance(from: Position, to: Position) -> u64 {
-    let square = |from: i64, to: i64| u128::from(from.abs_diff(to)).pow(2);
-    let sum = square(from.x, to.x).saturating_add(square(from.y, to.y));
-    u64::try_from(sum.isqrt()).unwrap_or(u64::MAX)
 }

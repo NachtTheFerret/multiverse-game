@@ -1,0 +1,60 @@
+//! Zones of space around an entity, which slow those who cross them or let no one through. A
+//! zone goes where its entity goes, and may only be there at times.
+
+use serde::{Deserialize, Serialize};
+
+use super::{EntityError, Region};
+use crate::catalog::records::Property;
+use crate::id::Id;
+use crate::region::entity::Entity;
+use crate::time::GameTime;
+
+/// A disc around an entity, or a ring when it has an inner bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Zone {
+    /// From how far of the entity it reaches, in metres.
+    pub inner: u64,
+    /// Up to how far, in metres.
+    pub outer: u64,
+    /// The share of its speed, in percent, a ship keeps in it. Zero lets no one through.
+    pub pace: u8,
+    /// A number of the ship that takes that much percent off the slowing.
+    pub eased_by: Option<Id<Property>>,
+    /// When it first is there.
+    pub starts: GameTime,
+    /// How long it stays each time, in seconds; for good without it.
+    pub lasts: Option<u64>,
+    /// How often it comes back, in seconds from one start to the next.
+    pub every: Option<u64>,
+}
+
+impl Zone {
+    pub(super) fn is_there(&self, at: GameTime) -> bool {
+        if at < self.starts {
+            return false;
+        }
+        let since = at.seconds() - self.starts.seconds();
+        let since = self.every.and_then(|every| since.checked_rem(every));
+        let since = since.unwrap_or(at.seconds() - self.starts.seconds());
+        self.lasts.is_none_or(|lasts| since < lasts)
+    }
+}
+
+impl Region {
+    /// The zones around an entity.
+    pub fn zones(&self, centre: Id<Entity>) -> &[Zone] {
+        self.zones.get(&centre).map_or(&[], Vec::as_slice)
+    }
+
+    /// Lays the zones around an entity, in place of those it had.
+    pub fn set_zones(&mut self, centre: Id<Entity>, zones: Vec<Zone>) -> Result<(), EntityError> {
+        self.entity(centre)?;
+        if zones.is_empty() {
+            self.zones.remove(&centre);
+        } else {
+            self.zones.insert(centre, zones);
+        }
+        self.saved = false;
+        Ok(())
+    }
+}

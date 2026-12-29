@@ -34,6 +34,8 @@ pub struct File {
     pub entity: Vec<EntityEntry>,
     /// The `[[way]]` tables: the ways a new world starts with.
     pub way: Vec<WayEntry>,
+    /// The `[[zone]]` tables: the zones a new world starts with.
+    pub zone: Vec<ZoneEntry>,
     /// Whether two files gave `[rules]`.
     #[serde(skip)]
     pub more_rules: bool,
@@ -55,6 +57,7 @@ impl File {
         self.rules = other.rules.or(self.rules.take());
         self.entity.append(&mut other.entity);
         self.way.append(&mut other.way);
+        self.zone.append(&mut other.zone);
     }
 }
 
@@ -295,6 +298,30 @@ pub enum AccessEntry {
     Closed,
     /// Who has the tag does.
     Reserved,
+}
+
+/// A zone of space around an entity.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneEntry {
+    /// The name of what it is around.
+    pub around: String,
+    /// From how far of it, in kilometres: a ring.
+    #[serde(default)]
+    pub inner: u64,
+    /// Up to how far, in kilometres.
+    pub outer: u64,
+    /// The percent of its speed a ship keeps in it; zero lets no one through.
+    pub pace: u8,
+    /// The number of a ship that takes that much percent off the slowing.
+    pub eased_by: Option<String>,
+    /// Days after the birth of the world when it first is there.
+    #[serde(default)]
+    pub starts: u64,
+    /// Days it stays each time; for good without it.
+    pub lasts: Option<u64>,
+    /// Days from one start to the next.
+    pub every: Option<u64>,
 }
 
 /// A way between two places.
