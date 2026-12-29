@@ -46,3 +46,24 @@ fn gives_both_sides_the_same_chance() {
 
     assert_eq!(before, after);
 }
+
+#[test]
+fn refuses_an_objective_on_an_act_the_content_does_not_have() {
+    let asked = Asked::read(&["x", TRIAL]).expect("well asked");
+    let asks = |act: &str| {
+        let objective = Objective {
+            name: "n".to_owned(),
+            bound: objectives::Bound::ActsAYear {
+                acts: vec![act.to_owned()],
+                at_most: 1.0,
+            },
+        };
+        known(&asked, &[objective])
+    };
+
+    assert!(asks("Coup de colère").is_ok());
+    assert!(matches!(
+        asks("Sieste"),
+        Err(CompareError::Objectives { .. })
+    ));
+}

@@ -35,3 +35,4 @@ flowchart TB
   pushes under the first level.
 - A gradual link pushes more than the same link by steps between a middle and the next bound, so
   its coefficient may need tuning. The trial content keeps steps.
+- Since the balancing of 2026-12-29 (#109), one trial link is gradual: the anger caught from others.

@@ -18,3 +18,17 @@ name = "Rien de bloqué à l'extrême : 1 % du temps au plus à 95 ou au-delà"
 measure = "share_beyond"
 beyond = 95
 at_most_percent = 1.0
+
+[[objective]]
+name = "Monde inégal : 30 points de militarisme au moins entre les deux quartiers"
+measure = "spread"
+property = "Militarisme"
+of = ["Quartier d'essai", "Quartier du temple"]
+at_least = 30.0
+
+[[objective]]
+name = "Hauts et bas : un quartier varie encore de 5 points sur la seconde moitié"
+measure = "swing"
+property = "Militarisme"
+of = ["Quartier d'essai", "Quartier du temple"]
+at_least = 5.0

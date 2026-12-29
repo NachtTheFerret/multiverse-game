@@ -53,6 +53,36 @@ pub enum Bound {
         /// The fewest days that holds.
         at_least: u64,
     },
+    /// How far apart the lowest and the highest average of a property over the run are, among
+    /// the entities named.
+    Spread {
+        /// The property.
+        property: String,
+        /// The entities compared, by name.
+        of: Vec<String>,
+        /// The fewest points that holds.
+        at_least: f64,
+    },
+    /// How much the yearly average of a property still changes in the second half of the run,
+    /// for the one named that changes the most.
+    Swing {
+        /// The property.
+        property: String,
+        /// The entities looked at, by name.
+        of: Vec<String>,
+        /// The fewest points that holds.
+        at_least: f64,
+    },
+}
+
+impl Bound {
+    /// The acts it counts.
+    pub fn acts(&self) -> &[String] {
+        match self {
+            Self::ActsAYear { acts, .. } => acts,
+            _ => &[],
+        }
+    }
 }
 
 /// The objectives of a file. No file, no objective.
@@ -76,6 +106,17 @@ impl Objective {
         let marks = || {
             let of = |series: &Series| series.marks.get(&at).map(|&mark| (mark, series.days()));
             measures.values.values().filter_map(of)
+        };
+        let named = |property: &str, of: &[String]| -> Vec<&Series> {
+            of.iter()
+                .filter_map(|who| measures.values.get(&(who.clone(), property.to_owned())))
+                .collect()
+        };
+        // Thousandths to points, far below what a float holds exactly.
+        let points = |thousandths: i64| thousandths as f64 / 1_000.0;
+        let at_least_of = |found: Option<i64>, at_least: f64| match found {
+            Some(found) => (decimal(points(found)), points(found) >= at_least),
+            None => ("—".to_owned(), false),
         };
         match &self.bound {
             Bound::ActsAYear { acts, at_most } => {
@@ -102,6 +143,30 @@ impl Objective {
                 Some(days) => (format!("{days} jours"), days >= *at_least),
                 None => ("jamais".to_owned(), true),
             },
+            Bound::Spread {
+                property,
+                of,
+                at_least,
+            } => {
+                let means: Vec<_> = named(property, of)
+                    .iter()
+                    .filter_map(|series| series.mean())
+                    .collect();
+                let apart = means.iter().max().zip(means.iter().min());
+                let apart = apart.filter(|_| means.len() > 1);
+                at_least_of(apart.map(|(high, low)| high - low), *at_least)
+            }
+            Bound::Swing {
+                property,
+                of,
+                at_least,
+            } => {
+                let swing = named(property, of)
+                    .iter()
+                    .filter_map(|series| series.swing())
+                    .max();
+                at_least_of(swing, *at_least)
+            }
         }
     }
 }

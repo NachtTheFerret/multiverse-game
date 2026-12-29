@@ -41,3 +41,5 @@ years and keeps the report as the `comparison` file of the run. A missed objecti
 | `acts_a_year` | `acts`, `at_most` | the one who does these acts the most does them that often a year or less |
 | `share_beyond` | `beyond`, `at_most_percent` | no bar spends more of its days that far from zero |
 | `days_to_extreme` | `from`, `to`, `at_least` | no bar goes from within `from` of zero to `to` in fewer days |
+| `spread` | `property`, `of`, `at_least` | the averages over the run of those named are that far apart |
+| `swing` | `property`, `of`, `at_least` | the yearly average of one of them still changes by that much in the second half |

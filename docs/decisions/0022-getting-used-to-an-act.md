@@ -33,3 +33,4 @@ flowchart TB
 - One small row for each entity, act and property it gets used to.
 - A group will have one count per act, with groups.
 - The screen does not say yet how much was felt (#118).
+- Since the balancing of 2026-12-29 (#120), the trial vigil wears.
