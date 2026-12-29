@@ -19,6 +19,7 @@ mod events;
 mod fit;
 mod gained;
 mod outlook;
+mod pace;
 mod push;
 mod reading;
 mod resolve;

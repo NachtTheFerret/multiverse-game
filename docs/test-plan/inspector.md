@@ -18,3 +18,4 @@
 | B | Two links that push alike are told apart, a cancelled effect names what cancels it | covered | `movement.test.ts`, `view/movement/tests.rs` |
 | B | A long curve: only the names and days that have room are written | covered | `movement.test.ts` |
 | N | A push that wore out or got worse says by how much, and the sum still gives the target | covered | `movement.test.ts`, `view/movement/tests.rs` |
+| N | A weak cause moves a bar slower than a strong one, and will changes the pace | covered | `scenarios/speed.rs`, `region/pace/tests.rs` |

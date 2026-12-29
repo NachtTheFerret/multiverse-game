@@ -70,6 +70,7 @@ fn property(counter: u64, kind: PropertyKind) -> Property {
         default_max: points(100),
         default_speed: points(4),
         reference: points(10),
+        pacing: Default::default(),
     }
 }
 

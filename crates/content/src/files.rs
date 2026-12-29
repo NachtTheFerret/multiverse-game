@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use sim::catalog::records::{
-    Carrier, Gesture, PropertyKind, Rules, Scope, Stretch, TagMode, Target, Visibility,
+    Carrier, Gesture, More, PropertyKind, Rules, Scope, Stretch, TagMode, Target, Visibility,
 };
 
 /// One content file, or several put together.
@@ -73,6 +73,22 @@ pub struct PropertyEntry {
     /// The value of an average human.
     #[serde(default = "human_average")]
     pub reference: i64,
+    /// What changes its speed as it leaves zero. Bars only.
+    #[serde(default)]
+    pub rise_pace: Option<PaceEntry>,
+    /// What changes its speed as it comes back. Bars only.
+    #[serde(default)]
+    pub fall_pace: Option<PaceEntry>,
+}
+
+/// What changes the speed of a bar.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PaceEntry {
+    /// The name of a property of the entity whose bar moves.
+    pub property: String,
+    /// `faster` or `slower`: what more of that property does to the speed.
+    pub more: More,
 }
 
 fn human_average() -> i64 {
@@ -305,6 +321,12 @@ pub struct RulesEntry {
     /// The least and the most a property changes a number of days, in percent.
     #[serde(default = "Rules::default_days_ratio")]
     pub days_ratio: [u16; 2],
+    /// How close to its target, in points, a value counts as arrived.
+    #[serde(default = "Rules::default_arrived")]
+    pub arrived: u8,
+    /// The least and the most a property changes the speed of a bar, in percent.
+    #[serde(default = "Rules::default_speed_ratio")]
+    pub speed_ratio: [u16; 2],
     /// What each segment of a bar, from -4 to 4, counts for in days, in percent.
     #[serde(default = "Rules::default_day_factors")]
     pub day_factors: [u16; 9],

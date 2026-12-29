@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::entity::Entity;
 use super::reading::Reading;
 use super::{EntityError, Region};
-use crate::catalog::records::{Link, Property, PropertyKind, Rules, Stretch, Wear};
+use crate::catalog::records::{Link, Property, Rules, Stretch, Wear};
 use crate::id::Id;
 use crate::value::Value;
 
@@ -73,40 +73,13 @@ impl Region {
         entity: &Entity,
         wear: &Wear,
     ) -> Result<u32, EntityError> {
-        let catalog = reading.catalog;
         let Some((property, stretch)) = wear.days_property_id else {
             return Ok(wear.days);
         };
-        if self.model(catalog, entity, property).is_none() {
-            return Ok(wear.days);
-        }
-        let row = catalog
-            .property(property)
-            .ok_or(EntityError::UnknownProperty(property))?;
-        let value = reading.found(entity.id, property)?.value;
-        let percent = match row.kind {
-            PropertyKind::Number => {
-                i128::from(value.thousandths()) * 100 / i128::from(row.reference.thousandths())
-            }
-            PropertyKind::Bar | PropertyKind::SlowBar => i128::from(bar_factor(rules, value)),
-        };
-        Ok(days_for(rules, wear.days, percent, stretch))
-    }
-}
-
-// The factor written for the segment a bar value is in.
-fn bar_factor(rules: &Rules, value: Value) -> u16 {
-    let size = value.thousandths().abs();
-    let passed = rules
-        .levels
-        .iter()
-        .take_while(|start| size >= start.thousandths())
-        .count();
-    let middle = rules.day_factors.len() / 2;
-    if value < Value::ZERO {
-        rules.day_factors[middle - passed]
-    } else {
-        rules.day_factors[middle + passed]
+        Ok(match self.share(reading, rules, entity, property)? {
+            Some(percent) => days_for(rules, wear.days, percent, stretch),
+            None => wear.days,
+        })
     }
 }
 

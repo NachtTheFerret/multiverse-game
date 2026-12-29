@@ -230,7 +230,7 @@ pub(super) fn movement(
     Ok(MovementView {
         rest: ahead.found.rest.to_string(),
         moment: ahead.found.moment.to_string(),
-        speed: ahead.found.limits.speed.to_string(),
+        speed: ahead.speed.to_string(),
         target: ahead.target.to_string(),
         pushes: pushes.collect(),
         total: total.to_string(),

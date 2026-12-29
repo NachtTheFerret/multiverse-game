@@ -176,6 +176,38 @@ fn worn(effect: &str) -> String {
 
 const MARKED: &str = "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n";
 
+// A bar whose speed follows the will of its bearer, which a link of their own will pushes up
+// from 50, or down.
+fn nerve(pace: &str, coefficient: i64) -> String {
+    format!(
+        r#"[[property]]
+name = "nerve"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 4
+{pace} = {{ property = "will", more = "faster" }}
+[[profile_type]]
+name = "tense"
+properties = ["nerve", "will"]
+[[profile]]
+name = "tense"
+type = "tense"
+values = {{ nerve = {{ base = 50 }}, will = {{ base = 15 }} }}
+[[link]]
+name = "nerves"
+from = "will"
+to = "nerve"
+coefficient = {coefficient}
+scope = "self"
+[[entity]]
+name = "two"
+profile = "tense"
+"#
+    )
+}
+
 // One case for each of the four levels: a source sitting right on it, then just under it.
 fn level_cases() -> Vec<Case> {
     let levels = [16, 46, 71, 89];
@@ -264,6 +296,27 @@ fn wear_cases() -> Vec<Case> {
         ),
         case(
             "rules",
+            "speed_ratio",
+            &nerve("fall_pace", -20),
+            "resistance = 125",
+            &rules("speed_ratio = [100, 100]"),
+        ),
+        case(
+            "property",
+            "fall_pace",
+            &nerve("fall_pace", -20),
+            "\"faster\"",
+            "\"slower\"",
+        ),
+        case(
+            "property",
+            "rise_pace",
+            &nerve("rise_pace", 20),
+            "\"faster\"",
+            "\"slower\"",
+        ),
+        case(
+            "rules",
             "day_factors",
             &paced.replace("\"will\"", "\"karma\""),
             "resistance = 125",
@@ -281,6 +334,7 @@ fn cases() -> Vec<Case> {
         case("rules", "turn_keeps", SEESAW, "resistance = 125", "resistance = 125\nturn_keeps = 20"),
         case("rules", "slowest", SEESAW, "resistance = 125", "resistance = 125\nslowest = 90"),
         case("rules", "calm_days", SEESAW, "resistance = 125", "resistance = 125\ncalm_days = 0"),
+        case("rules", "arrived", SEESAW, "resistance = 125", "resistance = 125\narrived = 40"),
         case("property", "kind", &act("{ change = \"karma\", by = 50 }"), "name = \"karma\"\nkind = \"slow_bar\"", "name = \"karma\"\nkind = \"bar\""),
         case("property", "min", &worn("add = { karma = -50 }"), "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -100", "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -10"),
         case("property", "max", &worn("add = { anger = 50 }"), "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100", "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 10"),

@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 
 use super::entity::OwnValue;
+use super::pace;
 use super::reading::Reading;
 use super::swing;
 use super::{EntityError, Region};
+use crate::catalog::Catalog;
 use crate::catalog::records::PropertyKind;
-use crate::catalog::{Catalog, Limits};
 use crate::time::GameTime;
 use crate::value::Value;
 
@@ -25,6 +26,9 @@ impl Region {
         let mut pushes = Vec::new();
         // What each entity has got used to by today; all that is left out is forgotten.
         let mut habits = BTreeMap::new();
+        let arrived = catalog
+            .rules()
+            .map_or(0, |rules| i64::from(rules.arrived) * 1_000);
         for entity in self.entities.values() {
             for property in catalog.properties() {
                 if self.model(catalog, entity, property.id).is_none() {
@@ -42,13 +46,18 @@ impl Region {
                 });
                 let target = aim(found.rest, felt, found.reach);
                 let swing = self.swings.get(&key).copied();
-                let way = target.minus(found.moment).thousandths().signum();
+                // The end of the way is walked in steps too small to see: it counts as arrived,
+                // so that the calm days can start.
+                let gap = target.minus(found.moment).thousandths();
+                let way = if gap.abs() < arrived { 0 } else { gap.signum() };
                 let swing = swing::turn(catalog, swing, way, target, now);
                 let mut limits = found.limits;
-                if let Some(swing) = swing {
-                    limits.speed = swing.slowed(limits.speed);
-                }
-                let next = step(catalog, property.kind, found.moment, target, limits);
+                let path = (found.moment, target);
+                limits.speed = self.paced(&mut reading, entity, property, limits.speed, path)?;
+                // What turning back took away lowers the most it moves in a day, not the share
+                // of the way it covers: a tired value still arrives, and can then rest.
+                let most = swing.map_or(limits.speed, |swing| swing.slowed(limits.speed));
+                let next = step(catalog, property.kind, path, most, most);
                 moves.push((key, next, found.rest, swing));
             }
         }
@@ -97,30 +106,38 @@ pub(super) fn aim(
     sum.clamp(reach.0, reach.1)
 }
 
-// One day towards the target. A bar leaving zero slows down the further it is; a slow bar is
-// slowed both ways.
+// One day towards the target. A number moves by `most`. A bar covers a share of what is left,
+// so that a weak cause moves it slowly, and never more than `most` points. A bar leaving zero
+// slows down the further it is; a slow bar is slowed both ways.
 fn step(
     catalog: &Catalog,
     kind: PropertyKind,
-    from: Value,
-    target: Value,
-    limits: Limits,
+    (from, target): (Value, Value),
+    speed: Value,
+    most: Value,
 ) -> Value {
     let gap = target.minus(from).thousandths();
     let now = from.thousandths();
     let slowed = match kind {
         PropertyKind::Number => false,
         PropertyKind::SlowBar => true,
-        PropertyKind::Bar => now == 0 || now.signum() == gap.signum(),
+        PropertyKind::Bar => pace::rises(from, target),
     };
-    let mut speed = limits.speed.thousandths();
-    if let Some(rules) = catalog.rules().filter(|_| slowed) {
+    let resisted = |speed: Value| {
+        let Some(rules) = catalog.rules().filter(|_| slowed) else {
+            return speed.thousandths();
+        };
         let resistance = rules.resistance.thousandths();
         // Wider than a value, so that the product cannot overflow before the division.
-        let kept = i128::from(speed) * i128::from(resistance - now.abs()) / i128::from(resistance);
-        speed = i64::try_from(kept).expect("less than the speed");
+        let kept = i128::from(speed.thousandths()) * i128::from(resistance - now.abs())
+            / i128::from(resistance);
+        i64::try_from(kept).expect("less than the speed")
+    };
+    let mut pace = resisted(most);
+    if kind != PropertyKind::Number {
+        pace = pace.min(pace::of_the_way(gap, resisted(speed)));
     }
-    from.plus(Value::from_thousandths(gap.clamp(-speed, speed)))
+    from.plus(Value::from_thousandths(gap.clamp(-pace, pace)))
 }
 
 #[cfg(test)]

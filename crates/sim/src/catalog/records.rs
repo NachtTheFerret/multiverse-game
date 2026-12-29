@@ -44,10 +44,42 @@ pub struct Property {
     pub default_min: Value,
     /// The highest value, unless a profile says otherwise.
     pub default_max: Value,
-    /// The most a value moves in a day, unless a profile says otherwise.
+    /// The speed, unless a profile says otherwise: the most a number moves in a day, and for a
+    /// bar also the percentage of the way left that it covers.
     pub default_speed: Value,
     /// The value of an average human, which links compare a number to.
     pub reference: Value,
+    /// What of the one who lives with a bar makes it move faster or slower.
+    #[serde(default)]
+    pub pacing: Pacing,
+}
+
+/// Which way a property of an entity changes the speed of one of its bars.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum More {
+    /// The more of it, the faster the bar moves.
+    Faster,
+    /// The more of it, the slower.
+    Slower,
+}
+
+/// The property that changes a speed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaceOf {
+    /// The property of the entity whose bar moves.
+    pub property_id: Id<Property>,
+    /// Which way it changes the speed.
+    pub more: More,
+}
+
+/// What changes the speed of a bar, each way on its own; nothing leaves the speed as written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pacing {
+    /// As the bar leaves zero.
+    pub rise: Option<PaceOf>,
+    /// As it comes back towards zero.
+    pub fall: Option<PaceOf>,
 }
 
 /// A word that says what something is.
@@ -354,7 +386,15 @@ pub struct Rules {
     /// The least and the most a property changes a number of days, in percent.
     #[serde(default = "Rules::default_days_ratio")]
     pub days_ratio: [u16; 2],
-    /// What each segment of a bar, from -4 to 4, counts for in a number of days, in percent.
+    /// How close to its target, in points, a value counts as arrived: it no longer moves as
+    /// far as turning back and calm days are concerned.
+    #[serde(default = "Rules::default_arrived")]
+    pub arrived: u8,
+    /// The least and the most a property changes the speed of a bar, in percent.
+    #[serde(default = "Rules::default_speed_ratio")]
+    pub speed_ratio: [u16; 2],
+    /// What each segment of a bar, from -4 to 4, counts for in a number of days or a speed,
+    /// in percent.
     #[serde(default = "Rules::default_day_factors")]
     pub day_factors: [u16; 9],
 }
@@ -372,6 +412,16 @@ impl Rules {
 
     /// The bounds on a number of days when the content says nothing.
     pub const fn default_days_ratio() -> [u16; 2] {
+        [25, 400]
+    }
+
+    /// How close counts as arrived when the content says nothing.
+    pub const fn default_arrived() -> u8 {
+        1
+    }
+
+    /// The bounds on what changes a speed when the content says nothing.
+    pub const fn default_speed_ratio() -> [u16; 2] {
         [25, 400]
     }
 

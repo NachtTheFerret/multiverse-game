@@ -6,7 +6,7 @@ Numbers are whole points.
 
 | Table | Fields |
 | --- | --- |
-| `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent) |
+| `[[property]]` | `name`, `kind` (`bar`, `slow_bar`, `number`), `carried_by` (`mind`, `body`), `min`, `max`, `speed`, `reference` (10 if absent), `rise_pace`, `fall_pace` |
 | `[[tag]]` | `name` |
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
@@ -14,7 +14,7 @@ Numbers are whole points.
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `days`, `lasting`, `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `day_factors` |
+| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
@@ -31,6 +31,18 @@ Numbers are whole points.
   segments from -4 to 4, how strongly a bar used as sensitivity makes one react, in percent.
 - `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
   `cut` lists effects. `days` is how long the effect lasts once put on an entity.
+
+## Speed
+
+A number moves towards its target by at most `speed` points a day. A bar covers `speed` percent
+of the way left, never more than `speed` points, so that a weak cause moves it slowly. What slows
+it far from zero, and after turning back again and again, applies to the result. A value within
+`arrived` points of its target no longer counts as moving for the calm days.
+
+`rise_pace` and `fall_pace` are `{ property, more }`: the property of the bearer that changes the
+speed as the bar leaves zero or comes back, `more` being `faster` or `slower`, within
+`speed_ratio`. A bar counts through `day_factors`; without the property the speed is as written
+([0017](../decisions/0017-speed-follows-the-causes.md)).
 
 ## A push that goes on
 

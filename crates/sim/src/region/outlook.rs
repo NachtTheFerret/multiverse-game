@@ -20,6 +20,8 @@ pub struct Outlook {
     pub pushes: Vec<Push>,
     /// Where the next day takes it a step towards.
     pub target: Value,
+    /// Its speed for this entity today, before what slows it far from zero or as it swings.
+    pub speed: Value,
 }
 
 impl Region {
@@ -33,8 +35,17 @@ impl Region {
         let found = self.resolve(catalog, id, property)?;
         let pushes = self.pushes(catalog, id, property)?;
         let amounts = pushes.iter().map(|push| push.amount.plus(push.worn));
+        let target = beat::aim(found.rest, amounts, found.reach);
+        let entity = self.entity(id)?;
+        let row = catalog
+            .property(property)
+            .ok_or(EntityError::UnknownProperty(property))?;
+        let mut reading = Reading::new(self, catalog);
+        let way = (found.moment, target);
+        let speed = self.paced(&mut reading, entity, row, found.limits.speed, way)?;
         Ok(Outlook {
-            target: beat::aim(found.rest, amounts, found.reach),
+            target,
+            speed,
             found,
             pushes,
         })

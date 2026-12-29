@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sim::catalog::records::{
-    Action, Condition, Effect, Link, Modifier, Profile, ProfileFamily, ProfileTag, ProfileType,
-    Property, PropertyRule, Rules, Tag, Trigger, Wear,
+    Action, Condition, Effect, Link, Modifier, Pacing, Profile, ProfileFamily, ProfileTag,
+    ProfileType, Property, PropertyRule, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::Id;
@@ -82,6 +82,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             default_max: value("default_max")?,
             default_speed: value("default_speed")?,
             reference: value("reference")?,
+            pacing: row.try_get::<Json<Pacing>, _>("pacing")?.0,
         });
     }
     for row in sqlx::query("SELECT id, name FROM tag ORDER BY id")

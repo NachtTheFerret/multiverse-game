@@ -24,6 +24,7 @@ fn bar(counter: u64, name: &str) -> Property {
         default_max: points(100),
         default_speed: points(4),
         reference: points(10),
+        pacing: Default::default(),
     }
 }
 
@@ -368,6 +369,8 @@ fn sound_rules() -> Rules {
         revive: 17,
         most_lasting: 300,
         days_ratio: Rules::default_days_ratio(),
+        arrived: 1,
+        speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
     }
 }

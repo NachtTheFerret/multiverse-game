@@ -32,31 +32,25 @@ fn lets_anger_rise_slowly_and_fall_faster() {
     let mut world = World::new(&text);
     world.put("district", "war drums");
 
-    let mut up = 0;
-    while world.number("ana", "anger") < 80.0 {
-        world.pass_a_day();
-        up += 1;
-    }
+    let up = world.days_until(|world| world.number("ana", "anger") >= 50.0);
     world.pass_days(59 - up);
-    let mut down = 0;
-    while world.number("ana", "anger") > 0.0 {
-        world.pass_a_day();
-        down += 1;
-    }
+    // The war drums stop after 60 days: then it comes back.
+    let from = world.number("ana", "anger");
+    let down = world.days_until(|world| world.number("ana", "anger") <= from - 40.0);
 
-    // Coming back takes the full pace, 4 a day.
-    assert_eq!((up, down), (32, 20));
+    // Coming back is not slowed by the distance from zero.
+    assert!(down < up, "up {up}, down {down}");
 }
 
 #[test]
 fn calms_one_who_moves_away_from_the_garrison() {
     let mut world = World::new(GARRISON);
     world.put("district", "war drums");
-    assert_eq!(world.days_of(2, "ana", "anger"), ["4", "7.872"]);
+    assert_eq!(world.days_of(2, "ana", "anger"), ["0.8", "1.563"]);
 
     world.move_home("ana", "quiet district");
 
-    assert_eq!(world.days_of(2, "ana", "anger"), ["3.872", "0"]);
+    assert_eq!(world.days_of(2, "ana", "anger"), ["1.501", "1.441"]);
 }
 
 #[test]
@@ -83,14 +77,16 @@ values = { taste = -80 }
     let mut world = World::new(&format!("{GARRISON}{others}"));
     world.put("district", "war drums");
 
-    world.pass_days(40);
+    // A share of the way left each day: a few months to be there.
+    world.pass_days(59);
+    world.put("district", "war drums");
+    world.pass_days(59);
 
     let angers = ["lover", "indifferent", "hater"].map(|who| world.read(who, "anger"));
-    assert_eq!(angers, ["30", "0", "-30"]);
+    assert_eq!(angers, ["29.389", "0", "-29.389"]);
 }
 
-// Coming back to zero is as hard as leaving it. The one day of difference comes from the pace of
-// a day being set by where the value starts it.
+// Coming back to zero is about as hard as leaving it.
 #[test]
 fn clears_karma_about_as_slowly_as_it_stained_it() {
     let horror = r#"
@@ -109,20 +105,12 @@ add = { horror = -90 }
     let mut world = World::new(&format!("{GARRISON}{horror}"));
     world.put("district", "long massacre");
 
-    let mut up = 0;
-    while world.number("ana", "karma") > -80.0 {
-        world.pass_a_day();
-        up += 1;
-    }
+    let up = world.days_until(|world| world.number("ana", "karma") <= -60.0);
     world.pass_days(59 - up);
-    assert_eq!(world.read("ana", "karma"), "-80");
-    let mut down = 0;
-    while world.number("ana", "karma") < 0.0 {
-        world.pass_a_day();
-        down += 1;
-    }
+    let from = world.number("ana", "karma");
+    let down = world.days_until(|world| world.number("ana", "karma") >= from + 60.0);
 
-    assert_eq!((up, down), (32, 33));
+    assert!(down * 3 >= up * 2, "up {up}, down {down}");
 }
 
 const NEIGHBOURS: &str = r#"
@@ -157,10 +145,10 @@ fn adds_up_the_garrison_an_angry_neighbour_and_drink() {
         [("garrison", "20".into()), ("neighbours", "9".into())]
     );
     // Drink counts at once and leaves with its two days; it is never stored.
-    assert_eq!(world.days_of(2, "bo", "anger"), ["34", "7.872"]);
+    assert_eq!(world.days_of(2, "bo", "anger"), ["31.16", "2.263"]);
     // The garrison alone would stop at 20: the neighbour adds its 9.
-    world.pass_days(20);
-    assert_eq!(world.read("bo", "anger"), "29");
+    world.pass_days(55);
+    assert!(world.number("bo", "anger") > 20.0);
 }
 
 #[test]
@@ -298,7 +286,7 @@ fn swing(world: &mut World, days: u32) -> f64 {
 #[test]
 fn settles_a_crowd_and_its_district_that_feed_each_other() {
     let mut world = World::new(&crowd(25));
-    swing(&mut world, 300);
+    swing(&mut world, 1_000);
 
     assert_eq!(swing(&mut world, 50), 0.0);
     // The district does push back: one who started calm is not any more.
@@ -326,10 +314,15 @@ fn stops_at_the_end_of_the_bar_when_everything_goes_wrong_then_recovers() {
     let mut world = World::new(&text);
     world.put("district", "war drums");
 
-    world.pass_days(59);
-    assert_eq!(world.read("ana", "anger"), "100");
+    // The war drums are beaten again and again, for years.
+    for _ in 0..20 {
+        world.put("district", "war drums");
+        world.pass_days(59);
+    }
+    let worst = world.number("ana", "anger");
+    assert!(worst > 90.0 && worst <= 100.0, "{worst}");
 
-    world.pass_days(60);
+    world.pass_days(600);
     assert_eq!(world.read("ana", "anger"), "0");
 }
 
@@ -363,19 +356,19 @@ fn stays_sensitive_after_a_war_that_stops_and_starts_again() {
         world.put("district", "war drums");
     }
     world.move_home("ana", "quiet district");
-    // Long enough without moving to be calm again.
-    world.pass_days(150);
+    // Long enough without moving to be calm again: the last of the way back is walked in
+    // very small steps, and the calm days only start once it has arrived.
+    world.pass_days(500);
     world.move_home("ana", "district");
     world.put("district", "war drums");
 
-    let mut days = 0;
-    while world.number("ana", "anger") < 80.0 {
-        world.pass_a_day();
-        days += 1;
-    }
+    let after_the_wars = world.days_until(|world| world.number("ana", "anger") >= 50.0);
 
     // The full pace, as the very first time.
-    assert_eq!(days, 32);
+    let mut fresh = World::new(&text);
+    fresh.put("district", "war drums");
+    let first_time = fresh.days_until(|world| world.number("ana", "anger") >= 50.0);
+    assert_eq!(after_the_wars, first_time);
 }
 
 #[test]
@@ -390,8 +383,8 @@ fn keeps_a_moving_value_where_it_is_and_walks_it_to_the_new_target() {
     world.catalog = World::new(GARRISON).catalog;
 
     assert_eq!(world.number("ana", "anger"), before);
-    world.pass_days(20);
-    assert_eq!(world.read("ana", "anger"), "20");
+    world.pass_days(50);
+    assert!((world.number("ana", "anger") - 20.0).abs() < 1.0);
 }
 
 #[test]

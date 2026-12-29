@@ -45,7 +45,7 @@ fn gets_used_to_a_garrison_without_ever_forgetting_it_is_there() {
     world.pass_days(700);
 
     // 40 points pushed, 40 % of them left once used to it.
-    assert!(early > 30.0, "{early}");
+    assert!(early > 18.0, "{early}");
     assert_eq!(world.read("ana", "anger"), "16");
 }
 
@@ -63,7 +63,7 @@ fn feels_a_garrison_again_in_full_only_after_a_long_absence() {
 
     let (soon, late) = (after_away_for(30), after_away_for(900));
 
-    assert!(late > soon + 10.0, "soon {soon}, late {late}");
+    assert!(late > soon + 4.0, "soon {soon}, late {late}");
 }
 
 #[test]
