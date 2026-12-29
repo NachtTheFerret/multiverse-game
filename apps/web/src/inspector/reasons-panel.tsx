@@ -5,9 +5,6 @@ import { shown } from "#src/shown";
 import { effectLine, effectSum, pushLine, signed, targetSum } from "./movement";
 import { reasonBoxes } from "./reasons";
 
-// Past that many sources, the list says how many are left out.
-const NAMED = 10;
-
 type Props = { view: EntityView; value: ValueView; today: number };
 
 /** Why a value is what it is: at rest, what pushes it, where to, and what the effects add. */
@@ -50,12 +47,10 @@ export function Reasons({ view, value, today }: Props) {
               <small>{line.detail}</small>
               {line.sources.length > 0 && (
                 <ul>
-                  {line.sources.slice(0, NAMED).map((source, place) => (
+                  {line.sources.map((source, place) => (
                     <li key={`${place} ${source}`}>{source}</li>
                   ))}
-                  {line.sources.length > NAMED && (
-                    <li>{labels.others(line.sources.length - NAMED)}</li>
-                  )}
+                  {line.others > 0 && <li>{labels.others(line.others)}</li>}
                 </ul>
               )}
             </div>

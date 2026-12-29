@@ -259,12 +259,6 @@ line.bound {
 text.bound {
   fill: #9a6700;
 }
-text.target,
-text.bound {
-  paint-order: stroke;
-  stroke: #fff;
-  stroke-width: 4;
-}
 .fact line {
   stroke: #c0392b;
   stroke-dasharray: 2 3;

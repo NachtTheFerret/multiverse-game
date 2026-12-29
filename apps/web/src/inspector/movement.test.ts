@@ -31,6 +31,7 @@ describe("pushLine", () => {
       amount: "+80",
       detail: "90, niveau 4 × force du lien 20",
       sources: [],
+      others: 0,
     });
   });
 
@@ -54,7 +55,20 @@ describe("pushLine", () => {
       amount: "−6",
       detail: "niveau moyen 2 × force du lien −3 × sensibilité 1 (Volonté 10)",
       sources: ["Bo : niveau 4", "Cyr : niveau 0"],
+      others: 0,
     });
+  });
+
+  it("counts the sources past the tenth rather than naming them", () => {
+    const sources = Array.from({ length: 12 }, (_, at) => ({
+      entity: { id: `${at}`, name: `N${at}` },
+      value: "0",
+      weight: "0",
+    }));
+
+    const line = pushLine({ ...military, scope: "contacts", sources });
+
+    expect([line.sources.length, line.others]).toEqual([10, 2]);
   });
 });
 
@@ -155,6 +169,12 @@ describe("effectSum", () => {
     const cut: EffectView = { ...vampire, add: "50", status: "cut" };
 
     expect(effectSum([vampire, cut], "12", "17.6")).toBe("(12 + 4) × 110 % = 17,6");
+  });
+
+  it("says when the limits bring the result back", () => {
+    const curse: EffectView = { ...vampire, add: "-20", percent: "0" };
+
+    expect(effectSum([curse], "12", "0")).toBe("(12 − 20) = −8, ramené à 0 par ses limites");
   });
 
   it("writes nothing when no effect counts", () => {

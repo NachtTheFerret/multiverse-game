@@ -9,7 +9,17 @@ import { labels } from "../labels";
 import { shown } from "../shown";
 
 /** A push as the panel shows it: what pushes, the points, and how they come about. */
-export type PushLine = { title: string; amount: string; detail: string; sources: string[] };
+export type PushLine = {
+  title: string;
+  amount: string;
+  detail: string;
+  sources: string[];
+  /** How many sources are left unnamed. */
+  others: number;
+};
+
+// Past that many, the sources of a crowd are counted rather than named.
+const NAMED = 10;
 
 /** A number with its sign, as points pushed or added. */
 export function signed(value: string): string {
@@ -41,8 +51,11 @@ export function pushLine(push: PushView): PushLine {
     amount: signed(push.amount),
     detail: factors.join(" × "),
     sources: crowd
-      ? push.sources.map((source) => labels.source(source.entity.name, shown(source.weight)))
+      ? push.sources
+          .slice(0, NAMED)
+          .map((source) => labels.source(source.entity.name, shown(source.weight)))
       : [],
+    others: crowd ? Math.max(0, push.sources.length - NAMED) : 0,
   };
 }
 
@@ -127,5 +140,7 @@ export function effectSum(effects: EffectView[], moment: string, value: string):
   const base =
     add === 0 ? shown(moment) : `(${shown(moment)} ${add < 0 ? "−" : "+"} ${shown(Math.abs(add))})`;
   const share = percent === 0 ? "" : ` × ${shown(100 + percent)} %`;
-  return `${base}${share} = ${shown(value)}`;
+  const raw = (Number(moment) + add) * (1 + percent / 100);
+  if (Math.abs(raw - Number(value)) < 0.01) return `${base}${share} = ${shown(value)}`;
+  return `${base}${share} = ${shown(raw)}, ${labels.broughtBack(shown(value))}`;
 }

@@ -29,17 +29,22 @@ export function ValueChart({ value, marks, today }: Props) {
   const line = (at: number, className: string) => (
     <line className={className} x1={LEFT} x2={WIDTH - RIGHT} y1={y(at)} y2={y(at)} />
   );
-  // Written over the curve, so that it never runs through them.
-  const named = (at: number, className: string, text: string, above: boolean) => (
-    <text
-      key={`${className} ${text}`}
-      className={className}
-      x={LEFT + 4}
-      y={y(at) + (above ? -4 : 12)}
-    >
-      {text}
-    </text>
-  );
+  // Written at the end where the curve is farther, so that it does not run through them.
+  const named = (at: number, className: string, text: string, above: boolean) => {
+    const start = Math.abs((points[0]?.value ?? 0) - at);
+    const right = Math.abs((points.at(-1)?.value ?? 0) - at) > start;
+    return (
+      <text
+        key={`${className} ${text}`}
+        className={className}
+        x={right ? WIDTH - RIGHT - 4 : LEFT + 4}
+        y={y(at) + (above ? -4 : 12)}
+        textAnchor={right ? "end" : "start"}
+      >
+        {text}
+      </text>
+    );
+  };
   // Those that a bound on this value set off.
   const set = marks.filter(
     (fact) => fact.day >= first && fact.because.some(({ property }) => property === value.name),
