@@ -549,6 +549,19 @@ pub enum Deed {
     },
 }
 
+/// How the one an action is done to gets used to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionWear {
+    /// The times after which they are used to it.
+    pub times: u16,
+    /// What they still feel of it then, in percent.
+    pub lasting: u8,
+    /// Days without it for half of those times to be forgotten.
+    pub recover_days: u32,
+    /// The property of theirs that changes `recover_days`, and which way.
+    pub days_property_id: Option<(Id<Property>, Stretch)>,
+}
+
 /// A deed and who it is done to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Action {
@@ -558,6 +571,9 @@ pub struct Action {
     pub with_tag: Option<Id<Tag>>,
     /// What.
     pub deed: Deed,
+    /// How the target gets used to it, for a change; none is felt in full every time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wears: Option<ActionWear>,
 }
 
 /// Which way a property of the actor moves a risk.

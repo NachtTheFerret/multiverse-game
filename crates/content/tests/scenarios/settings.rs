@@ -273,6 +273,38 @@ fn risk_cases() -> Vec<Case> {
     ]
 }
 
+// An act got used to, one case for each thing that shapes it.
+fn habit_cases() -> Vec<Case> {
+    const WEARS: &str = "wears = { times = 2, lasting = 10, recover_days = 60 }";
+    let text = act(&format!(
+        "{{ change = \"karma\", by = 20, lasting = true, {WEARS} }}"
+    ));
+    let case = |table, field, from: &str, to: &str| case(table, field, &text, from, to);
+    let paced = text.replace(
+        "recover_days = 60",
+        "recover_days = 60, days_property = \"will\", days_with = \"shorter\"",
+    );
+    vec![
+        case("actions", "wears", &format!(", {WEARS}"), ""),
+        case("wears", "times", "times = 2", "times = 9"),
+        case("wears", "lasting", "lasting = 10", "lasting = 90"),
+        case(
+            "wears",
+            "recover_days",
+            "recover_days = 60",
+            "recover_days = 1",
+        ),
+        self::case(
+            "wears",
+            "days_property",
+            &paced.replace("days_property = \"will\"", "days_property = \"karma\""),
+            "days_property = \"karma\"",
+            "days_property = \"will\"",
+        ),
+        self::case("wears", "days_with", &paced, "\"shorter\"", "\"longer\""),
+    ]
+}
+
 fn wear_cases() -> Vec<Case> {
     let worn = format!("{LINK}days = 5\nlasting = 40\n");
     let paced = format!("{worn}days_property = \"will\"\ndays_with = \"shorter\"\n");
@@ -528,6 +560,7 @@ fn changes_the_world_with_every_setting() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(habit_cases())
     {
         // The rows of a case go after the last entity, so that they can begin with its fields.
         let before = format!("{BASE}{}", case.rows);
@@ -591,6 +624,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(habit_cases())
     {
         let before = format!("{BASE}{}", case.rows);
         let after = before.replacen(&case.from, &case.to, 1);
@@ -636,6 +670,10 @@ fn has_a_case_for_every_field_of_the_files() {
             "actions",
             "[[effect]]\nname = \"a\"\nactions = [{ zzz = 1 }]\n".to_owned(),
         ),
+        (
+            "wears",
+            "[[effect]]\nname = \"a\"\nactions = [{ wears = { zzz = 1 } }]\n".to_owned(),
+        ),
         ("trigger", "[[trigger]]\nzzz = 1\n".to_owned()),
         (
             "when",
@@ -655,6 +693,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(habit_cases())
     {
         covered
             .entry(case.table)
@@ -666,7 +705,7 @@ fn has_a_case_for_every_field_of_the_files() {
     }
 
     // A new table is noticed too: those nested in another are not listed at the top.
-    let nested = ["values", "tags", "actions", "when", "profiles"];
+    let nested = ["values", "tags", "actions", "wears", "when", "profiles"];
     let top: BTreeSet<_> = tables
         .iter()
         .map(|(name, _)| (*name).to_owned())

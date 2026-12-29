@@ -19,6 +19,7 @@ pub mod entity;
 mod events;
 mod fit;
 mod gained;
+mod habit;
 mod outlook;
 mod pace;
 mod push;
@@ -107,6 +108,9 @@ pub struct Region {
     // Left out when empty, so that a world saved before it loads.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     habits: BTreeMap<(Id<Entity>, Id<Link>), i64>,
+    // How used each entity is to what an act changes for it.
+    #[serde(default)]
+    act_habits: BTreeMap<habit::Kept, habit::ActHabit>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -148,6 +152,7 @@ impl Region {
             causes: BTreeMap::new(),
             swings: BTreeMap::new(),
             habits: BTreeMap::new(),
+            act_habits: BTreeMap::new(),
             saved: false,
         }
     }

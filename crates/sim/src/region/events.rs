@@ -248,7 +248,18 @@ impl Region {
             {
                 continue;
             }
-            self.deed(catalog, fact.id, target, action.deed, now)?;
+            let mut deed = action.deed;
+            if let (
+                Some(wear),
+                Deed::Change {
+                    property, amount, ..
+                },
+            ) = (action.wears, &mut deed)
+            {
+                let of = (fact.act_profile_id, *property);
+                *amount = self.get_used(catalog, target, of, wear, *amount, now)?;
+            }
+            self.deed(catalog, fact.id, target, deed, now)?;
         }
         Ok(())
     }

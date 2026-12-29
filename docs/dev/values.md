@@ -119,5 +119,11 @@ The effects of an act, and of the acts above it, are put on the actor, and their
 actions of one effect, or none. An action is on the `actor`, the `place` or everyone `present`
 (`with_tag` narrows them; among those present, one a deed does not concern is left out), and does one thing: `change` a value `by` some points, `add_tag`,
 `remove_tag`, `put_effect`, `remove_effect`, `add_profile` (with a `degree`) or `remove_profile`.
+A `change` can be got used to: `wears = { times, lasting, recover_days }`, with `days_property` and
+`days_with` to make `recover_days` follow a number or a bar of the target. Each entity counts, for
+each act and property, the times it remembers. It feels all of the change the first time, and only
+`lasting` percent of it from `times` on. Without the act the count is halved after `recover_days`,
+a third after twice that. Without `wears` a change is felt in full every time.
+
 A changed number stays changed; a changed bar comes back unless the change is `lasting`. An effect
 put by an action does not run its own actions.

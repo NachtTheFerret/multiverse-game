@@ -505,6 +505,7 @@ fn acting(action: Action) -> Rows {
 fn refuses_an_action_that_names_something_unknown() {
     let deed = |deed, with_tag| {
         acting(Action {
+            wears: None,
             on: Target::Actor,
             with_tag,
             deed,
@@ -526,6 +527,7 @@ fn refuses_an_action_that_names_something_unknown() {
 #[test]
 fn refuses_an_added_profile_past_its_whole() {
     let rows = acting(Action {
+        wears: None,
         on: Target::Actor,
         with_tag: None,
         deed: Deed::AddProfile {

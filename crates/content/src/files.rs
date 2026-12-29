@@ -380,6 +380,8 @@ pub struct ActionEntry {
     /// Whether the change stays. A number always does.
     #[serde(default)]
     pub lasting: bool,
+    /// For a change: how the one it is done to gets used to it.
+    pub wears: Option<WearsEntry>,
     /// The tag to give.
     pub add_tag: Option<String>,
     /// The tag to take away.
@@ -394,6 +396,22 @@ pub struct ActionEntry {
     pub degree: Option<u8>,
     /// The added profile to end.
     pub remove_profile: Option<String>,
+}
+
+/// How an action is got used to.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WearsEntry {
+    /// The times after which one is used to it.
+    pub times: u16,
+    /// What is still felt of it then, in percent.
+    pub lasting: u8,
+    /// Days without it for half of those times to be forgotten.
+    pub recover_days: u32,
+    /// The property of the target that changes `recover_days`.
+    pub days_property: Option<String>,
+    /// Which way it changes them: `shorter` or `longer`.
+    pub days_with: Option<Stretch>,
 }
 
 /// A trigger.
