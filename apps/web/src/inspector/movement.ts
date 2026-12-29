@@ -46,10 +46,15 @@ export function pushLine(push: PushView): PushLine {
     const { factor, name, value } = push.sensitivity;
     factors.push(labels.sensitivity(shown(factor), name, shown(value)));
   }
+  const sum = factors.join(" × ");
+  // Worn takes points off the push, worse adds some, whichever way it pushes.
+  const worn = Number(push.worn);
+  const fades = worn * (Number(push.amount) - worn) < 0;
+  const habit = (fades ? labels.usedTo : labels.worse)(signed(push.worn));
   return {
     title,
     amount: signed(push.amount),
-    detail: factors.join(" × "),
+    detail: worn === 0 ? sum : `${sum} · ${habit}`,
     sources: crowd
       ? push.sources
           .slice(0, NAMED)
