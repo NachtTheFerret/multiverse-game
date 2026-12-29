@@ -7,7 +7,6 @@ mod socket;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
 
 use sim::id::RegionId;
 use sim::world::World;
