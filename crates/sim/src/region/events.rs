@@ -370,6 +370,10 @@ impl Region {
             }
             Deed::PutEffect { effect } => {
                 self.add_effect(catalog, target, effect, now)?;
+                let by_id = self.facts.get(&fact).map(|fact| fact.actor_id);
+                if let Some(put) = self.effects.get_mut(&(target, effect)) {
+                    put.by_id = by_id;
+                }
                 let modifiers = catalog.effect(effect).map(|row| &row.modifiers);
                 for modifier in modifiers.into_iter().flatten() {
                     if let Some(property) = modifier.property() {

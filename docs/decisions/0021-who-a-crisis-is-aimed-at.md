@@ -39,6 +39,9 @@ flowchart TB
 - A level is the first of `levels` for a bar, the reference for a number, read from what the act
   says it changes, before any habit, and only the last fact that moved the value counts (#122).
 
+Since [0026](0026-who-put-an-effect-on-a-place.md), whoever put an effect on a place is also named
+while it lasts.
+
 ## Rejected
 
 - Keeping every push: far more to store for nothing that reads it yet.

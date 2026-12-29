@@ -371,6 +371,7 @@ impl Region {
         let put = EntityEffect {
             since: now,
             until: row.duration.map(|duration| now.after(duration)),
+            by_id: None,
         };
         self.effects.insert((id, effect), put);
         self.saved = false;
