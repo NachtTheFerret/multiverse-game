@@ -299,3 +299,16 @@ fn caps_how_strongly_a_number_makes_one_react() {
 
     assert_eq!(world.pushing_anger("one")[0].1, "12");
 }
+
+#[test]
+fn takes_the_settings_of_a_swing_from_the_rules() {
+    let text = with_cap("max_intensity = 4\nturn_keeps = 42\nslowest = 7\ncalm_days = 9");
+    let file = parse(&text).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let rules = catalog.rules().expect("rules");
+
+    assert_eq!(
+        (rules.turn_keeps, rules.slowest, rules.calm_days),
+        (42, 7, 9)
+    );
+}

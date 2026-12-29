@@ -111,6 +111,26 @@ name = "outburst"
 actions = [ACTION]
 "#;
 
+// Someone whose anger pushes against itself, so that it turns back every few days.
+const SEESAW: &str = r#"
+[[link]]
+name = "seesaw"
+from = "anger"
+to = "anger"
+coefficient = -30
+scope = "self"
+[[profile]]
+name = "restless"
+type = "character"
+parent = "person"
+values = { anger = { speed = 20 } }
+[[entity]]
+name = "two"
+profile = "restless"
+home = "district"
+values = { anger = 20 }
+"#;
+
 struct Case {
     table: &'static str,
     field: &'static str,
@@ -184,6 +204,9 @@ fn cases() -> Vec<Case> {
         case("rules", "resistance", LINK, "resistance = 125", "resistance = 500"),
         case("rules", "max_intensity", LINK, "max_intensity = 4", "max_intensity = 1"),
         case("rules", "max_sensitivity", &LINK.replace("coefficient = 5", "coefficient = 1\nsensitivity = \"will\""), "max_sensitivity = 2", "max_sensitivity = 1"),
+        case("rules", "turn_keeps", SEESAW, "resistance = 125", "resistance = 125\nturn_keeps = 20"),
+        case("rules", "slowest", SEESAW, "resistance = 125", "resistance = 125\nslowest = 90"),
+        case("rules", "calm_days", SEESAW, "resistance = 125", "resistance = 125\ncalm_days = 0"),
         case("property", "kind", &act("{ change = \"karma\", by = 50 }"), "name = \"karma\"\nkind = \"slow_bar\"", "name = \"karma\"\nkind = \"bar\""),
         case("property", "min", &worn("add = { karma = -50 }"), "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -100", "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -10"),
         case("property", "max", &worn("add = { anger = 50 }"), "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100", "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 10"),

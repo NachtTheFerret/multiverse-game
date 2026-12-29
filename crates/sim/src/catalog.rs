@@ -485,6 +485,10 @@ impl Catalog {
             if rules.resistance.thousandths() <= BAR_LIMIT {
                 return Err(CatalogError::Rules("the resistance must be above 100"));
             }
+            let pace = |percent| (1..=100).contains(&percent);
+            if !(pace(rules.turn_keeps) && pace(rules.slowest)) {
+                return Err(CatalogError::Rules("a kept pace goes from 1 to 100 %"));
+            }
         }
         for link in self.links.values() {
             if self.rules.is_none() {

@@ -306,7 +306,6 @@ fn settles_a_crowd_and_its_district_that_feed_each_other() {
 }
 
 #[test]
-#[ignore = "not built: a slow return does not weaken, the swing never ends (#75)"]
 fn damps_a_district_that_turns_its_people_against_its_mood() {
     let mut world = World::new(&crowd(-25));
     let early = swing(&mut world, 100);
@@ -332,4 +331,49 @@ fn stops_at_the_end_of_the_bar_when_everything_goes_wrong_then_recovers() {
 
     world.pass_days(60);
     assert_eq!(world.read("ana", "anger"), "0");
+}
+
+#[test]
+fn damps_a_loop_that_goes_through_a_town() {
+    let town = crowd(-25)
+        .replace("name = \"district\"\nprofile = \"place\"\n", "name = \"district\"\nprofile = \"place\"\nhome = \"town\"\n\n[[entity]]\nname = \"town\"\nprofile = \"place\"\n")
+        .replace("name = \"district makes people\"", "name = \"district makes people\"\n# The town hears its district, which hears the town.");
+    let ring = "[[link]]\nname = \"district to town\"\nfrom = \"anger\"\nto = \"anger\"\n\
+                coefficient = 50\nscope = \"container\"\n";
+    let mut world = World::new(&format!("{town}{ring}"));
+    let early = swing(&mut world, 100);
+    swing(&mut world, 900);
+
+    let late = swing(&mut world, 100);
+
+    assert!(late < early / 2.0, "early {early}, late {late}");
+}
+
+#[test]
+fn stays_sensitive_after_a_war_that_stops_and_starts_again() {
+    let text = GARRISON.replace("coefficient = 5", "coefficient = 20");
+    let mut world = World::new(&text);
+    world.put("district", "war drums");
+    // The war comes and goes under one's feet, three times in a row.
+    for _ in 0..3 {
+        world.pass_days(30);
+        world.move_home("ana", "quiet district");
+        world.pass_days(30);
+        world.move_home("ana", "district");
+        world.put("district", "war drums");
+    }
+    world.move_home("ana", "quiet district");
+    // Long enough without moving to be calm again.
+    world.pass_days(150);
+    world.move_home("ana", "district");
+    world.put("district", "war drums");
+
+    let mut days = 0;
+    while world.number("ana", "anger") < 80.0 {
+        world.pass_a_day();
+        days += 1;
+    }
+
+    // The full pace, as the very first time.
+    assert_eq!(days, 32);
 }

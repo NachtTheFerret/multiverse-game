@@ -14,7 +14,7 @@ Numbers are whole points.
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity` |
+| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (1), `calm_days` (60) |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one

@@ -19,6 +19,7 @@ mod events;
 mod gained;
 mod push;
 mod resolve;
+mod swing;
 mod tags;
 
 use entity::{AddedProfile, Detail, Entity, EntityEffect, Fact, OwnTag, OwnValue, TagChange};
@@ -88,6 +89,8 @@ pub struct Region {
     waits: BTreeMap<(Id<Profile>, Id<Entity>), GameTime>,
     // The last fact that moved a property of an entity.
     causes: BTreeMap<(Id<Entity>, Id<Property>), Id<Fact>>,
+    // How each value that moved turns back and forth.
+    swings: BTreeMap<(Id<Entity>, Id<Property>), swing::Swing>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -127,6 +130,7 @@ impl Region {
             pending: Vec::new(),
             waits: BTreeMap::new(),
             causes: BTreeMap::new(),
+            swings: BTreeMap::new(),
             saved: false,
         }
     }

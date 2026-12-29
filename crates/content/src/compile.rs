@@ -198,6 +198,9 @@ fn rules(entry: &RulesEntry) -> Result<Rules, ContentError> {
         reactions: entry.reactions.map(|percent| i64::from(percent) * 10),
         max_intensity: entry.max_intensity,
         max_sensitivity: entry.max_sensitivity,
+        turn_keeps: entry.turn_keeps,
+        slowest: entry.slowest,
+        calm_days: entry.calm_days,
     })
 }
 

@@ -309,6 +309,13 @@ pub struct Rules {
     pub max_intensity: u8,
     /// The most a number makes one react, in references.
     pub max_sensitivity: u8,
+    /// The share of its pace, in percent, a value keeps each time it turns back soon after
+    /// turning back. 100 lets it swing for ever.
+    pub turn_keeps: u8,
+    /// The least pace, in percent, that turning back leaves.
+    pub slowest: u8,
+    /// Days without turning back after which a value has all its pace again.
+    pub calm_days: u16,
 }
 
 /// Who an action is done to, seen from the one who acts.

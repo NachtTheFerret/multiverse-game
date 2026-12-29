@@ -79,6 +79,11 @@ resistance` of its speed, a slow bar does so both ways. A link with `replaces_co
 the pushed entity from copying that value from where it lives, so that it is not counted twice:
 a district pushed by its town takes the town through the link only.
 
+Two things that push each other to and fro would swing for ever. A value that turns back again
+and again keeps `turn_keeps` % of its pace at each turn (never less than `slowest` %), so the
+swing narrows to a small slow wobble. One turn is free. A target out of what it has been heading
+for gives it all its pace at once, and so do `calm_days` days without moving.
+
 ## Thresholds and facts
 
 An act is a profile with a trigger. At the end of a day, every entity for which all the conditions

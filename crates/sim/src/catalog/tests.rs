@@ -360,6 +360,9 @@ fn sound_rules() -> Rules {
         reactions: [0; 9],
         max_intensity: 4,
         max_sensitivity: 2,
+        turn_keeps: 70,
+        slowest: 10,
+        calm_days: 20,
     }
 }
 
@@ -516,6 +519,22 @@ fn refuses_an_added_profile_past_its_whole() {
     });
 
     assert_eq!(refusal(rows), "effect `deed`: a degree goes from 0 to 100");
+}
+
+#[test]
+fn refuses_a_pace_that_is_not_a_percentage() {
+    let kept = |turn_keeps, slowest| {
+        let mut rows = linked(|_| {});
+        rows.rules = Some(Rules {
+            turn_keeps,
+            slowest,
+            ..sound_rules()
+        });
+        refusal(rows)
+    };
+    let refused = "the rules of the world: a kept pace goes from 1 to 100 %";
+
+    assert_eq!([kept(0, 1), kept(101, 1), kept(70, 0)], [refused; 3]);
 }
 
 #[test]
