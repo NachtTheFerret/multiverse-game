@@ -1,4 +1,4 @@
-# What a world should hold to, checked by `just compare` on each side.
+# What this world should hold to, checked by `just compare` on each side. It is not content.
 
 [[objective]]
 name = "Monde lent : au moins 30 jours pour passer de 10 à 70"
@@ -27,8 +27,28 @@ of = ["Quartier d'essai", "Quartier du temple"]
 at_least = 30.0
 
 [[objective]]
-name = "Hauts et bas : un quartier varie encore de 5 points sur la seconde moitié"
+name = "Hauts et bas : chaque quartier varie encore de 5 points sur la seconde moitié"
 measure = "swing"
 property = "Militarisme"
 of = ["Quartier d'essai", "Quartier du temple"]
 at_least = 5.0
+
+# A dead world keeps to all the bounds above: these two ask that something happens.
+[[objective]]
+name = "Monde vivant : au moins un coup de colère par an"
+measure = "acts_in_all"
+acts = ["Coup de colère"]
+at_least = 1.0
+
+[[objective]]
+name = "Monde vivant : un geste sur les quartiers tous les deux ans au moins"
+measure = "acts_in_all"
+acts = ["Mobilisation", "Prêche de paix"]
+at_least = 0.5
+
+[[objective]]
+name = "Piété qui bouge : celle d'Ilse varie encore de 1 point"
+measure = "swing"
+property = "Piété"
+of = ["Ilse"]
+at_least = 1.0

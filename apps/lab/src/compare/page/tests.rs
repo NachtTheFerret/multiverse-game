@@ -25,7 +25,7 @@ fn shows_before_and_after_with_the_main_cause() {
         after: Path::new("new"),
         years: 1,
         seeds: 2,
-        objectives: Path::new("none"),
+        objectives: "none".into(),
     };
 
     let changed = ["link <x> : 20 → 10".to_owned()];
@@ -60,7 +60,7 @@ fn leaves_out_a_value_that_never_moves() {
         after: Path::new("old"),
         years: 1,
         seeds: 1,
-        objectives: Path::new("none"),
+        objectives: "none".into(),
     };
     let mut still = measures(10, 0);
     for series in still.values.values_mut() {
@@ -80,7 +80,7 @@ fn says_which_objectives_each_side_holds_to() {
         after: Path::new("new"),
         years: 1,
         seeds: 2,
-        objectives: Path::new("none"),
+        objectives: "none".into(),
     };
     let objective: Objective = Objective {
         name: "Calm".to_owned(),

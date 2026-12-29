@@ -37,6 +37,14 @@ pub enum Bound {
         /// The most that holds.
         at_most: f64,
     },
+    /// How many times a year these acts are done, by everyone together: a world where nothing
+    /// happens keeps to every other bound.
+    ActsInAll {
+        /// The acts counted, by name.
+        acts: Vec<String>,
+        /// The fewest that holds.
+        at_least: f64,
+    },
     /// The share of the days a bar spends this far from zero or further, for the worst one.
     ShareBeyond {
         /// How far from zero.
@@ -64,7 +72,7 @@ pub enum Bound {
         at_least: f64,
     },
     /// How much the yearly average of a property still changes in the second half of the run,
-    /// for the one named that changes the most.
+    /// for the one named that changes the least.
     Swing {
         /// The property.
         property: String,
@@ -79,8 +87,18 @@ impl Bound {
     /// The acts it counts.
     pub fn acts(&self) -> &[String] {
         match self {
-            Self::ActsAYear { acts, .. } => acts,
+            Self::ActsAYear { acts, .. } | Self::ActsInAll { acts, .. } => acts,
             _ => &[],
+        }
+    }
+
+    /// The property it looks at and among whom, when it names them.
+    pub fn compared(&self) -> Option<(&str, &[String])> {
+        match self {
+            Self::Spread { property, of, .. } | Self::Swing { property, of, .. } => {
+                Some((property, of))
+            }
+            _ => None,
         }
     }
 }
@@ -131,6 +149,16 @@ impl Objective {
                 let a_year = most as f64 / asked_years.max(1) as f64;
                 (decimal(a_year), a_year <= *at_most)
             }
+            Bound::ActsInAll { acts, at_least } => {
+                let done = measures.acts.iter();
+                let done: u64 = done
+                    .filter(|((_, act), _)| acts.contains(act))
+                    .map(|(_, count)| count)
+                    .sum();
+                // Both are far below what a float holds exactly.
+                let a_year = done as f64 / asked_years.max(1) as f64;
+                (decimal(a_year), a_year >= *at_least)
+            }
             Bound::ShareBeyond {
                 at_most_percent, ..
             } => {
@@ -161,11 +189,11 @@ impl Objective {
                 of,
                 at_least,
             } => {
-                let swing = named(property, of)
-                    .iter()
-                    .filter_map(|series| series.swing())
-                    .max();
-                at_least_of(swing, *at_least)
+                // Each of them moves, or the bound is missed: one alone would hide the others.
+                let found = named(property, of);
+                let swings: Option<Vec<_>> = found.iter().map(|series| series.swing()).collect();
+                let swings = swings.filter(|_| found.len() == of.len());
+                at_least_of(swings.and_then(|all| all.into_iter().min()), *at_least)
             }
         }
     }

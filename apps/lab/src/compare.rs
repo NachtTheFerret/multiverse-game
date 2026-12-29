@@ -17,7 +17,6 @@ use objectives::Objective;
 
 const YEARS: u32 = 10;
 const SEEDS: u32 = 3;
-const OBJECTIVES: &str = "content/objectives.toml";
 
 /// Why two settings could not be compared.
 #[derive(Debug, Error)]
@@ -57,8 +56,8 @@ pub struct Asked<'a> {
     pub years: u32,
     /// How many worlds of each, each with its own chance.
     pub seeds: u32,
-    /// The file of objectives.
-    pub objectives: &'a Path,
+    /// The file of objectives: the one of the content as it would be.
+    pub objectives: PathBuf,
 }
 
 impl<'a> Asked<'a> {
@@ -79,24 +78,38 @@ impl<'a> Asked<'a> {
             after: Path::new(after),
             years: number(0, YEARS)?,
             seeds: number(1, SEEDS)?,
-            objectives: Path::new(OBJECTIVES),
+            objectives: Path::new(after).join(content::OBJECTIVES_FILE),
         })
     }
 }
 
-// An act nobody can do would be held to for ever: the content as it would be must have them all.
+// A name that names nothing would be held to for ever, or judged on nothing: the content as it
+// would be must have every one.
 fn known(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(), CompareError> {
     let file = content::read_folder(asked.after)?;
     let catalog = content::compile::compile(&file, &mut IdBook::default())?;
-    let acts = objectives
-        .iter()
-        .flat_map(|objective| objective.bound.acts());
-    for act in acts {
-        if !catalog.profiles().any(|profile| &profile.name == act) {
-            return Err(CompareError::Objectives {
-                path: asked.objectives.to_owned(),
-                why: format!("no act is named `{act}`"),
-            });
+    let refused = |why| CompareError::Objectives {
+        path: asked.objectives.clone(),
+        why,
+    };
+    for bound in objectives.iter().map(|objective| &objective.bound) {
+        for act in bound.acts() {
+            let mut profiles = catalog.profiles();
+            if !profiles.any(|row| &row.name == act && row.trigger_id.is_some()) {
+                return Err(refused(format!("no act is named `{act}`")));
+            }
+        }
+        let Some((property, of)) = bound.compared() else {
+            continue;
+        };
+        if !catalog.properties().any(|row| row.name == property) {
+            return Err(refused(format!("no property is named `{property}`")));
+        }
+        let unknown = of
+            .iter()
+            .find(|&who| !file.entity.iter().any(|entity| &entity.name == who));
+        if let Some(who) = unknown {
+            return Err(refused(format!("no entity is named `{who}`")));
         }
     }
     Ok(())
@@ -114,7 +127,7 @@ fn both(asked: &Asked<'_>, objectives: &[Objective]) -> Result<(Measures, Measur
 
 /// Lives the worlds, writes the report to `report` and says where.
 pub fn run(asked: &Asked<'_>, report: &Path) -> Result<String, CompareError> {
-    let objectives = objectives::read(asked.objectives)?;
+    let objectives = objectives::read(&asked.objectives)?;
     known(asked, &objectives)?;
     let (before, after) = both(asked, &objectives)?;
     let failed = |source| CompareError::Write {

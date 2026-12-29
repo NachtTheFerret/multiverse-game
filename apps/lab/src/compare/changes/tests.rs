@@ -18,6 +18,13 @@ fn names_each_setting_changed_added_or_removed() {
         "[rules]\nresistance = 125\nslowest = 1\n[[tag]]\nname = \"new\"\n[[link]]\nname = \"heat\"\ncoefficient = 10\n",
     );
 
+    // What a world should hold to is not one of its settings.
+    fs::write(
+        after.join("objectives.toml"),
+        "[[objective]]\nname = \"calm\"\n",
+    )
+    .expect("written");
+
     let lines = changes(&before, &after);
     let same = changes(&before, &before);
     fs::remove_dir_all(&root).expect("removed");

@@ -39,7 +39,7 @@ fn gives_both_sides_the_same_chance() {
         after: &folder,
         years: 3,
         seeds: 2,
-        objectives: Path::new("../../content/objectives.toml"),
+        objectives: PathBuf::new(),
     };
     let (before, after) = both(&asked, &[]).expect("both sides");
     fs::remove_dir_all(&folder).expect("removed");
@@ -62,8 +62,53 @@ fn refuses_an_objective_on_an_act_the_content_does_not_have() {
     };
 
     assert!(asks("Coup de colère").is_ok());
+    // A profile that is not an act can never be done.
+    assert!(matches!(
+        asks("Humain"),
+        Err(CompareError::Objectives { .. })
+    ));
     assert!(matches!(
         asks("Sieste"),
         Err(CompareError::Objectives { .. })
     ));
+}
+
+#[test]
+fn takes_the_objectives_beside_the_content_as_it_would_be() {
+    let asked = Asked::read(&["x", "y"]).expect("well asked");
+
+    assert_eq!(asked.objectives, Path::new("y/objectives.toml"));
+}
+
+#[test]
+fn refuses_an_objective_on_a_name_that_names_nothing() {
+    let asked = Asked::read(&["x", TRIAL]).expect("well asked");
+    let asks = |property: &str, who: &str| {
+        let objective = Objective {
+            name: "n".to_owned(),
+            bound: objectives::Bound::Swing {
+                property: property.to_owned(),
+                of: vec![who.to_owned()],
+                at_least: 1.0,
+            },
+        };
+        known(&asked, &[objective]).map_err(|error| error.to_string())
+    };
+
+    assert_eq!(asks("Militarisme", "Quartier du temple"), Ok(()));
+    for (property, who, wrong) in [
+        (
+            "Militarsme",
+            "Quartier du temple",
+            "no property is named `Militarsme`",
+        ),
+        (
+            "Militarisme",
+            "Quartier du Temple",
+            "no entity is named `Quartier du Temple`",
+        ),
+    ] {
+        let refused = asks(property, who).expect_err("refused");
+        assert!(refused.ends_with(wrong), "{refused}");
+    }
 }

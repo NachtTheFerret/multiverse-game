@@ -86,7 +86,12 @@ pub enum ContentError {
     Catalog(#[from] sim::catalog::CatalogError),
 }
 
-/// Reads every `.toml` file of a folder, in the order of their names, as one content.
+/// What a world should hold to is written beside its content, in this file, which is not part
+/// of it.
+pub const OBJECTIVES_FILE: &str = "objectives.toml";
+
+/// Reads every `.toml` file of a folder but the objectives, in the order of their names, as one
+/// content.
 pub fn read_folder(folder: &Path) -> Result<File, ContentError> {
     let failed = |path: &Path| {
         let path = path.to_owned();
@@ -98,6 +103,7 @@ pub fn read_folder(folder: &Path) -> Result<File, ContentError> {
         if path
             .extension()
             .is_some_and(|extension| extension == "toml")
+            && !path.ends_with(OBJECTIVES_FILE)
         {
             paths.push(path);
         }

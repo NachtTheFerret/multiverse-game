@@ -230,6 +230,38 @@ name = "Recueillement"
 # One gets used to it: vigils close together soothe less and less.
 actions = [{ on = "present", change = "Colère", by = -10, wears = { times = 5, lasting = 20, recover_days = 60 } }]
 
+# What calms a district for a while, as soldiers arm one.
+[[profile]]
+name = "Prêche de paix"
+type = "personnage"
+parent = "Personnage"
+trigger = "Temps de prêcher"
+effects = ["Sermon"]
+
+[[trigger]]
+name = "Temps de prêcher"
+when = [{ has = "officiant" }]
+chance = 1
+wait_days = 730
+
+[[effect]]
+name = "Sermon"
+actions = [
+    { on = "place", put_effect = "Quartier apaisé" },
+    { on = "present", put_effect = "Ferveur" },
+]
+
+# Those who heard the sermon are more pious for a while.
+[[effect]]
+name = "Ferveur"
+days = 300
+add = { "Piété" = 20 }
+
+[[effect]]
+name = "Quartier apaisé"
+days = 400
+add = { "Militarisme" = -20 }
+
 [[effect]]
 name = "Force vampirique"
 family = "vampirisme"
