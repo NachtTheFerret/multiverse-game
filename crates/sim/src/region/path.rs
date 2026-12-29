@@ -51,8 +51,7 @@ pub(super) struct Met {
     pace: u8,
     // Whether the ship goes round it: nothing gets through, or the risk is past what is taken.
     blocks: bool,
-    // Where the middle is, when nothing moves it: read once, and a straight piece then needs
-    // a single look.
+    // Where the middle is, when nothing moves it: read once.
     fixed: Option<Position>,
 }
 
@@ -165,7 +164,10 @@ impl Region {
         let [a, b] = piece.ends;
         let span = end.seconds() - start.seconds();
         let looks = match met.fixed {
-            Some(_) => 1,
+            // Still, a straight piece tells all of it, unless the zone blocks: one caught in
+            // it may not pass its middle within a piece.
+            Some(_) if !met.blocks => 1,
+            Some(_) => LOOKS,
             None => {
                 let turn = self.fastest_turn(met.centre)?;
                 let turning = turn.map_or(0, |turn| span.saturating_mul(LOOKS_A_TURN) / turn);
