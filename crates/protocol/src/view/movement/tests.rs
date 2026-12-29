@@ -421,3 +421,19 @@ fn shows_where_a_risk_starts_as_a_line_that_is_not_a_bound() {
         (true, true, "50")
     );
 }
+
+#[test]
+fn shows_a_risk_that_grows_as_a_value_falls_the_other_way_round() {
+    let risk = "risk_from = -50, risk_to = -100, percent = 100";
+    let (world, catalog) = world_of(&CONTENT.replace("at_least = 50", risk));
+
+    let ann = view(&world, &catalog, &History::default(), "ann");
+
+    let [line] = &value(&ann, "anger").movement.thresholds[..] else {
+        panic!("one line");
+    };
+    assert_eq!(
+        (line.at_least, line.risk, line.value.as_str()),
+        (false, true, "-50")
+    );
+}

@@ -1,6 +1,8 @@
 //! A crisis comes at a risk that grows with a value, whatever the property, and the person
 //! sways it.
 
+use content::ContentError;
+
 use crate::world::World;
 
 // Ana, the district pushing her anger.
@@ -120,12 +122,17 @@ fn refuses_a_risk_said_by_halves_or_mixed_with_a_bound() {
         "risk_from = 30, risk_to = 100, percent = 40, more_with = \"vigour\", less_with = \"vigour\"",
     ] {
         let text = format!(
-            "[[trigger]]\nname = \"brim\"\nwhen = [{{ property = \"anger\", {condition} }}]\nwait_days = 0\n"
+            "[[property]]\nname = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100\nspeed = 4\n\
+             [[property]]\nname = \"vigour\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 100\nspeed = 1\n\
+             [[trigger]]\nname = \"brim\"\nwhen = [{{ property = \"anger\", {condition} }}]\nwait_days = 0\n"
         );
         let file = content::parse(&text).expect("well written");
 
         let refused = content::compile::compile(&file, &mut Default::default());
 
-        assert!(refused.is_err(), "{condition}");
+        assert!(
+            matches!(refused, Err(ContentError::Unclear(_))),
+            "{condition}: {refused:?}"
+        );
     }
 }
