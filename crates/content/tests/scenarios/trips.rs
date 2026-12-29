@@ -1107,8 +1107,9 @@ fn with_thrust(more: &str) -> Played {
     Played { catalog, region }
 }
 
-// 1 000 km/h is reached in 278 seconds, which pushing and braking add to the way, turn aside.
-const THRUST: u64 = 278 + 600;
+// 1 000 km/h is reached in 278 seconds, which pushing and braking add to the way. It turns
+// round as it coasts.
+const THRUST: u64 = 278;
 
 #[test]
 fn pushes_coasts_turns_round_and_brakes() {
@@ -1123,7 +1124,8 @@ fn pushes_coasts_turns_round_and_brakes() {
     let pushed = played.x("ship", 278) - played.x("ship", 0);
     let flown = plain.x("ship", 278) - plain.x("ship", 0);
     assert!((flown / 2 - pushed).abs() <= 300, "{pushed} of {flown}");
-    assert_eq!(played.x("ship", lasts - 1), played.x("ship", lasts));
+    // Nearly stopped a second before: half a metre to go.
+    assert!(played.x("ship", lasts) - played.x("ship", lasts - 1) <= 1);
 }
 
 #[test]
@@ -1138,4 +1140,15 @@ fn pushes_and_brakes_along_a_way_that_zones_slow() {
     assert_eq!(lasts, without + THRUST);
     let middle = played.x("ship", lasts / 2);
     assert!((middle - plain.x("ship", without / 2)).abs() < 1_000_000);
+}
+
+#[test]
+fn reaches_what_is_close_by_under_thrust() {
+    let near = "[[entity]]\nname = \"dock\"\nprofile = \"place\"\n\
+                orbit = { around = \"west\", distance = 1 }\n";
+    let mut played = with_thrust(near);
+
+    let lasts = played.send("ship", "dock", 0).expect("a short hop");
+
+    assert!(lasts < 900, "{lasts}");
 }

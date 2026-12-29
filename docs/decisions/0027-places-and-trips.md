@@ -220,7 +220,8 @@ flowchart TB
 
 A traveller with an acceleration pushes up to its speed, coasts with its thrust off, and brakes.
 It brakes with what it has in front, or turns round and brakes with its main thrust, whichever
-stops it sooner. The accelerations and the time to turn round are numbers of the traveller, named
+gets it there sooner. It turns round as it coasts, so the turn costs time only on a way too short
+to coast that long. The accelerations and the time to turn round are numbers of the traveller, named
 in `[rules]`, so that equipment, mass or side thrusters can set them later without touching a trip.
 Without an acceleration, it is at its speed at once, as before.
 
@@ -229,7 +230,7 @@ flowchart LR
   push["1. Push"] --> coast["2. Coast, thrust off"]
   coast --> which{"Which stops it sooner?"}
   which -->|"front thrust"| brake["3. Brake"]
-  which -->|"turn round, main thrust"| flip["Turn, then 3. Brake harder"]
+  which -->|"turn round, main thrust"| flip["Turn as it coasts, then 3. Brake harder"]
 ```
 
 A trip keeps the lengths of its phases. Its position follows the straight line or the legs of the

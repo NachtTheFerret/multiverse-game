@@ -28,7 +28,7 @@ pub(crate) struct Motion {
 pub struct Phases {
     /// Pushing, from a standstill.
     pub up: u64,
-    /// Turning round before braking.
+    /// Turning round before braking, without thrust.
     pub turn: u64,
     /// Braking, to a standstill.
     pub down: u64,
@@ -51,7 +51,8 @@ impl Motion {
     }
 
     fn shape(&self, metres: u64, cruise: u64) -> (u64, Option<Phases>) {
-        let Some(push) = self.push else {
+        // Already there: nothing to push for, nor to turn round from.
+        let Some(push) = self.push.filter(|_| cruise > 0) else {
             return (cruise, None);
         };
         let turned = self.braking([metres, cruise], push, push, self.turn);
@@ -69,61 +70,68 @@ impl Motion {
         (best.moving, Some(best))
     }
 
-    // Braking at `stop`, after `turn` seconds spent turning round.
+    // Braking at `stop`, after `turn` seconds spent turning round as it coasts: they cost
+    // nothing on a way long enough to coast that long.
     fn braking(&self, [metres, cruise]: [u64; 2], push: u64, stop: u64, turn: u64) -> Phases {
-        let ramp = |thrust: u64| {
-            let seconds = (u128::from(self.speed) * 1_000).div_ceil(u128::from(thrust) * 3_600);
+        let ramp = |speed: u64, thrust: u64| {
+            let seconds = (u128::from(speed) * 1_000).div_ceil(u128::from(thrust) * 3_600);
             u64::try_from(seconds).unwrap_or(u64::MAX)
         };
-        let (mut up, mut down) = (ramp(push), ramp(stop));
+        let (mut up, mut down) = (ramp(self.speed, push), ramp(self.speed, stop));
         let ramps = up.saturating_add(down) / 2;
-        let mut under_thrust = cruise.saturating_add(ramps);
-        // Too short to reach full speed: it brakes as soon as it has pushed enough.
-        if cruise < ramps {
+        let mut moving = cruise.saturating_add(ramps);
+        // Too short to push, turn round and brake: it stops pushing sooner, and coasts as long
+        // as the turn takes.
+        if cruise < ramps.saturating_add(turn) {
             let (push, stop) = (u128::from(push), u128::from(stop));
-            let square = (u128::from(metres) * 2_000)
-                .saturating_mul(push + stop)
-                .div_ceil(push * stop);
-            under_thrust = u64::try_from(square.isqrt()).unwrap_or(u64::MAX);
-            let share = u128::from(under_thrust) * stop / (push + stop);
+            let (both, apart) = (push + stop, push * stop);
+            // Twice the way, in millimetres, is the peak speed times the seconds under way
+            // plus the turn: a second-degree equation in the seconds under thrust.
+            let way = (u128::from(metres) * 2_000)
+                .saturating_mul(both)
+                .div_ceil(apart);
+            let turns = u128::from(turn);
+            let square = turns.saturating_mul(turns).saturating_add(way);
+            let thrusting = square.isqrt().saturating_sub(turns);
+            let thrusting = u64::try_from(thrusting).unwrap_or(u64::MAX);
+            let share = u128::from(thrusting) * stop / both;
             up = u64::try_from(share).expect("a share of the whole");
-            down = under_thrust - up;
+            down = thrusting - up;
+            moving = thrusting.saturating_add(turn);
         }
         Phases {
             up,
             turn,
             down,
-            moving: under_thrust.saturating_add(turn),
+            moving,
             cruise,
         }
     }
 }
 
 impl Phases {
-    /// How far along it is after that many seconds, as the seconds full speed would have taken.
+    /// How far along it is after that many seconds, as the thousandths of a second full speed
+    /// would have taken.
     pub(crate) fn at_full_speed(&self, gone: u64) -> u64 {
-        let (up, down) = (u128::from(self.up), u128::from(self.down));
-        let (turn, moving) = (u128::from(self.turn), u128::from(self.moving));
-        let gone = u128::from(gone).min(moving);
+        // In thousandths of a second, so that the ramps lose nothing to whole numbers.
+        let fine = |seconds: u64| u128::from(seconds) * 1_000;
+        let (up, down) = (fine(self.up), fine(self.down));
+        let moving = fine(self.moving);
+        let gone = fine(gone).min(moving);
         // Twice the way, so that the halves of the ramps stay whole.
-        let whole = (2 * (moving - turn)).saturating_sub(up + down);
+        let whole = (2 * moving).saturating_sub(up + down);
         let done = if gone < up {
-            gone * gone / up
-        } else if gone + down + turn <= moving {
-            2 * gone - up
+            gone.saturating_mul(gone) / up
         } else if gone + down <= moving {
-            (2 * (moving - down - turn)).saturating_sub(up)
+            2 * gone - up
         } else {
             let left = moving - gone;
-            whole.saturating_sub(left * left / down.max(1))
+            whole.saturating_sub(left.saturating_mul(left) / down.max(1))
         };
-        let along = done
-            .min(whole)
-            .saturating_mul(u128::from(self.cruise))
-            .checked_div(whole);
-        along
-            .and_then(|along| u64::try_from(along).ok())
-            .unwrap_or(self.cruise)
+        let full = u128::from(self.cruise) * 1_000;
+        let along = done.min(whole).saturating_mul(full).checked_div(whole);
+        let along = u64::try_from(along.unwrap_or(full));
+        along.unwrap_or(u64::MAX)
     }
 
     /// The seconds the same way would take at full speed.

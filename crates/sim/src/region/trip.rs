@@ -49,27 +49,33 @@ impl Trip {
         let mut gone = at.seconds().saturating_sub(self.departs.seconds());
         let mut whole_way = self.arrives.seconds() - self.departs.seconds();
         // The legs are written at full speed: what pushes and brakes is behind that.
+        // Counted in thousandths of a second, so that it does not move by leaps.
+        let mut scale = 1;
         if let Some(phases) = self.phases {
-            (gone, whole_way) = (phases.at_full_speed(gone), phases.cruise());
+            scale = 1_000;
+            gone = phases.at_full_speed(gone);
+            whole_way = phases.cruise().saturating_mul(scale);
         }
         let mut last = Leg {
             after: 0,
             at: self.from,
         };
         let end = Leg {
-            after: whole_way,
+            after: whole_way / scale,
             at: self.toward,
         };
         let next = self.legs.iter().copied().find(|leg| {
-            let ahead = leg.after > gone;
+            let ahead = leg.after.saturating_mul(scale) > gone;
             if !ahead {
                 last = *leg;
             }
             ahead
         });
         let next = next.unwrap_or(end);
-        let whole = i128::from(next.after.saturating_sub(last.after));
-        let part = i128::from(gone.saturating_sub(last.after)).min(whole);
+        let after = |leg: Leg| leg.after.saturating_mul(scale);
+        let (next_after, last_after) = (after(next), after(last));
+        let whole = i128::from(next_after.saturating_sub(last_after));
+        let part = i128::from(gone.saturating_sub(last_after)).min(whole);
         let along = |from: i64, to: i64| {
             let gap = i128::from(to) - i128::from(from);
             let done = (gap * part).checked_div(whole).unwrap_or(gap);
@@ -238,7 +244,10 @@ impl Region {
         };
         // Doubled from the straight line of the day, and no farther than sixty-four times it:
         // past that, nothing gets through, and looking longer costs too much.
-        let straight = duration(distance(from, self.position(to, now)?), speed).max(1);
+        let straight = motion
+            .plan(distance(from, self.position(to, now)?))
+            .0
+            .max(1);
         let limit = straight.saturating_mul(1 << 6).min(LONGEST);
         let mut high = straight.min(limit);
         let mut found = reached(high)?;
