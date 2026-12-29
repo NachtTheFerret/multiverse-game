@@ -444,6 +444,128 @@ fn refuses_a_crossing_that_takes_for_ever_and_a_group_as_a_gate() {
 
     let region = two.world.region_mut(two.there.region);
     region.make_group(two.there.place, 3).expect("a group");
-    let refused = two.world.set_passage(two.here, two.there, None);
+    let open = Passage {
+        seconds: 1,
+        access: None,
+    };
+    let refused = two.world.set_passage(two.here, two.there, Some(open));
     assert_eq!(refused, Err(EntityError::NoWay(two.there.place)));
+    two.world
+        .set_passage(two.here, two.there, None)
+        .expect("taken away all the same");
+}
+
+// Someone aboard the ship walking to a cabin of it, for a day.
+fn walker(two: &mut Two) -> (Id<Entity>, Id<Entity>) {
+    let [cabin, deck, walker] =
+        [(); 3].map(|()| born(&mut two.world, &two.catalog, two.here.region, PLAIN));
+    inside(&mut two.world, cabin, two.ship);
+    inside(&mut two.world, deck, two.ship);
+    inside(&mut two.world, walker, deck);
+    let now = two.world.now();
+    let region = two.world.region_mut(two.here.region);
+    let way = crate::region::Way {
+        seconds: Some(SECONDS_PER_DAY),
+        ..Default::default()
+    };
+    region.set_way(deck, cabin, Some(way)).expect("two places");
+    region
+        .set_out(&two.catalog, walker, cabin, now)
+        .expect("a way of its own time");
+    (walker, cabin)
+}
+
+#[test]
+fn ends_a_walk_aboard_when_the_ship_leaves() {
+    let mut two = two();
+    let (walker, cabin) = walker(&mut two);
+
+    two.send().expect("an open passage");
+
+    let load = two.world.voyage(two.ship).expect("under way").load();
+    assert!(load.trip(walker).is_none());
+    assert_eq!(
+        load.entity(walker).expect("aboard").located_in_id,
+        Some(cabin)
+    );
+}
+
+#[test]
+fn leaves_a_walker_outside_a_cabin_reserved_on_the_way() {
+    let mut two = two();
+    let (walker, cabin) = walker(&mut two);
+    let region = two.world.region_mut(two.here.region);
+    let deck = region.entity(walker).expect("born").located_in_id;
+    assert_eq!(deck, None, "on the way");
+    region
+        .set_access(cabin, Some(Access::Reserved(id(PASS))))
+        .expect("a place");
+
+    two.send().expect("an open passage");
+
+    let load = two.world.voyage(two.ship).expect("under way").load();
+    let found = load.entity(walker).expect("aboard").located_in_id;
+    assert!(found.is_some_and(|place| place != cabin));
+}
+
+#[test]
+fn waits_when_the_passage_shuts_during_the_crossing() {
+    let mut two = two();
+    two.send().expect("an open passage");
+    let shut = Passage {
+        seconds: SECONDS_PER_DAY,
+        access: Some(Access::Closed),
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(shut))
+        .expect("two systems");
+
+    two.days(3);
+
+    assert!(two.world.voyage(two.ship).is_some());
+}
+
+#[test]
+fn makes_a_group_of_its_own_of_a_part_that_leaves_alone() {
+    let mut two = two();
+    let army = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let ship = two.ship;
+    let region = two.world.region_mut(two.here.region);
+    region.make_group(army, 10).expect("a group");
+    region.make_group(ship, 5).expect("a group");
+    region
+        .set_parent_group(ship, Some(army))
+        .expect("two groups");
+
+    two.send().expect("an open passage");
+
+    let load = two.world.voyage(ship).expect("under way").load();
+    assert_eq!(load.group(ship).expect("a group").parent_id, None);
+}
+
+#[test]
+fn opens_a_loop_of_homes_made_while_apart() {
+    let mut two = two();
+    let town = born(&mut two.world, &two.catalog, two.here.region, TOWN);
+    let child = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    let ship = two.ship;
+    let region = two.world.region_mut(two.here.region);
+    region.set_home(ship, Some(town)).expect("no loop");
+    region.set_home(child, Some(ship)).expect("no loop");
+    two.send().expect("an open passage");
+    two.days(2);
+    let region = two.world.region_mut(two.here.region);
+    region
+        .set_home(town, Some(child))
+        .expect("the ship is away");
+
+    two.world
+        .send(&two.catalog, two.there.region, ship, two.here)
+        .expect("the way back");
+    two.days(2);
+
+    // Read without going round for ever.
+    let region = two.world.region(two.here.region).expect("a system");
+    assert_eq!(region.entity(ship).expect("back").lives_in_id, None);
+    two.piety(two.here.region, child);
 }

@@ -62,8 +62,11 @@ impl World {
         other: Gate,
         passage: Option<Passage>,
     ) -> Result<(), EntityError> {
-        self.check_gate(one)?;
-        self.check_gate(other)?;
+        // One whose gate has gone can still be taken away.
+        if passage.is_some() {
+            self.check_gate(one)?;
+            self.check_gate(other)?;
+        }
         // Within one system, it is a way of its region.
         // Nor does a passage take for ever.
         let endless = passage.is_some_and(|passage| passage.seconds > LONGEST);

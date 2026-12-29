@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Access, EntityError, Region, Trip};
+use super::{Access, EntityError, Region};
 use crate::catalog::Catalog;
 use crate::id::Id;
 use crate::region::entity::Entity;
@@ -52,7 +52,7 @@ impl Region {
     ) -> Result<Region, EntityError> {
         let aboard = self.aboard(traveller);
         self.check_leaves_behind(&aboard, gate)?;
-        self.finish_walks(&aboard)?;
+        self.finish_walks(catalog, &aboard)?;
         self.remember_homes(catalog, &aboard)?;
         let gone = |id: &Id<Entity>| aboard.contains(id);
         let mut load = Region::new(self.id, now);
@@ -201,27 +201,26 @@ impl Region {
 
     // Who walks from one part of the traveller to another has got there; held at a shut door,
     // it is back where it came from. Its way was counted in a system it leaves.
-    fn finish_walks(&mut self, aboard: &BTreeSet<Id<Entity>>) -> Result<(), EntityError> {
-        let walking: Vec<_> = self
-            .trips
-            .iter()
-            .filter(|(id, _)| aboard.contains(id))
-            .map(|(&id, trip)| {
-                let held = self.shut_on(trip);
-                let at = if held { trip.from_id } else { Some(trip.to_id) };
-                (id, at)
-            })
-            .collect();
-        for (id, at) in walking {
+    fn finish_walks(
+        &mut self,
+        catalog: &Catalog,
+        aboard: &BTreeSet<Id<Entity>>,
+    ) -> Result<(), EntityError> {
+        let mut over = Vec::new();
+        for (&id, trip) in self.trips.iter().filter(|(id, _)| aboard.contains(id)) {
+            let by_way = !trip.back;
+            let shut = self.barred(catalog, id, trip.from_id, trip.to_id, false, by_way)?;
+            let at = match shut {
+                Some(_) => trip.from_id,
+                None => Some(trip.to_id),
+            };
+            over.push((id, at));
+        }
+        for (id, at) in over {
             self.trips.remove(&id);
             self.entity_mut(id)?.located_in_id = at;
         }
         Ok(())
-    }
-
-    fn shut_on(&self, trip: &Trip) -> bool {
-        let access = self.access.get(&trip.to_id);
-        access.is_some_and(|access| matches!(access, Access::Closed))
     }
 
     // A home set while its own home was away may close a loop once they meet again.
