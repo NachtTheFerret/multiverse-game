@@ -26,6 +26,27 @@ fn moves_a_value_at_rest_as_soon_as_its_profile_says_otherwise() {
 }
 
 #[test]
+fn moves_a_value_that_came_back_to_rest_as_soon_as_its_profile_says_otherwise() {
+    let calm = |piety: u32| {
+        format!(
+            "{}[[effect]]\nname = \"sermon\"\ndays = 3\nadd = {{ piety = 10 }}\n",
+            one_of(&format!("{{ piety = {{ base = {piety} }} }}"))
+        )
+    };
+    let mut world = World::new(&calm(60));
+    world.put("ana", "sermon");
+    world.pass_days(2);
+    // It did move, so there is something to come back from.
+    assert!(world.number("ana", "piety") > 60.0);
+    world.pass_days(30);
+    assert_eq!(world.read("ana", "piety"), "60");
+
+    take(&mut world, &calm(20));
+
+    assert_eq!(world.read("ana", "piety"), "20");
+}
+
+#[test]
 fn brings_a_value_inside_a_limit_that_was_tightened() {
     let own = format!(
         "{}values = {{ vigour = 50 }}\n",
@@ -54,7 +75,10 @@ fn keeps_the_end_of_a_running_effect_and_gives_it_its_new_strength() {
     take(&mut world, &tonic(20, 7));
 
     assert_eq!(world.read("ana", "vigour"), "17");
-    world.pass_days(4);
+    // Put for five days: still on the fourth, gone on the fifth.
+    world.pass_days(2);
+    assert_eq!(world.read("ana", "vigour"), "17");
+    world.pass_a_day();
     assert_eq!(world.read("ana", "vigour"), "10");
 }
 
@@ -71,19 +95,14 @@ fn leaves_the_past_facts_as_they_were_written() {
     };
     let mut world = World::new(&temper(3));
     world.pass_days(9);
-    let past: Vec<_> = world.region.facts().map(|fact| fact.at).collect();
+    let past: Vec<_> = world.region.facts().cloned().collect();
     assert!(!past.is_empty());
 
     take(&mut world, &temper(30));
     world.pass_days(9);
 
-    let now: Vec<_> = world.region.facts().map(|fact| fact.at).collect();
+    let now: Vec<_> = world.region.facts().cloned().collect();
     assert_eq!(now[..past.len()], past[..]);
-    // The new wait holds from here: at most one more, where the old one gave three.
-    assert!(
-        now.len() <= past.len() + 1,
-        "{} then {}",
-        past.len(),
-        now.len()
-    );
+    // The wait already running ends as set; the new one holds from there.
+    assert_eq!(now.len(), past.len() + 1, "{past:?} then {now:?}");
 }
