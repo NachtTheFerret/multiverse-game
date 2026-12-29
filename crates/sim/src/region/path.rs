@@ -92,7 +92,9 @@ impl Region {
                 let slowed = u8::try_from(slowed).expect("a percent");
                 // What lets no one through does so whatever the ship.
                 let pace = if zone.pace == 0 { 0 } else { PERCENT - slowed };
-                let blocks = pace == 0 || (!cross && eased(zone.danger, ease) > accepted);
+                let blocks = pace == 0
+                    || (!cross
+                        && eased(zone.danger, ease) > u16::from(accepted) * u16::from(PERCENT));
                 met.push(Met {
                     centre,
                     zone,
@@ -273,10 +275,10 @@ impl Region {
     }
 }
 
-// What is left of a chance once eased.
-pub(super) fn eased(chance: u8, ease: u8) -> u8 {
-    let left = u16::from(chance) * u16::from(PERCENT.saturating_sub(ease)) / u16::from(PERCENT);
-    u8::try_from(left).expect("no more than the chance")
+// What is left of a chance once eased, in ten-thousandths: a chance in percent and what is left
+// of it in percent lose nothing to rounding.
+pub(super) fn eased(chance: u8, ease: u8) -> u16 {
+    u16::from(chance) * u16::from(PERCENT.saturating_sub(ease))
 }
 
 // The point that draws the curve aside, square to the straight line from its middle.

@@ -19,6 +19,9 @@ pub(super) const LONGEST: u64 = 1 << 50;
 pub struct Trip {
     /// The place it left, if it was in one; after turning back, the door it turned from.
     pub from_id: Option<Id<Entity>>,
+    /// Whether it flies through space, and so through the zones: a way of its own length or
+    /// time does not.
+    pub space: bool,
     /// Whether it is going back the way it came, which then lets it through whatever it says.
     pub back: bool,
     /// Where the traveller is going.
@@ -133,6 +136,7 @@ impl Region {
         }
         let from = self.position(id, now)?;
         let way = way.unwrap_or_default();
+        let space = way.seconds.is_none() && way.metres.is_none();
         let mut legs = Vec::new();
         let lasting = match way.seconds {
             Some(seconds) => seconds,
@@ -156,6 +160,7 @@ impl Region {
         let arrives = now.after(lasting.min(LONGEST));
         let trip = Trip {
             from_id,
+            space,
             back,
             to_id: to,
             departs: now,

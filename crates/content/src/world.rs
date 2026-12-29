@@ -203,7 +203,10 @@ fn zones(
         let too_large = || ContentError::TooLarge(entry.around.clone());
         let metres = |kilometres: u64| kilometres.checked_mul(1_000).ok_or_else(too_large);
         let seconds = |days: u64| days.checked_mul(SECONDS_PER_DAY).ok_or_else(too_large);
-        if entry.pace > 100 || entry.danger > 100 || entry.inner > entry.outer {
+        let harms = entry.danger > 0;
+        let wrong = entry.pace > 100 || entry.danger > 100 || entry.inner > entry.outer;
+        // A danger goes with what it does, and only with it.
+        if wrong || harms != entry.effect.is_some() {
             return Err(ContentError::Zone(entry.around.clone()));
         }
         laid.entry(centre).or_default().push(Zone {

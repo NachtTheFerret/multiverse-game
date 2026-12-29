@@ -85,7 +85,9 @@ Approved by the owner on 2026-12-29.
 flowchart TB
   order["Order to leave"] --> path{"Does the straight line meet<br/>what lets no one through?"}
   path -->|no| straight["Straight"]
-  path -->|yes| around["A gentle curve round it"]
+  path -->|"a wall, or a risk past the accepted one"| around["A gentle curve round it"]
+  order -->|"ordered to cross"| risk["The risk is taken: only walls curve it"]
+  risk --> path
   around -->|none goes through| stay["It stays"]
   straight --> time["Duration from the length and the pace in each zone,<br/>read where the zone is when the ship gets there"]
   around --> time
