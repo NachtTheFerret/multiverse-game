@@ -15,6 +15,10 @@ const SOOTHED: u64 = 1;
 const BITTER: u64 = 2;
 // Cancels the soothing.
 const DEAF: u64 = 3;
+// Raises the lowest anger to 30.
+const RAISED: u64 = 4;
+// Cuts whatever changes anger.
+const NUMB: u64 = 5;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -95,6 +99,21 @@ fn catalog() -> Catalog {
                 None,
                 Modifier::CutEffect {
                     effect: id(SOOTHED),
+                },
+            ),
+            effect(
+                RAISED,
+                None,
+                Modifier::AddMin {
+                    property: id(ANGER),
+                    amount: points(130),
+                },
+            ),
+            effect(
+                NUMB,
+                None,
+                Modifier::CutProperty {
+                    property: id(ANGER),
                 },
             ),
         ],
@@ -278,4 +297,54 @@ fn forgets_the_parts_of_an_effect_when_the_group_is_counted_again() {
     region.make_group(group, 50).expect("some members");
 
     assert!(region.effects.is_empty());
+}
+
+#[test]
+fn keeps_no_more_packets_when_their_members_come_late_in_their_stretch() {
+    let (mut region, catalog, group) = crowd(2_000);
+
+    for at in std::iter::once(2).chain((3..=60).step_by(3)) {
+        region.end_effects(day(at));
+        put(&mut region, &catalog, group, SOOTHED, 18, at);
+        assert!(packets(&region, group, SOOTHED).len() <= 10, "day {at}");
+    }
+}
+
+#[test]
+fn forgets_the_temperaments_of_a_packet_when_the_bar_is_spread_anew() {
+    let (mut region, catalog, group) = crowd(100);
+    let segments = BTreeMap::from([(2, 40)]);
+    region
+        .spread(&catalog, group, id(ANGER), &segments)
+        .expect("a group on a bar");
+    let who = Who {
+        members: 20,
+        of: Some(id(ANGER)),
+        parts: BTreeMap::from([(2, 20)]),
+    };
+    region
+        .put_on(&catalog, group, id(SOOTHED), Some(who), day(0))
+        .expect("a known effect");
+
+    region
+        .spread(&catalog, group, id(ANGER), &segments)
+        .expect("a group on a bar");
+
+    let put = &region.effects[&(group, id(SOOTHED))];
+    assert_eq!(put.packets[0].of, None);
+    assert!(put.packets[0].parts.is_empty());
+    assert_eq!(region.held_share(group, put, Some((id(ANGER), 2))), 200_000);
+}
+
+#[test]
+fn keeps_the_limits_of_all_when_a_few_cut_the_property() {
+    let (mut region, catalog, group) = crowd(100);
+    region
+        .add_effect(&catalog, group, id(RAISED), GameTime::START)
+        .expect("a known effect");
+    let before = anger(&region, &catalog, group);
+
+    put(&mut region, &catalog, group, NUMB, 1, 0);
+
+    assert!(anger(&region, &catalog, group) >= before.plus(points(-1)));
 }

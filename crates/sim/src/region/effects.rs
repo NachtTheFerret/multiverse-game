@@ -373,9 +373,10 @@ pub(super) fn limits(
             .filter(|active| active.status == EffectStatus::Counted)
             .filter_map(|active| Some((active, catalog.effect(active.effect)?)))
     };
-    let cut = counted().any(|(_, effect)| {
+    // These limits are those of every member: an effect held by a few cannot cut them for all.
+    let cut = counted().any(|(active, effect)| {
         let cuts = |m: &Modifier| matches!(m, Modifier::CutProperty { property: of } if *of == property.id);
-        effect.modifiers.iter().any(cuts)
+        active.held == ALL_MEMBERS && effect.modifiers.iter().any(cuts)
     });
     if cut {
         return moved;
@@ -466,7 +467,7 @@ pub(super) fn modify(
                     speed = speed.plus(scaled(amount, active));
                 }
                 Modifier::CutProperty { property: of } if of == property.id => {
-                    if active.status == EffectStatus::Counted {
+                    if active.status == EffectStatus::Counted && active.held == ALL_MEMBERS {
                         property_cut.push(active.effect);
                     }
                 }

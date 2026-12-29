@@ -93,9 +93,17 @@ impl Region {
         let packets = catalog.rules().map_or(1, |rules| rules.effect_packets);
         let stretch = row.duration.map(|duration| {
             let each = duration.div_ceil(u64::from(packets.max(1)));
-            each.div_ceil(SECONDS_PER_DAY).max(1) * SECONDS_PER_DAY
+            let days = each.div_ceil(SECONDS_PER_DAY).max(1) * SECONDS_PER_DAY;
+            days.min(duration.max(1))
         });
         let window = |at: GameTime| stretch.map(|stretch| at.seconds() / stretch);
+        // A packet ends a duration after its stretch begins, however late in it its members
+        // came: so no more packets than allowed are ever alive.
+        let end = |since: GameTime| {
+            let (duration, stretch) = row.duration.zip(stretch)?;
+            let start = GameTime::from_seconds(since.seconds() / stretch * stretch);
+            Some(start.after(duration))
+        };
 
         // How many the group has in each segment of the bar those given it are told by.
         let sizes: BTreeMap<i8, u32> = who.of.map_or_else(BTreeMap::new, |of| {
@@ -108,7 +116,9 @@ impl Region {
                 vec![Packet {
                     members: headcount,
                     since: had.since,
-                    until: had.until,
+                    until: had
+                        .until
+                        .map(|until| end(had.since).map_or(until, |end| end.min(until))),
                     of: None,
                     parts: BTreeMap::new(),
                 }]
@@ -125,7 +135,7 @@ impl Region {
         let mut new = Packet {
             members: who.members,
             since: now,
-            until: row.duration.map(|duration| now.after(duration)),
+            until: end(now),
             of: who.of,
             parts: who.parts,
         };

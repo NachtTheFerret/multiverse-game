@@ -179,12 +179,16 @@ every member.
 
 The group notes how many members have the effect, in at most `effect_packets` packets: those given
 it within the same stretch (the duration shared out among the packets, in whole days) end together,
-with the first of them. An effect that never ends needs one packet. When an act put it, each packet
+a duration after the stretch begins. So some end up to a stretch early, even those given it again. An effect that never ends needs one packet. When an act put it, each packet
 also notes how many members of each temperament it holds, on the bar that told who acted: those who
 did it calm down, not members drawn at random. Put on a part by other means, the members are drawn
 from the whole group. Those given it again start it over, so no more members have it than there are.
 
 It is counted only when read. Each segment reads the average of its members, with and without the
 effect, and the thresholds and the distribution count each of them. Who holds one effect says nothing
-about who holds another; past eight effects held in part, the smallest count for their share of
-everyone instead.
+about who holds another.
+
+Three limits of this. The lowest value, highest value and pace that effects move are averaged over
+the whole group, and an effect held by a part never cuts them. Past eight effects held in part, the
+smallest count for their share of everyone, and one of them that cancels another cancels it for all.
+Counting the group again (a new headcount) drops the effects held in part.
