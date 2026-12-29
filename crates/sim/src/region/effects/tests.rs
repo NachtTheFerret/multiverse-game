@@ -408,3 +408,90 @@ fn refuses_an_amount_too_large_to_add_up() {
         Err(crate::catalog::CatalogError::TooLarge(_))
     ));
 }
+
+#[test]
+fn takes_the_highest_degree_of_an_effect_from_two_sources() {
+    let (catalog, mut region, someone) = world(&[]);
+    region
+        .add_profile(&catalog, someone, id(VAMPIRE_KIND), GameTime::START)
+        .expect("a known profile");
+    region
+        .profiles
+        .get_mut(&(someone, id(VAMPIRE_KIND)))
+        .expect("just added")
+        .degree = 30;
+    region
+        .add_effect(&catalog, someone, id(VAMPIRE), GameTime::START)
+        .expect("a known effect");
+
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "17.6");
+}
+
+#[test]
+fn drops_both_effects_that_cancel_each_other() {
+    let cut = |effect| vec![Modifier::CutEffect { effect: id(effect) }];
+    let mut rows = rows();
+    rows.effects[0].modifiers = cut(WOUNDED);
+    rows.effects[1].modifiers = cut(VAMPIRE);
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, region, someone) = world(&[VAMPIRE, WOUNDED]);
+
+    assert_eq!(
+        statuses(&catalog, &region, someone),
+        [EffectStatus::Cut, EffectStatus::Cut]
+    );
+}
+
+#[test]
+fn follows_a_chain_of_cancels_to_its_end() {
+    let cut = |effect| vec![Modifier::CutEffect { effect: id(effect) }];
+    let mut rows = rows();
+    rows.effects[0].modifiers = cut(WOUNDED);
+    rows.effects[1].modifiers = cut(IMMUNE);
+    rows.effects[2].modifiers = cut(NUMB);
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, region, someone) = world(&[VAMPIRE, WOUNDED, IMMUNE, NUMB]);
+
+    assert_eq!(
+        statuses(&catalog, &region, someone),
+        [
+            EffectStatus::Counted,
+            EffectStatus::Cut,
+            EffectStatus::Counted,
+            EffectStatus::Cut
+        ]
+    );
+}
+
+#[test]
+fn never_turns_a_number_negative_with_percentages() {
+    let mut rows = rows();
+    rows.effects[1].modifiers = vec![percent(-20_000)];
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, region, someone) = world(&[WOUNDED]);
+
+    let found = region.resolve(&catalog, someone, id(AGILITY));
+
+    assert_eq!(found.expect("a known property").value, Value::ZERO);
+}
+
+#[test]
+fn lets_the_stored_value_go_where_an_effect_opens_the_way() {
+    let mut rows = rows();
+    rows.effects[0].modifiers = vec![Modifier::AddMax {
+        property: id(AGILITY),
+        amount: points(50),
+    }];
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let (_, mut region, someone) = world(&[VAMPIRE]);
+    let stored = crate::region::entity::OwnValue {
+        base: None,
+        value: points(130),
+    };
+    region.values.insert((someone, id(AGILITY)), stored);
+
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "130");
+    region.end_effects(GameTime::START);
+    region.effects.clear();
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "100");
+}

@@ -179,24 +179,24 @@ fn cut_and_rank(catalog: &Catalog, found: &mut [ActiveEffect], silent: &BTreeSet
     let speaks = |active: &&ActiveEffect| {
         active.status == EffectStatus::Counted && !silent.contains(&active.effect)
     };
-    let named: BTreeSet<_> = found.iter().filter(speaks).flat_map(cuts).collect();
-    // Those nobody cancels speak first: what they cancel cancels nothing. The rest speak
-    // together, so that two effects that cancel each other both fall.
-    let first: BTreeSet<_> = found
-        .iter()
-        .filter(speaks)
-        .filter(|active| !named.contains(&active.effect))
-        .flat_map(cuts)
-        .collect();
-    let then: BTreeSet<_> = found
-        .iter()
-        .filter(speaks)
-        .filter(|active| !first.contains(&active.effect))
-        .flat_map(cuts)
-        .collect();
+    // Those nobody cancels speak first, and what they cancel no longer speaks: this goes down
+    // a chain of any length. What is left cancels in circles, and speaks together.
+    let mut left: Vec<_> = found.iter().filter(speaks).collect();
+    let mut cancelled = BTreeSet::new();
+    while !left.is_empty() {
+        let named: BTreeSet<_> = left.iter().flat_map(|active| cuts(active)).collect();
+        let (mut now, rest): (Vec<_>, Vec<_>) = left
+            .into_iter()
+            .partition(|active| !named.contains(&active.effect));
+        left = rest;
+        if now.is_empty() {
+            now = std::mem::take(&mut left);
+        }
+        cancelled.extend(now.into_iter().flat_map(cuts));
+        left.retain(|active| !cancelled.contains(&active.effect));
+    }
     for active in found.iter_mut() {
-        let cancelled = first.contains(&active.effect) || then.contains(&active.effect);
-        if active.status == EffectStatus::Counted && cancelled {
+        if active.status == EffectStatus::Counted && cancelled.contains(&active.effect) {
             active.status = EffectStatus::Cut;
         }
     }

@@ -18,7 +18,7 @@ The first source that answers wins:
 4. the root profile of its type, else zero.
 
 The current value is the resting one unless the entity has its own, and is read within the
-limits of its birth profile. Movement comes later in step 2.
+limits of its birth profile and of its effects. Movement comes later in step 2.
 
 `Region::resolve` returns the value and the sources it asked. They are built on demand and
 never stored.
@@ -45,6 +45,9 @@ An effect that is cancelled or weaker cancels nothing; two that cancel each othe
 
 `add_min`, `add_max` and `add_speed` move the limits and the daily pace of the entity for as long
 as the effect counts.
+
+What is stored may go as far as the limits of the profiles, or further where an effect widens
+them. An effect that narrows them changes what is read, never what is stored.
 
 A number reads `(moment + additions) × (100 % + percentages)`, never with a negative factor. A
 bar takes additions only: a percentage on one is refused with the file. Limits apply last.

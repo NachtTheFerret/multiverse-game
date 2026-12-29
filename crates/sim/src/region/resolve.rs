@@ -49,7 +49,7 @@ pub struct Resolution {
     pub effects: Vec<Applied>,
     /// The value it comes back to when nothing pushes it.
     pub rest: Value,
-    /// Whether the limits changed what the answering source said.
+    /// Whether the limits changed what the answering source said, or what is read.
     pub limited: bool,
     /// The limits and pace for this entity.
     pub limits: Limits,
@@ -91,12 +91,13 @@ impl Region {
         let moment = current.clamp(reach.0, reach.1);
         // Effects are counted here and nowhere else: they never enter what is stored.
         let (value, effects) = effects::modify(catalog, &on_entity, row, moment);
+        let read = value.clamp(limits.min, limits.max);
         Ok(Resolution {
-            value: value.clamp(limits.min, limits.max),
+            value: read,
             moment,
             effects,
             rest,
-            limited: found != rest,
+            limited: found != rest || read != value,
             limits,
             reach,
             steps,
