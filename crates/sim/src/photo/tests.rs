@@ -125,7 +125,7 @@ fn refuses_a_photo_of_another_version() {
     for refused in spoiled(|photo| photo[CORE_MARK.len()] += 1) {
         assert!(matches!(
             refused,
-            Err(PhotoError::OtherVersion { found: 27 })
+            Err(PhotoError::OtherVersion { found: 28 })
         ));
     }
 }
@@ -171,8 +171,8 @@ fn keeps_the_fingerprint_of_a_known_world_for_this_version() {
     assert_eq!(
         (VERSION, fingerprint(&lived_world()).as_str()),
         (
-            26,
-            "92e58c95b824d706df20ecd093288ab5425aeeb8a8cac185aa2a6953032b024f"
+            27,
+            "c9378bb4be616af6a6cf5bfb7e7e2f6d3a471451027a13576726e9c508e64b4c"
         )
     );
 }

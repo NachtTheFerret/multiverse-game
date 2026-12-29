@@ -170,6 +170,25 @@ group does to its place happens each day a member does it, at full strength (#14
 the conditions read counts the members part by part; the others thin them out.
 
 A change the group makes to itself reaches each part by the share of it that did it; a `lasting`
-one moves the rest of the group by the share of the whole. Anything else it does to itself (a tag, a
-profile, an effect) is done only when all its members took part. What another's act does to those
-present reaches every member.
+one moves the rest of the group by the share of the whole. An effect the act brings, or puts on the
+group, is put on those who did it. A tag, a profile or the removal of an effect it does to itself is
+done only when all its members took part (#142). What another's act does to those present reaches
+every member.
+
+### An effect held by a part
+
+The group notes how many members have the effect, in at most `effect_packets` packets: those given
+it within the same stretch (the duration shared out among the packets, in whole days) end together,
+a duration after the stretch begins. So some end up to a stretch early, even those given it again. An effect that never ends needs one packet. When an act put it, each packet
+also notes how many members of each temperament it holds, on the bar that told who acted: those who
+did it calm down, not members drawn at random. Put on a part by other means, the members are drawn
+from the whole group. Those given it again start it over, so no more members have it than there are.
+
+It is counted only when read. Each segment reads the average of its members, with and without the
+effect, and the thresholds and the distribution count each of them. Who holds one effect says nothing
+about who holds another.
+
+Three limits of this. The lowest value, highest value and pace that effects move are averaged over
+the whole group, and an effect held by a part never cuts them. Past eight effects held in part, the
+smallest count for their share of everyone, and one of them that cancels another cancels it for all.
+Counting the group again (a new headcount) drops the effects held in part.

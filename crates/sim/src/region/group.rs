@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::effects::{self, ActiveEffect};
+use super::effects::{self, ALL_MEMBERS, ActiveEffect};
 use super::entity::Entity;
 use super::push::level;
 use super::{EntityError, Region};
@@ -68,6 +68,8 @@ impl Region {
         self.groups.insert(id, group);
         // Parts counted on the old number would no longer add up.
         self.parts.retain(|&(of, ..), _| of != id);
+        self.effects
+            .retain(|&(of, _), put| of != id || put.packets.is_empty());
         self.saved = false;
         Ok(())
     }
@@ -142,6 +144,7 @@ impl Region {
 
         self.parts
             .retain(|&(of, on, _), _| (of, on) != (id, property));
+        self.forget_temperaments(id, property);
         // Everyone alike needs no row.
         if placed > 0 {
             let all = segments.iter().map(|(&segment, &count)| (segment, count));
@@ -194,14 +197,24 @@ impl Region {
             let at = level(rules, value) + i64::try_from(sides).expect("a few levels");
             counts[usize::try_from(at).expect("a segment of the bar")] += u64::from(members);
         };
-        let mut alike = true;
-        for (_, part) in self.parts(id, property) {
-            alike = false;
-            let read = read_of(catalog, &on_entity, row, found.limits, part.value);
-            count_at(read, part.count);
+        let mut of_parts: Vec<_> = self
+            .parts(id, property)
+            .map(|(segment, part)| (segment, part.value, part.count))
+            .collect();
+        if of_parts.is_empty() {
+            of_parts.push((0, found.moment, group.headcount));
         }
-        if alike {
-            count_at(found.value, group.headcount);
+        for (segment, value, count) in of_parts {
+            // The members of a part are shared out among the mixes, none lost or made up.
+            let (mut shared, mut placed) = (0_u64, 0);
+            let on = self.on_part(catalog, &on_entity, id, property, segment);
+            for (share, read) in readings(catalog, &on, row, found.limits, value) {
+                shared += u64::from(share);
+                let until = u64::from(count) * shared / u64::from(ALL_MEMBERS);
+                let until = u32::try_from(until).expect("no more than the part");
+                count_at(read, until - placed);
+                placed = until;
+            }
         }
         Ok(counts)
     }
@@ -218,7 +231,26 @@ pub(super) fn average(amounts: impl Iterator<Item = (i64, u32)>) -> Option<i64> 
     Some(i64::try_from(average).expect("within the amounts averaged"))
 }
 
-// What is read of the bar of a part: with the effects on the group, within its limits.
+// What is read of a bar by the members who have one mix of the effects or another, each with its
+// share of them: one reading for all when every effect is held by all.
+pub(super) fn readings(
+    catalog: &Catalog,
+    on_entity: &[ActiveEffect],
+    row: &Property,
+    limits: Limits,
+    value: Value,
+) -> Vec<(u32, Value)> {
+    let read = |on: &[ActiveEffect]| {
+        let (value, _) = effects::modify(catalog, on, row, value);
+        value.clamp(limits.min, limits.max)
+    };
+    match effects::mixes(catalog, on_entity) {
+        None => vec![(ALL_MEMBERS, read(on_entity))],
+        Some(mixes) => mixes.iter().map(|(share, on)| (*share, read(on))).collect(),
+    }
+}
+
+// What is read of the bar of a part on average: with the effects on the group, within its limits.
 pub(super) fn read_of(
     catalog: &Catalog,
     on_entity: &[ActiveEffect],
@@ -226,8 +258,11 @@ pub(super) fn read_of(
     limits: Limits,
     value: Value,
 ) -> Value {
-    let (value, _) = effects::modify(catalog, on_entity, row, value);
-    value.clamp(limits.min, limits.max)
+    let readings = readings(catalog, on_entity, row, limits, value);
+    let amounts = readings
+        .iter()
+        .map(|&(share, read)| (read.thousandths(), share));
+    average(amounts).map_or(value, Value::from_thousandths)
 }
 
 // The middle of a segment of temperament. One past the last level the rules hold counts as the

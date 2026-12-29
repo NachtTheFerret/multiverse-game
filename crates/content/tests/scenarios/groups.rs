@@ -1,6 +1,7 @@
 //! A group feels what a person feels: its parts each take their way, and it weighs as many as
 //! it has members.
 
+use sim::region::ALL_MEMBERS;
 use sim::region::Part;
 
 use crate::world::World;
@@ -236,7 +237,48 @@ fn asks_the_least_share_the_condition_names() {
     }
 }
 
+#[test]
+fn puts_what_an_act_gives_on_those_who_did_it_until_it_ends() {
+    let rows = "{ put_effect = \"shaken\" }]\n[[effect]]\nname = \"shaken\"\ndays = 20\nadd = { anger = -20 }\n#";
+    let mut world = riot_with(ANGRY, rows);
+    let crowd = world.id("crowd");
+
+    world.pass_days(2);
+
+    // 150 of the 2 000 did it, and only they have it.
+    let on = world
+        .region
+        .effects(&world.catalog, crowd)
+        .expect("a group");
+    let held: Vec<_> = on.iter().map(|active| active.held).collect();
+    assert_eq!(held, [75_000]);
+    // Those who did it read under the threshold: nobody does it again while it lasts.
+    world.pass_days(10);
+    assert_eq!(turnouts(&world), [150]);
+}
+
 const ONE_PERCENT: &str = "{ property = \"anger\", risk_from = -100, risk_to = -99, percent = 1 }";
+
+#[test]
+fn never_has_more_of_a_group_hold_an_effect_than_there_are() {
+    let rows = "{ put_effect = \"shaken\" }]\n[[effect]]\nname = \"shaken\"\ndays = 100\nadd = { anger = -1 }\n#";
+    let when = "{ property = \"anger\", risk_from = 0, risk_to = 1, percent = 40 }";
+    let mut world = acting(ANGRY, when, 1, rows);
+    let crowd = world.id("crowd");
+
+    for _ in 0..30 {
+        world.pass_days(10);
+        let on = world
+            .region
+            .effects(&world.catalog, crowd)
+            .expect("a group");
+        assert!(on.iter().all(|active| active.held <= ALL_MEMBERS), "{on:?}");
+        assert_eq!(
+            parts(&world, "crowd").iter().map(|p| p.0).sum::<u32>(),
+            2_000
+        );
+    }
+}
 
 #[test]
 fn has_a_few_of_a_group_act_each_day_as_often_as_people_alone_would() {

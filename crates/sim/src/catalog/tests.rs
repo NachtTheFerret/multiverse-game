@@ -379,6 +379,7 @@ fn sound_rules() -> Rules {
         author_days: Rules::default_author_days(),
         fact_years: Rules::default_fact_years(),
         tally_days: Rules::default_tally_days(),
+        effect_packets: Rules::default_effect_packets(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -788,6 +789,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             author_days: Rules::default_author_days(),
             fact_years: Rules::default_fact_years(),
             tally_days: Rules::default_tally_days(),
+            effect_packets: Rules::default_effect_packets(),
             ..sound_rules()
         });
         refusal(rows)
@@ -844,4 +846,18 @@ fn refuses_a_share_that_is_not_of_a_value_of_the_actor() {
     ] {
         assert!(!with(share, on), "{share} on {on:?}");
     }
+}
+
+#[test]
+fn refuses_an_effect_kept_in_no_packet() {
+    let mut rows = rows();
+    rows.rules = Some(Rules {
+        effect_packets: 0,
+        ..sound_rules()
+    });
+
+    assert_eq!(
+        refusal(rows),
+        "the rules of the world: an effect held in part is kept in a packet or more"
+    );
 }

@@ -1,8 +1,10 @@
 //! The rows of a region, named as in the schema.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::records::{Profile, Visibility};
+use crate::catalog::records::{Profile, Property, Visibility};
 use crate::id::Id;
 use crate::time::GameTime;
 use crate::value::Value;
@@ -42,7 +44,7 @@ pub struct AddedProfile {
 }
 
 /// An effect put on one entity. Putting it again starts it over.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntityEffect {
     /// Since when.
     pub since: GameTime,
@@ -51,6 +53,28 @@ pub struct EntityEffect {
     /// Whose act put it, when one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_id: Option<Id<Entity>>,
+    /// The members who have it, when only a part of a group does, in packets that end
+    /// together, the oldest first. None when the whole entity has it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packets: Vec<Packet>,
+}
+
+/// Members of a group who were given an effect at about the same time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Packet {
+    /// How many they are.
+    pub members: u32,
+    /// When the first of them was given it.
+    pub since: GameTime,
+    /// When it stops for all of them, if it does.
+    pub until: Option<GameTime>,
+    /// The bar whose temperaments tell them apart, when they were not drawn from the whole
+    /// group alike.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<Id<Property>>,
+    /// How many of them are in each segment of that bar.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parts: BTreeMap<i8, u32>,
 }
 
 /// Something that happened.

@@ -1,10 +1,10 @@
 //! The value of a property for an entity, and where it comes from. The reasons are built each
 //! time they are asked for, and never kept.
 
-use super::effects::{self, ActiveEffect, Applied};
+use super::effects::{self, ALL_MEMBERS, ActiveEffect, Applied};
 use super::entity::Entity;
 use super::gained::brought;
-use super::{EntityError, Region};
+use super::{EntityError, Region, group};
 use crate::catalog::records::{Profile, Property};
 use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
@@ -106,7 +106,21 @@ impl Region {
         let moment = current.clamp(reach.0, reach.1);
         // Effects are counted here and nowhere else: they never enter what is stored.
         let (value, effects) = effects::modify(catalog, on_entity, row, moment);
-        let read = value.clamp(limits.min, limits.max);
+        // A group that holds an effect in part reads the average of what each of its members
+        // reads.
+        let read = if on_entity.iter().any(|active| active.held < ALL_MEMBERS) {
+            let parts = self.parts(id, property).map(|(segment, part)| {
+                let on = self.on_part(catalog, on_entity, id, property, segment);
+                let read = group::read_of(catalog, &on, row, limits, part.value);
+                (read.thousandths(), part.count)
+            });
+            group::average(parts).map_or_else(
+                || group::read_of(catalog, on_entity, row, limits, moment),
+                Value::from_thousandths,
+            )
+        } else {
+            value.clamp(limits.min, limits.max)
+        };
         Ok(Resolution {
             value: read,
             moment,

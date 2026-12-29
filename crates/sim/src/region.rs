@@ -24,6 +24,7 @@ mod group;
 mod habit;
 mod outlook;
 mod pace;
+mod packet;
 mod past;
 mod push;
 mod reading;
@@ -42,7 +43,7 @@ type Pending = (
     Option<entity::Aim>,
 );
 
-pub use effects::{ActiveEffect, Applied, EffectSource, EffectStatus};
+pub use effects::{ALL_MEMBERS, ActiveEffect, Applied, EffectSource, EffectStatus};
 pub use group::{Group, Part};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
@@ -377,6 +378,7 @@ impl Region {
             since: now,
             until: row.duration.map(|duration| now.after(duration)),
             by_id: None,
+            packets: Vec::new(),
         };
         self.effects.insert((id, effect), put);
         self.saved = false;
@@ -386,14 +388,6 @@ impl Region {
     /// What happened here, oldest first.
     pub fn facts(&self) -> impl Iterator<Item = &Fact> {
         self.facts.values()
-    }
-
-    /// Takes away the effects whose time is over at `now`.
-    pub fn end_effects(&mut self, now: GameTime) {
-        let before = self.effects.len();
-        self.effects
-            .retain(|_, effect| effect.until.is_none_or(|until| until > now));
-        self.saved &= before == self.effects.len();
     }
 
     /// Adds or removes a tag on one entity, over what its profiles say.

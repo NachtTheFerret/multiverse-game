@@ -360,6 +360,9 @@ pub struct RulesEntry {
     /// Days over which what a group does is told as one fact.
     #[serde(default = "Rules::default_tally_days")]
     pub tally_days: u16,
+    /// The most packets the members of a group who hold an effect are kept in.
+    #[serde(default = "Rules::default_effect_packets")]
+    pub effect_packets: u16,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,
