@@ -51,6 +51,8 @@ pub(super) struct Met {
     pace: u8,
     // Whether the ship goes round it: nothing gets through, or the risk is past what is taken.
     blocks: bool,
+    // Where the middle is, when nothing moves it: read once.
+    fixed: Option<Position>,
 }
 
 pub(super) struct Path {
@@ -95,7 +97,12 @@ impl Region {
                 let blocks = pace == 0
                     || (!cross
                         && eased(zone.danger, ease) > u16::from(accepted) * u16::from(PERCENT));
+                // What neither stops nor slows the ship changes nothing of its path.
+                if !blocks && pace == PERCENT {
+                    continue;
+                }
                 met.push(Met {
+                    fixed: self.fixed(centre)?,
                     centre,
                     zone,
                     pace,
@@ -104,6 +111,23 @@ impl Region {
             }
         }
         Ok(met)
+    }
+
+    // The place of an entity that stays where it is: nothing that holds it turns or travels.
+    fn fixed(&self, id: Id<Entity>) -> Result<Option<Position>, EntityError> {
+        let mut next = Some(id);
+        while let Some(current) = next {
+            let orbit = self.orbits.get(&current);
+            if orbit.is_some_and(|orbit| orbit.period > 0) || self.trips.contains_key(&current) {
+                return Ok(None);
+            }
+            next = self.anchor(self.entity(current)?);
+        }
+        Ok(Some(self.position(id, GameTime::START)?))
+    }
+
+    fn middle(&self, met: &Met, at: GameTime) -> Result<Position, EntityError> {
+        met.fixed.map_or_else(|| self.position(met.centre, at), Ok)
     }
 
     // The least leaning curve that goes through, the quicker side of two.
@@ -139,9 +163,17 @@ impl Region {
         }
         let [a, b] = piece.ends;
         let span = end.seconds() - start.seconds();
-        let turn = self.fastest_turn(met.centre)?;
-        let turning = turn.map_or(0, |turn| span.saturating_mul(LOOKS_A_TURN) / turn);
-        let looks = turning.clamp(LOOKS, MOST_LOOKS);
+        let looks = match met.fixed {
+            // Still, a straight piece tells all of it, unless the zone blocks: one caught in
+            // it may not pass its middle within a piece.
+            Some(_) if !met.blocks => 1,
+            Some(_) => LOOKS,
+            None => {
+                let turn = self.fastest_turn(met.centre)?;
+                let turning = turn.map_or(0, |turn| span.saturating_mul(LOOKS_A_TURN) / turn);
+                turning.clamp(LOOKS, MOST_LOOKS)
+            }
+        };
         let seen = |look: u64| {
             let along = |a: i64, b: i64| {
                 let gap = i128::from(b) - i128::from(a);
@@ -149,7 +181,7 @@ impl Region {
             };
             let gone = u128::from(span) * u128::from(look) / u128::from(looks);
             let gone = u64::try_from(gone).expect("within the piece");
-            let centre = self.position(met.centre, start.after(gone))?;
+            let centre = self.middle(met, start.after(gone))?;
             Ok::<_, EntityError>(Position {
                 x: along(a.x, b.x).saturating_sub(centre.x),
                 y: along(a.y, b.y).saturating_sub(centre.y),
@@ -197,7 +229,7 @@ impl Region {
             for date in 0..=DATES {
                 let when = from.after(span / DATES * date);
                 let when = if date == DATES { to } else { when };
-                let centre = self.position(met.centre, when)?;
+                let centre = self.middle(met, when)?;
                 if met.zone.is_there(when) && touches([at, at], centre, &met.zone) {
                     return Ok(false);
                 }
@@ -224,7 +256,7 @@ impl Region {
         // What it is in when it leaves lets it out, until it is out.
         let mut caught = Vec::with_capacity(met.len());
         for met in met {
-            let centre = self.position(met.centre, now)?;
+            let centre = self.middle(met, now)?;
             caught.push(met.zone.is_there(now) && touches([from, from], centre, &met.zone));
         }
         for piece in 1..=PIECES {
@@ -242,6 +274,7 @@ impl Region {
             let mut pace = PERCENT;
             let mut still = caught.clone();
             for _ in 0..2 {
+                let looked = pace;
                 let piece = Piece {
                     ends: [last, next],
                     dates: [now.after(seconds), now.after(flown(pace).1)],
@@ -259,6 +292,10 @@ impl Region {
                     if met.pace > 0 {
                         pace = pace.min(met.pace);
                     }
+                }
+                // Nothing slows it: a second look would see the same.
+                if pace == looked {
+                    break;
                 }
             }
             (work, seconds) = flown(pace);
