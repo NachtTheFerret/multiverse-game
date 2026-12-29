@@ -147,3 +147,18 @@ flowchart LR
   due -->|no| held["It waits, or turns back"]
   held --> mail
 ```
+
+## Means of crossing
+
+The engine knows two shapes and no name. A **passage** joins two gates: it may be shut, come and
+go by a schedule, and risk an effect once a crossing: a portal or a wormhole is what content sets
+there; its risk is the one it had when entered. A **means** needs no passage and leaves from wherever the traveller is: its range and load
+are numbers of the traveller, its time is fixed or the distance between the two systems at the
+traveller's speed, and a tag may let through closed places. Void crossing and teleportation are
+two of them; content adds others without code.
+
+- Systems have a position in the galaxy, in metres; a range is in light-years.
+- Without the number a range asks for, a traveller cannot use the means. All inside counts one in a load, rooms included. Without the number of a
+  load, it takes no one.
+- A closed place stops every means, unless the traveller has the tag that passes it.
+

@@ -177,7 +177,7 @@ impl Region {
     }
 
     // In kilometres an hour, so its thousandths are metres an hour.
-    fn speed(&self, catalog: &Catalog, id: Id<Entity>) -> Result<u64, EntityError> {
+    pub(crate) fn speed(&self, catalog: &Catalog, id: Id<Entity>) -> Result<u64, EntityError> {
         let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
         let speed = match speed.map(|speed| self.resolve(catalog, id, speed)) {
             Some(Ok(read)) => u64::try_from(read.value.thousandths()).unwrap_or(0),
@@ -280,7 +280,7 @@ impl Region {
 }
 
 // In whole seconds, the started one counted.
-fn duration(metres: u64, speed: u64) -> u64 {
+pub(crate) fn duration(metres: u64, speed: u64) -> u64 {
     let seconds = (u128::from(metres) * 3_600).div_ceil(u128::from(speed));
     u64::try_from(seconds).unwrap_or(u64::MAX)
 }

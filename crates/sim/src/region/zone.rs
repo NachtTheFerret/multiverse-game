@@ -49,14 +49,25 @@ impl Zone {
     }
 
     pub(super) fn is_there(&self, at: GameTime) -> bool {
-        if at < self.starts {
-            return false;
-        }
-        let since = at.seconds() - self.starts.seconds();
-        let since = self.every.and_then(|every| since.checked_rem(every));
-        let since = since.unwrap_or(at.seconds() - self.starts.seconds());
-        self.lasts.is_none_or(|lasts| since < lasts)
+        recurring(self.starts, self.lasts, self.every, at)
     }
+}
+
+// Whether what starts on a date, lasts a while and comes back is there.
+pub(crate) fn recurring(
+    starts: GameTime,
+    lasts: Option<u64>,
+    every: Option<u64>,
+    at: GameTime,
+) -> bool {
+    if at < starts {
+        return false;
+    }
+    let since = at.seconds() - starts.seconds();
+    let since = every
+        .and_then(|every| since.checked_rem(every))
+        .unwrap_or(since);
+    lasts.is_none_or(|lasts| since < lasts)
 }
 
 impl Region {

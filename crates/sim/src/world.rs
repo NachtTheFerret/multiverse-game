@@ -10,12 +10,14 @@ use crate::id::{Id, RegionId};
 use crate::queue::EventQueue;
 use crate::random::{Randomness, Stream};
 use crate::region::entity::Entity;
-use crate::region::{EntityError, Region};
+use crate::region::{EntityError, Position, Region};
 use crate::time::{GameTime, SECONDS_PER_DAY};
 
+mod means;
 mod passage;
 
-pub use passage::{Gate, Passage, Voyage};
+pub use means::{LIGHT_YEAR, Means};
+pub use passage::{Gate, Hazard, Passage, Schedule, Voyage};
 
 const PULSES: u32 = 16;
 const LONGEST_WAIT: u32 = 86_400;
@@ -44,6 +46,11 @@ pub struct World {
     passages: BTreeMap<(Gate, Gate), Passage>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     voyages: BTreeMap<Id<Entity>, Voyage>,
+    // Where the systems are, and the means of crossing that need no passage.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    stars: BTreeMap<RegionId, Position>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    means: BTreeMap<String, Means>,
     // Each region has a photo of its own.
     #[serde(skip)]
     regions: BTreeMap<RegionId, Region>,
@@ -61,6 +68,8 @@ impl World {
             saved_pass: 0,
             passages: BTreeMap::new(),
             voyages: BTreeMap::new(),
+            stars: BTreeMap::new(),
+            means: BTreeMap::new(),
             regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {

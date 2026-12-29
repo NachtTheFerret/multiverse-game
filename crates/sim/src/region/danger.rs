@@ -107,7 +107,7 @@ impl Region {
     }
 }
 
-fn draw(name: [u64; 5]) -> u64 {
+pub(crate) fn draw(name: [u64; 5]) -> u64 {
     let mut digest = Sha256::new();
     for part in name {
         digest.update(part.to_le_bytes());

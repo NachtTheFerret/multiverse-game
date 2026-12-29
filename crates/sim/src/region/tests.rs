@@ -536,3 +536,16 @@ fn applies_the_root_of_another_type_when_its_profile_is_put() {
 
     assert_eq!(piety(&region, &catalog, house).value, points(5));
 }
+
+#[test]
+fn counts_nothing_that_has_ended_in_what_a_traveller_carries() {
+    let (catalog, mut region) = (catalog(None), region());
+    let ship = born(&mut region, &catalog, ELF);
+    let [living, gone] = [(); 2].map(|()| born(&mut region, &catalog, ELF));
+    for aboard in [living, gone] {
+        region.set_location(aboard, Some(ship)).expect("no loop");
+    }
+    region.entities.get_mut(&gone).expect("born").ended_at = Some(GameTime::START);
+
+    assert_eq!(region.carried(ship), 1);
+}
