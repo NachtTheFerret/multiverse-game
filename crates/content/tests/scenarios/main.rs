@@ -6,4 +6,5 @@ mod settings;
 mod step_1;
 mod step_2;
 mod step_2_facts;
+mod wear;
 mod world;

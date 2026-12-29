@@ -62,6 +62,7 @@ fn catalog() -> Catalog {
         coefficient: points(number.cast_signed()),
         scope,
         replaces_copy: false,
+        wear: None,
     });
     // Takes away the property that gives the intensity, once gained.
     let mut numbed = Profile {
@@ -88,6 +89,10 @@ fn catalog() -> Catalog {
             turn_keeps: 70,
             slowest: 10,
             calm_days: 20,
+            revive: 17,
+            most_lasting: 300,
+            days_ratio: Rules::default_days_ratio(),
+            day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()
     })
@@ -152,8 +157,9 @@ fn adds_up_a_crowd_once_as_naming_every_source_does() {
             .expect("a sound region");
 
         let named: Vec<_> = named.iter().map(|push| push.amount).collect();
-        assert_eq!(amounts, named, "entity {entity:?}");
-        pushed += amounts.iter().filter(|&&a| a != Value::ZERO).count();
+        let found: Vec<_> = amounts.iter().map(|&(_, amount)| amount).collect();
+        assert_eq!(found, named, "entity {entity:?}");
+        pushed += found.iter().filter(|&&a| a != Value::ZERO).count();
     }
 
     assert!(

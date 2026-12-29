@@ -12,9 +12,9 @@ Numbers are whole points.
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act) |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
-| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`) |
+| `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `days`, `lasting`, `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `[[trigger]]` | `name`, `when` (conditions), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60) |
+| `[rules]` | `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
@@ -31,6 +31,16 @@ Numbers are whole points.
   segments from -4 to 4, how strongly a bar used as sensitivity makes one react, in percent.
 - `add` and `percent` map a property to whole points or percents; `cut_values` lists properties and
   `cut` lists effects. `days` is how long the effect lasts once put on an entity.
+
+## A push that goes on
+
+A link with `days` changes as it goes on: in the long run `lasting` percent of it is felt, under
+100 it wears out and over 100 it gets worse (at most `most_lasting`). Getting used to it takes
+about three times `days`, forgetting it three times `recover_days` (`days` if absent). A new push
+with the same `theme` wakes a little (`revive`) what was worn. `days_property` names a property of
+the pushed entity that shortens or stretches `days`, within `days_ratio`; a bar counts through
+`day_factors`, one percent per segment from -4 to 4
+([0016](../decisions/0016-a-push-that-goes-on.md)).
 
 ## Importing
 

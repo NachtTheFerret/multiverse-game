@@ -51,6 +51,14 @@ pub enum ContentError {
     /// The settings of the world are given twice.
     #[error("`[rules]` is written twice")]
     TwiceRules,
+    /// A link that says how its push changes, not fully.
+    #[error("link `{name}`: {reason}")]
+    Wear {
+        /// The link.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
+    },
     /// Two entities of the files share a name.
     #[error("entity `{0}` is written twice")]
     TwiceEntity(String),

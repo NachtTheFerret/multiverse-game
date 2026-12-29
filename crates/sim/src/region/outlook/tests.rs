@@ -75,6 +75,7 @@ fn catalog() -> Catalog {
             coefficient: points(7),
             scope: Scope::Itself,
             replaces_copy: false,
+            wear: None,
         }],
         rules: Some(Rules {
             levels: [points(16), points(46), points(71), points(89)],
@@ -85,6 +86,10 @@ fn catalog() -> Catalog {
             turn_keeps: 70,
             slowest: 10,
             calm_days: 20,
+            revive: 17,
+            most_lasting: 300,
+            days_ratio: Rules::default_days_ratio(),
+            day_factors: Rules::default_day_factors(),
         }),
         ..Rows::default()
     })

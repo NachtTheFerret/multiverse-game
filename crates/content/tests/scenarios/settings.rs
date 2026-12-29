@@ -132,6 +132,20 @@ home = "district"
 values = { anger = 20 }
 "#;
 
+// A push one gets used to, and a second one, new for long, of the same theme.
+const WORN: &str = r#"days = 2
+lasting = 40
+theme = "war"
+[[link]]
+name = "drill"
+from = "will"
+to = "anger"
+coefficient = 5
+scope = "self"
+days = 900
+theme = "war"
+"#;
+
 struct Case {
     table: &'static str,
     field: &'static str,
@@ -197,6 +211,65 @@ fn reaction_cases() -> Vec<Case> {
             case("rules", "reactions", &rows, &format!("{reactions:?}"), &format!("{changed:?}"))
         })
         .collect()
+}
+
+fn wear_cases() -> Vec<Case> {
+    let worn = format!("{LINK}days = 5\nlasting = 40\n");
+    let paced = format!("{worn}days_property = \"will\"\ndays_with = \"shorter\"\n");
+    let themed = format!("{LINK}{WORN}");
+    // A push that stops for a while, again and again, then comes back.
+    let lulled = format!(
+        "{}[[effect]]\nname = \"lull\"\nadd = {{ will = -100 }}\ndays = 6\n[[link]]\nname = \"routine\"\nfrom = \"will\"\nto = \"anger\"\ncoefficient = 20\nscope = \"self\"\ndays = 3\nlasting = 0\nrecover_days = 3\n",
+        act("{ put_effect = \"lull\" }").replace("wait_days = 3", "wait_days = 12")
+    );
+    let rules = |line: &str| format!("resistance = 125\n{line}");
+    vec![
+        case("link", "days", &worn, "days = 5", "days = 20"),
+        case("link", "lasting", &worn, "lasting = 40", "lasting = 60"),
+        case(
+            "link",
+            "recover_days",
+            &lulled,
+            "recover_days = 3",
+            "recover_days = 90",
+        ),
+        case(
+            "link",
+            "theme",
+            &themed,
+            "days = 900\ntheme = \"war\"",
+            "days = 900\ntheme = \"peace\"",
+        ),
+        case(
+            "link",
+            "days_property",
+            &paced,
+            "days_property = \"will\"",
+            "days_property = \"karma\"",
+        ),
+        case("link", "days_with", &paced, "\"shorter\"", "\"longer\""),
+        case(
+            "rules",
+            "revive",
+            &themed,
+            "resistance = 125",
+            &rules("revive = 100"),
+        ),
+        case(
+            "rules",
+            "days_ratio",
+            &paced,
+            "resistance = 125",
+            &rules("days_ratio = [100, 100]"),
+        ),
+        case(
+            "rules",
+            "day_factors",
+            &paced.replace("\"will\"", "\"karma\""),
+            "resistance = 125",
+            &rules("day_factors = [25, 50, 67, 80, 300, 125, 150, 200, 400]"),
+        ),
+    ]
 }
 
 fn cases() -> Vec<Case> {
@@ -280,6 +353,8 @@ fn cases() -> Vec<Case> {
 
 // Fields that move nothing on purpose, and why.
 const EXEMPT: &[(&str, &str)] = &[
+    // A bound the links are checked against: a link past it is refused.
+    ("rules", "most_lasting"),
     // Names only tell rows apart.
     ("property", "name"),
     ("tag", "name"),
@@ -346,6 +421,7 @@ fn changes_the_world_with_every_setting() {
         .into_iter()
         .chain(level_cases())
         .chain(reaction_cases())
+        .chain(wear_cases())
     {
         // The rows of a case go after the last entity, so that they can begin with its fields.
         let before = format!("{BASE}{}", case.rows);
@@ -407,6 +483,7 @@ fn takes_every_setting_into_a_living_world() {
         .into_iter()
         .chain(level_cases())
         .chain(reaction_cases())
+        .chain(wear_cases())
     {
         let before = format!("{BASE}{}", case.rows);
         let after = before.replacen(&case.from, &case.to, 1);
@@ -469,6 +546,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .into_iter()
         .chain(level_cases())
         .chain(reaction_cases())
+        .chain(wear_cases())
     {
         covered
             .entry(case.table)

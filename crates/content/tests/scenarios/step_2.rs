@@ -393,3 +393,38 @@ fn keeps_a_moving_value_where_it_is_and_walks_it_to_the_new_target() {
     world.pass_days(20);
     assert_eq!(world.read("ana", "anger"), "20");
 }
+
+#[test]
+fn still_settles_a_crowd_whose_pushes_wear_and_worsen() {
+    let worn = crowd(25)
+        .replace(
+            "coefficient = 100\n",
+            "coefficient = 100\ndays = 60\nlasting = 40\n",
+        )
+        .replace(
+            "coefficient = 25\n",
+            "coefficient = 25\ndays = 30\nlasting = 250\n",
+        );
+    let mut world = World::new(&worn);
+    swing(&mut world, 2_000);
+
+    let late = swing(&mut world, 200);
+
+    assert!(late < 1.0, "{late}");
+}
+
+#[test]
+fn still_damps_a_loop_through_a_town_when_it_wears() {
+    let town = crowd(-25)
+        .replace("name = \"district\"\nprofile = \"place\"\n", "name = \"district\"\nprofile = \"place\"\nhome = \"town\"\n\n[[entity]]\nname = \"town\"\nprofile = \"place\"\n")
+        .replace("coefficient = -25\n", "coefficient = -25\ndays = 30\nlasting = 40\n");
+    let ring = "[[link]]\nname = \"district to town\"\nfrom = \"anger\"\nto = \"anger\"\n\
+                coefficient = 50\nscope = \"container\"\ndays = 90\nlasting = 200\n";
+    let mut world = World::new(&format!("{town}{ring}"));
+    let early = swing(&mut world, 100);
+    swing(&mut world, 3_000);
+
+    let late = swing(&mut world, 200);
+
+    assert!(late < early / 2.0, "early {early}, late {late}");
+}

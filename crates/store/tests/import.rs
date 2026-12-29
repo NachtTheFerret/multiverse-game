@@ -229,6 +229,12 @@ scope = "contents"
 name = "Essai copie"
 from = "Piété"
 to = "Piété"
+days = 30
+lasting = 40
+recover_days = 90
+theme = "essai"
+days_property = "Volonté"
+days_with = "shorter"
 coefficient = 10
 scope = "contents"
 replaces_copy = true
@@ -345,4 +351,18 @@ async fn gives_a_name_put_back_the_identifier_it_had(pool: PgPool) {
     let again = id_of(&load_catalog(&pool).await.expect("stored"));
     assert!(first.is_some());
     assert_eq!(again, first);
+}
+
+#[sqlx::test(migrations = false)]
+async fn reads_rules_written_before_pushes_could_wear(pool: PgPool) {
+    ready(&pool).await;
+    let before = load_catalog(&pool).await.expect("stored");
+    sqlx::query(
+        "UPDATE world_rules SET rules = rules - 'revive' - 'most_lasting' - 'days_ratio' - 'day_factors'",
+    )
+    .execute(&pool)
+    .await
+    .expect("trimmed");
+
+    assert_eq!(load_catalog(&pool).await.expect("stored"), before);
 }

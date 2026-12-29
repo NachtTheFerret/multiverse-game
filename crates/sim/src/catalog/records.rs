@@ -293,6 +293,35 @@ pub struct Link {
     pub scope: Scope,
     /// Whether the pushed entity then stops copying this value from where it lives.
     pub replaces_copy: bool,
+    /// How its push changes as it goes on; none keeps it as it is for ever.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wear: Option<Wear>,
+}
+
+/// Which way a property of the pushed entity moves the time a push takes to change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stretch {
+    /// The more of it, the sooner.
+    Shorter,
+    /// The more of it, the later.
+    Longer,
+}
+
+/// What a push becomes for the one who lives with it: it wears out, or it gets worse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wear {
+    /// What is left of the push in the long run, in percent: under 100 it wears out, over 100
+    /// it gets worse.
+    pub lasting: u16,
+    /// Days to get used to it: it is nearly all done after three times that.
+    pub days: u32,
+    /// Days to forget it once the push drops.
+    pub recover_days: u32,
+    /// The property of the pushed entity that changes `days`, and which way.
+    pub days_property_id: Option<(Id<Property>, Stretch)>,
+    /// A push that is new wakes a little the worn ones of the same theme.
+    pub theme: Option<String>,
 }
 
 /// The settings of the whole world that values follow.
@@ -316,6 +345,40 @@ pub struct Rules {
     pub slowest: u8,
     /// Days without turning back after which a value has all its pace again.
     pub calm_days: u16,
+    /// The share, in percent, of what is new in a theme that wakes the worn pushes of it.
+    #[serde(default = "Rules::default_revive")]
+    pub revive: u8,
+    /// The most a push can get worse, in percent.
+    #[serde(default = "Rules::default_most_lasting")]
+    pub most_lasting: u16,
+    /// The least and the most a property changes a number of days, in percent.
+    #[serde(default = "Rules::default_days_ratio")]
+    pub days_ratio: [u16; 2],
+    /// What each segment of a bar, from -4 to 4, counts for in a number of days, in percent.
+    #[serde(default = "Rules::default_day_factors")]
+    pub day_factors: [u16; 9],
+}
+
+impl Rules {
+    /// The share that wakes worn pushes when the content says nothing.
+    pub const fn default_revive() -> u8 {
+        17
+    }
+
+    /// The most a push gets worse when the content says nothing.
+    pub const fn default_most_lasting() -> u16 {
+        300
+    }
+
+    /// The bounds on a number of days when the content says nothing.
+    pub const fn default_days_ratio() -> [u16; 2] {
+        [25, 400]
+    }
+
+    /// What the segments of a bar count for in days when the content says nothing.
+    pub const fn default_day_factors() -> [u16; 9] {
+        [25, 50, 67, 80, 100, 125, 150, 200, 400]
+    }
 }
 
 /// Who an action is done to, seen from the one who acts.

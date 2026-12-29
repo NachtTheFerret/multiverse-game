@@ -14,6 +14,10 @@ fn rules() -> Rules {
         turn_keeps: 70,
         slowest: 10,
         calm_days: 20,
+        revive: 17,
+        most_lasting: 300,
+        days_ratio: Rules::default_days_ratio(),
+        day_factors: Rules::default_day_factors(),
     }
 }
 

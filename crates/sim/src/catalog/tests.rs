@@ -343,6 +343,7 @@ fn linked(change: impl FnOnce(&mut Link)) -> Rows {
         coefficient: points(5),
         scope: Scope::Contents,
         replaces_copy: false,
+        wear: None,
     };
     change(&mut link);
     Rows {
@@ -363,6 +364,10 @@ fn sound_rules() -> Rules {
         turn_keeps: 70,
         slowest: 10,
         calm_days: 20,
+        revive: 17,
+        most_lasting: 300,
+        days_ratio: Rules::default_days_ratio(),
+        day_factors: Rules::default_day_factors(),
     }
 }
 
