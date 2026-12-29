@@ -59,7 +59,11 @@ fn one_condition(
         (None, None, None, None, Some(lacks)) => Test::Lacks { tag: tag(lacks)? },
         _ => return Err(ContentError::Unclear(by.to_owned())),
     };
-    Ok(Condition { on: entry.on, test })
+    Ok(Condition {
+        on: entry.on,
+        test,
+        share: entry.share,
+    })
 }
 
 // A condition that is a risk: a property, where it starts and ends, and the chance there.
@@ -94,7 +98,11 @@ fn risk(by: &str, entry: &ConditionEntry, book: &IdBook) -> Result<Condition, Co
         curve: entry.curve.unwrap_or(2),
         with,
     };
-    Ok(Condition { on: entry.on, test })
+    Ok(Condition {
+        on: entry.on,
+        test,
+        share: entry.share,
+    })
 }
 
 pub(super) fn actions(entry: &EffectEntry, book: &mut IdBook) -> Result<Vec<Action>, ContentError> {

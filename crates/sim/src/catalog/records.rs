@@ -438,6 +438,9 @@ pub struct Rules {
     /// Years during which every fact is kept; older ones are only counted.
     #[serde(default = "Rules::default_fact_years")]
     pub fact_years: u16,
+    /// Days over which what a group does is told as one fact.
+    #[serde(default = "Rules::default_tally_days")]
+    pub tally_days: u16,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -483,6 +486,11 @@ impl Rules {
     /// How long facts are kept one by one when the content says nothing.
     pub const fn default_fact_years() -> u16 {
         10
+    }
+
+    /// The stretch of one fact of a group when the content says nothing.
+    pub const fn default_tally_days() -> u16 {
+        30
     }
 
     /// How long an author stays one when the content says nothing.
@@ -660,6 +668,10 @@ pub struct Condition {
     pub on: Target,
     /// What.
     pub test: Test,
+    /// For a group, the least share of its members it must be true of, in percent. A person is
+    /// true of it or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<u8>,
 }
 
 /// What makes an act happen once every condition holds.

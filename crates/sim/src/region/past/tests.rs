@@ -31,6 +31,7 @@ fn catalog() -> Catalog {
         risk_ratio: Rules::default_risk_ratio(),
         author_days: Rules::default_author_days(),
         fact_years: 1,
+        tally_days: Rules::default_tally_days(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -48,6 +49,7 @@ fn keeps_the_fact_behind_an_act_on_its_way() {
     let mut region = Region::new(RegionId::default(), GameTime::START);
     region.facts = BTreeMap::from([1, 2].map(|number| {
         let fact = Fact {
+            members: None,
             id: id(number),
             act_profile_id: id(1),
             actor_id: id(1),
@@ -65,4 +67,24 @@ fn keeps_the_fact_behind_an_act_on_its_way() {
     let kept: Vec<_> = region.facts().map(|fact| fact.id).collect();
     assert_eq!(kept, [id(2)]);
     assert_eq!(region.totals().map(|total| total.times).sum::<u64>(), 1);
+}
+
+#[test]
+fn counts_each_member_of_a_group_who_did_it() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let fact = Fact {
+        members: Some(150),
+        id: id(1),
+        act_profile_id: id(1),
+        actor_id: id(1),
+        place_id: None,
+        at: GameTime::START,
+        cause_id: None,
+        aim: None,
+    };
+    region.facts = BTreeMap::from([(fact.id, fact)]);
+
+    region.forget(&catalog(), GameTime::from_seconds(SECONDS_PER_DAY * 5));
+
+    assert_eq!(region.totals().map(|total| total.times).sum::<u64>(), 150);
 }

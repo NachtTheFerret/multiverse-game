@@ -378,6 +378,7 @@ fn sound_rules() -> Rules {
         risk_ratio: Rules::default_risk_ratio(),
         author_days: Rules::default_author_days(),
         fact_years: Rules::default_fact_years(),
+        tally_days: Rules::default_tally_days(),
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -442,6 +443,7 @@ fn triggered(change: impl FnOnce(&mut Trigger)) -> Rows {
         id: id(1),
         name: "boil".to_owned(),
         conditions: vec![Condition {
+            share: None,
             on: Target::Actor,
             test: Test::AtLeast {
                 property: id(1),
@@ -732,6 +734,7 @@ fn risky(change: impl FnOnce(&mut Test)) -> Rows {
         id: id(1),
         name: "brim".to_owned(),
         conditions: vec![Condition {
+            share: None,
             on: Target::Actor,
             test,
         }],
@@ -784,6 +787,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             risk_ratio: ratio,
             author_days: Rules::default_author_days(),
             fact_years: Rules::default_fact_years(),
+            tally_days: Rules::default_tally_days(),
             ..sound_rules()
         });
         refusal(rows)
@@ -807,4 +811,37 @@ fn refuses_to_keep_facts_for_no_time() {
         refusal(rows),
         "the rules of the world: facts are kept for a year or more"
     );
+}
+
+#[test]
+fn refuses_a_fact_of_a_group_over_no_days() {
+    let mut rows = rows();
+    rows.rules = Some(Rules {
+        tally_days: 0,
+        ..sound_rules()
+    });
+
+    assert_eq!(
+        refusal(rows),
+        "the rules of the world: a fact of a group covers a day or more"
+    );
+}
+
+#[test]
+fn refuses_a_share_that_is_not_of_a_value_of_the_actor() {
+    let with = |share: u8, on: Target| {
+        let mut rows = risky(|_| {});
+        rows.triggers[0].conditions[0].share = Some(share);
+        rows.triggers[0].conditions[0].on = on;
+        Catalog::new(rows).is_ok()
+    };
+
+    assert!(with(100, Target::Actor));
+    for (share, on) in [
+        (0, Target::Actor),
+        (101, Target::Actor),
+        (50, Target::Place),
+    ] {
+        assert!(!with(share, on), "{share} on {on:?}");
+    }
 }

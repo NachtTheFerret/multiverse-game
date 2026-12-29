@@ -30,6 +30,24 @@ A part rests the middle of its segment away from the rest of the group; without 
 every part would drift to one target. A bar all members are alike on has no part. Nothing about
 groups is written in the photo of a world without one.
 
+## How a group acts
+
+```mermaid
+flowchart LR
+  P["Each part: the conditions true of it, its chance as for one person"] --> R["Each day: members x how often one does it,<br/>counting the wait after"]
+  R --> A["A few do it, each day"]
+  A --> C["Each part feels the change by the share of it that did it"]
+  A --> F["One fact per stretch of tally_days, with the number of members"]
+```
+
+As the owner approved with the retouches of step 2: "in a group, a few people snap each day,
+instead of 150 at once". The wait of each member is not held: a group does it at the long-run rate
+of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
+starts at that rate, where people alone would mostly do it in the first days and then wait.
+
+What a group does to its place happens each day, at full strength: how to weigh it, and how the lab
+counts the acts of a group, are left to #141.
+
 ## Consequences
 
 - A group holds the groups inside it for links of scope `contents`, the nearest holder with the

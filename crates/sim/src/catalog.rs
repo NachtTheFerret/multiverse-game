@@ -591,6 +591,11 @@ impl Catalog {
             if rules.fact_years == 0 {
                 return Err(CatalogError::Rules("facts are kept for a year or more"));
             }
+            if rules.tally_days == 0 {
+                return Err(CatalogError::Rules(
+                    "a fact of a group covers a day or more",
+                ));
+            }
             let [calmest, riskiest] = rules.risk_ratio;
             if calmest == 0 || calmest > 100 || riskiest < 100 {
                 return Err(CatalogError::Rules("the bounds on a risk hold 100 %"));
@@ -686,6 +691,12 @@ impl Catalog {
             for condition in &trigger.conditions {
                 if condition.on == Target::Present {
                     return refuse("a condition is on the actor or its place");
+                }
+                if let Some(share) = condition.share {
+                    let value = !matches!(condition.test, Test::Has { .. } | Test::Lacks { .. });
+                    if !(1..=100).contains(&share) || !value || condition.on != Target::Actor {
+                        return refuse("a share, of 1 to 100 %, is of a value of the actor");
+                    }
                 }
                 if let Test::Risk {
                     from,
