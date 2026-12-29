@@ -20,7 +20,7 @@ impl Region {
         // and a reaction comes one day later at the earliest.
         for entity in self.entities.values() {
             for property in catalog.properties() {
-                if !catalog.concerns(entity.birth_profile_id, property.id) {
+                if self.model(catalog, entity, property.id).is_none() {
                     continue;
                 }
                 let key = (entity.id, property.id);

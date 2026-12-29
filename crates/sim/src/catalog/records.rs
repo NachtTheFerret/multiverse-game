@@ -84,6 +84,10 @@ pub struct ProfileFamily {
 /// What a profile says about one property. Anything left empty comes from the parent.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PropertyRule {
+    /// Whether the profile gives the property to those who take it, or takes it away. Left
+    /// empty, the type and the parents decide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has: Option<bool>,
     /// The value the property comes back to.
     pub base: Option<Value>,
     /// The lowest value.

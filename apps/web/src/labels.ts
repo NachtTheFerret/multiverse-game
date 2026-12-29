@@ -28,6 +28,7 @@ export const labels = {
   firstAnswer: "On prend la première source qui répond.",
   ownStep: (name: string) => `Valeur propre à ${name}`,
   birthStep: (profile: string) => `Profil de naissance : ${profile}`,
+  broughtStep: (profile: string) => `Profil qui l'apporte : ${profile}`,
   homeStep: "Là où l'entité vit",
   defaultStep: "Valeur par défaut",
   none: "aucune",

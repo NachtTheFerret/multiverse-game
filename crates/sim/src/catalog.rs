@@ -12,7 +12,7 @@ pub mod records;
 
 use records::{
     Deed, Effect, Link, Modifier, Profile, ProfileFamily, ProfileType, Property, PropertyKind,
-    Rules, Scope, Tag, Target, Test, Trigger,
+    PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
 };
 
 const BAR_LIMIT: i64 = 100_000;
@@ -270,11 +270,17 @@ impl Catalog {
         self.profiles.get(&id)
     }
 
-    /// Whether the property exists for entities born from that profile.
+    /// Whether the property exists for entities born from that profile: the list of its type,
+    /// then what it and its parents add or take away, the nearest one having the last word.
     pub fn concerns(&self, profile: Id<Profile>, property: Id<Property>) -> bool {
-        self.profile(profile)
+        let listed = self
+            .profile(profile)
             .and_then(|profile| self.profile_type(profile.type_id))
-            .is_some_and(|kind| kind.properties.contains(&property))
+            .is_some_and(|kind| kind.properties.contains(&property));
+        // Bounded: this is asked while the parents are still being checked for loops.
+        let mut lineage = self.lineage(profile).take(self.profiles.len());
+        let said = lineage.find_map(|profile| profile.values.get(&property)?.has);
+        said.unwrap_or(listed)
     }
 
     /// A profile, then its parent, up to the root of its type.
@@ -381,8 +387,15 @@ impl Catalog {
             {
                 return unknown(&profile.name, "property");
             }
-            let mut said = profile.values.keys();
-            if let Some(&id) = said.find(|&&id| !self.concerns(profile.id, id)) {
+            // Taking a property away is the one thing to say about a property one lacks.
+            let takes_away = PropertyRule {
+                has: Some(false),
+                ..PropertyRule::default()
+            };
+            let mut said = profile.values.iter();
+            let misplaced =
+                said.find(|&(&id, rule)| *rule != takes_away && !self.concerns(profile.id, id));
+            if let Some((&id, _)) = misplaced {
                 return Err(CatalogError::NotOfType {
                     profile: profile.name.clone(),
                     property: self.properties[&id].name.clone(),

@@ -59,6 +59,7 @@ fn rule(base: Option<i64>, min: Option<i64>, max: Option<i64>) -> PropertyRule {
         min: min.map(points),
         max: max.map(points),
         speed: None,
+        has: None,
     }
 }
 
@@ -534,4 +535,18 @@ fn refuses_a_pace_that_is_not_a_percentage() {
     let refused = "the rules of the world: a kept pace goes from 1 to 100 %";
 
     assert_eq!([kept(0, 1), kept(101, 1), kept(70, 0)], [refused; 3]);
+}
+
+#[test]
+fn lets_a_profile_give_or_take_away_a_property_of_its_type() {
+    let mut rows = rows();
+    rows.types[0].properties.clear();
+    let mut gives = rule(Some(5), None, None);
+    gives.has = Some(true);
+    rows.profiles[1].values.insert(id(1), gives);
+
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+
+    assert!(catalog.concerns(id(2), id(1)));
+    assert!(!catalog.concerns(id(1), id(1)));
 }

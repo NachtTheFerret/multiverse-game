@@ -98,6 +98,7 @@ fn property(id: Id<Property>, entry: &PropertyEntry) -> Result<Property, Content
 fn rule(row: &str, entry: &RuleEntry) -> Result<PropertyRule, ContentError> {
     let value = |number: Option<i64>| number.map(|number| points(row, number)).transpose();
     Ok(PropertyRule {
+        has: entry.has,
         base: value(entry.base)?,
         min: value(entry.min)?,
         max: value(entry.max)?,

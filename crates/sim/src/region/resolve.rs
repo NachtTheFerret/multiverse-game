@@ -3,6 +3,7 @@
 
 use super::effects::{self, Applied};
 use super::entity::Entity;
+use super::gained::brought;
 use super::{EntityError, Region};
 use crate::catalog::records::{Link, Profile, Property, Scope};
 use crate::catalog::{Catalog, Limits};
@@ -25,6 +26,8 @@ pub enum Step {
     Own(Option<Value>),
     /// The birth profile and its parents, without the root of the type.
     Birth(Vec<Answer>),
+    /// The added profile that brought the property, and its parents.
+    Brought(Vec<Answer>),
     /// A group or place it lives in: its own value, then its profiles.
     Home {
         /// The group or place.
@@ -71,14 +74,13 @@ impl Region {
         let row = catalog
             .property(property)
             .ok_or(EntityError::UnknownProperty(property))?;
-        if !catalog.concerns(entity.birth_profile_id, property) {
-            return Err(EntityError::NotItsProperty(property));
-        }
+        let model = self.model(catalog, entity, property);
+        let model = model.ok_or(EntityError::NotItsProperty(property))?;
         let on_entity = self.effects_of(catalog, entity)?;
-        let own = catalog.limits(entity.birth_profile_id, row);
+        let own = catalog.limits(model, row);
         let limits = effects::limits(catalog, &on_entity, row, own);
         let mut steps = Vec::new();
-        let found = self.rest(catalog, entity, property, &mut steps)?;
+        let found = self.rest(catalog, entity, model, property, &mut steps)?;
         // What is stored may go where an effect opens the way, and is never dragged back by one
         // that narrows it: the limits of the moment apply last, to what is read.
         let reach = (own.min.min(limits.min), own.max.max(limits.max));
@@ -109,6 +111,7 @@ impl Region {
         &self,
         catalog: &Catalog,
         entity: &Entity,
+        model: Id<Profile>,
         property: Id<Property>,
         steps: &mut Vec<Step>,
     ) -> Result<Value, EntityError> {
@@ -118,10 +121,18 @@ impl Region {
             return Ok(value);
         }
 
-        let (answers, value) = ask(catalog, entity.birth_profile_id, property);
+        let birth = entity.birth_profile_id;
+        let (answers, value) = ask(catalog, birth, birth, property);
         steps.push(Step::Birth(answers));
         if let Some(value) = value {
             return Ok(value);
+        }
+        if model != birth {
+            let (answers, value) = ask(catalog, birth, model, property);
+            steps.push(Step::Brought(answers));
+            if let Some(value) = value {
+                return Ok(value);
+            }
         }
 
         let kind = |link: &Link| {
@@ -133,11 +144,21 @@ impl Region {
         let mut next = entity.lives_in_id.filter(|_| !catalog.links().any(kind));
         while let Some(id) = next {
             let home = self.entity(id)?;
-            let own = self.own_base(id, property);
-            let (profiles, said) = match own {
-                Some(_) => (Vec::new(), None),
-                None => ask(catalog, home.birth_profile_id, property),
-            };
+            // A home that lacks the property answers nothing.
+            let model = self.model(catalog, home, property);
+            let own = self.own_base(id, property).filter(|_| model.is_some());
+            let mut profiles = Vec::new();
+            let mut said = None;
+            if let Some(model) = model.filter(|_| own.is_none()) {
+                // As for the entity: its birth first, then the profile that gave the property.
+                let birth = home.birth_profile_id;
+                (profiles, said) = ask(catalog, birth, birth, property);
+                if said.is_none() && model != birth {
+                    let (more, value) = ask(catalog, birth, model, property);
+                    profiles.extend(more);
+                    said = value;
+                }
+            }
             steps.push(Step::Home {
                 entity: id,
                 own,
@@ -166,14 +187,16 @@ impl Region {
     }
 }
 
-// The profile and its parents without the root, up to the first that gives a starting value.
+// The profile and its parents, without the root of the birth type, up to the first that gives a
+// starting value.
 fn ask(
     catalog: &Catalog,
+    birth: Id<Profile>,
     profile: Id<Profile>,
     property: Id<Property>,
 ) -> (Vec<Answer>, Option<Value>) {
     let mut answers = Vec::new();
-    for profile in catalog.lineage(profile).filter(|p| p.parent_id.is_some()) {
+    for profile in brought(catalog, birth, profile) {
         let base = profile.values.get(&property).and_then(|rule| rule.base);
         answers.push(Answer {
             profile: profile.id,

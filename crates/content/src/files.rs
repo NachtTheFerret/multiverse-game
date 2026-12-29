@@ -110,6 +110,8 @@ pub struct FamilyEntry {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleEntry {
+    /// Whether the profile gives the property, or takes it away.
+    pub has: Option<bool>,
     /// The starting value.
     pub base: Option<i64>,
     /// The lowest value.

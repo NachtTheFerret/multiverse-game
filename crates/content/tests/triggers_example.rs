@@ -713,3 +713,42 @@ fn does_the_effects_of_an_act_that_is_the_root_of_its_type() {
 
     assert_eq!(tags_of(world.until_day(2), "one"), 1);
 }
+
+#[test]
+fn notes_who_gave_a_profile_and_a_tag() {
+    let actions = "{ on = \"present\", add_profile = \"hothead\", degree = 30 }, \
+                   { on = \"present\", add_tag = \"watched\" }";
+    let mut world = World::new(&outburst(actions));
+
+    world.until_day(27);
+
+    let actors: Vec<_> = world.region.facts().map(|fact| fact.actor_id).collect();
+    let target = world
+        .region
+        .entities()
+        .find(|entity| entity.name.as_deref() == Some("neighbour"))
+        .expect("the neighbour")
+        .id;
+    let origin = world
+        .region
+        .added_profiles(target)
+        .next()
+        .expect("a profile")
+        .1
+        .origin_id;
+    assert!(
+        origin.is_some_and(|origin| actors.contains(&origin)),
+        "{origin:?}"
+    );
+    let watched = world.catalog.tags().find(|tag| tag.name == "watched");
+    let written = world
+        .region
+        .own_tag(target, watched.expect("the tag").id)
+        .expect("written on the neighbour");
+    assert!(
+        written
+            .cause_id
+            .is_some_and(|cause| actors.contains(&cause)),
+        "{written:?}"
+    );
+}

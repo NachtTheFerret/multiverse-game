@@ -9,7 +9,7 @@ use super::entity::{Entity, Fact, OwnValue, TagChange};
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::{
-    Action, Condition, Deed, Profile, PropertyKind, Target, Test, Trigger, Visibility,
+    Action, Condition, Deed, Profile, PropertyKind, Tag, Target, Test, Trigger, Visibility,
 };
 use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
@@ -87,7 +87,7 @@ impl Region {
         id: Id<Entity>,
         property: Id<crate::catalog::records::Property>,
     ) -> Result<Option<Value>, EntityError> {
-        if !catalog.concerns(self.entity(id)?.birth_profile_id, property) {
+        if self.model(catalog, self.entity(id)?, property).is_none() {
             return Ok(None);
         }
         Ok(Some(self.resolve(catalog, id, property)?.value))
@@ -196,13 +196,19 @@ impl Region {
 
     // Whether an entity can be given what a deed does.
     fn concerns(&self, catalog: &Catalog, id: Id<Entity>, deed: Deed) -> Result<bool, EntityError> {
-        let birth = self.entity(id)?.birth_profile_id;
-        let kind = |id| catalog.profile(id).map(|profile| profile.type_id);
+        let entity = self.entity(id)?;
         Ok(match deed {
-            Deed::Change { property, .. } => catalog.concerns(birth, property),
-            Deed::AddProfile { profile, .. } => kind(profile) == kind(birth),
+            Deed::Change { property, .. } => self.model(catalog, entity, property).is_some(),
             _ => true,
         })
+    }
+
+    // Notes on a tag who wrote it.
+    fn blame(&mut self, target: Id<Entity>, tag: Id<Tag>, fact: Id<Fact>) {
+        let cause = self.facts.get(&fact).map(|fact| fact.actor_id);
+        if let Some(written) = self.tags.get_mut(&(target, tag)) {
+            written.cause_id = cause;
+        }
     }
 
     fn deed(
@@ -243,6 +249,7 @@ impl Region {
             }
             Deed::AddTag { tag } => {
                 self.set_tag(catalog, target, tag, TagChange::Adds, Visibility::Visible)?;
+                self.blame(target, tag, fact);
             }
             Deed::RemoveTag { tag } => {
                 self.set_tag(
@@ -252,6 +259,7 @@ impl Region {
                     TagChange::Removes,
                     Visibility::Visible,
                 )?;
+                self.blame(target, tag, fact);
             }
             Deed::PutEffect { effect } => {
                 self.add_effect(catalog, target, effect, now)?;
@@ -267,6 +275,10 @@ impl Region {
             }
             Deed::AddProfile { profile, degree } => {
                 self.add_profile_at(catalog, target, profile, degree, now)?;
+                let origin = self.facts.get(&fact).map(|fact| fact.actor_id);
+                if let Some(added) = self.profiles.get_mut(&(target, profile)) {
+                    added.origin_id = origin;
+                }
             }
             Deed::RemoveProfile { profile } => {
                 let added = self.profiles.get_mut(&(target, profile));

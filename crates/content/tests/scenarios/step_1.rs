@@ -76,7 +76,6 @@ fn stops_healing_the_one_who_became_a_vampire() {
 }
 
 #[test]
-#[ignore = "not built: a profile is refused on another type than the birth one"]
 fn lays_the_same_curse_on_a_person_and_on_a_ship() {
     let mut world = World::new(VILLAGE);
 
@@ -85,7 +84,6 @@ fn lays_the_same_curse_on_a_person_and_on_a_ship() {
 }
 
 #[test]
-#[ignore = "not built: two profiles of one family do not exclude each other"]
 fn keeps_one_curse_of_a_family_at_a_time() {
     let mut world = World::new(VILLAGE);
 

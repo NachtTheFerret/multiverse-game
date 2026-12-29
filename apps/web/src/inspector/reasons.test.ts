@@ -53,4 +53,20 @@ describe("reasonBoxes", () => {
       lines: [{ text: "Personnage : ", value: "0" }],
     });
   });
+
+  it("adds the profile that gave a property after birth, before the home", () => {
+    const steps: StepView[] = [
+      { source: "own", value: null },
+      { source: "birth", answers: [] },
+      { source: "brought", answers: [{ profile: "Relique", value: "70" }] },
+    ];
+
+    const boxes = reasonBoxes(piety("70", steps), "Bo", "Maison");
+
+    expect(boxes[2]).toMatchObject({
+      state: "answered",
+      title: "Profil qui l'apporte : Relique",
+      lines: [{ text: "Relique : ", value: "70" }],
+    });
+  });
 });
