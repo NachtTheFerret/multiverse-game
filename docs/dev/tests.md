@@ -13,3 +13,7 @@ Thresholds of a campaign are set before it runs, never after seeing its results.
 Browser journeys live in `apps/e2e` (`just e2e`, needs the database). Install the browser once
 with `pnpm --filter @multiverse/e2e exec playwright install chromium`, or set `CHROMIUM_PATH` to
 one already installed.
+
+Each step ends with scenarios, from simple to tangled (`crates/content/tests/scenarios`). Their
+expected results follow the decisions of the owner and are written before running; later steps
+replay them. A scenario of a rule not built yet is ignored with its reason.
