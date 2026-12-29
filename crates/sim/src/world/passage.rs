@@ -3,19 +3,18 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::World;
 use super::means::passes_through;
+use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Effect;
 use crate::id::{Id, RegionId};
 use crate::region::danger::draw;
 use crate::region::entity::Entity;
-use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 
 // The longest a crossing may take, some thirty million years: a date past it has no sense.
-const LONGEST: u64 = 1 << 50;
+pub(super) const LONGEST: u64 = 1 << 50;
 
 /// A place of a system from which, or to which, one crosses to another system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -47,7 +46,7 @@ pub struct Hazard {
 }
 
 /// A way between two gates of two systems, the same in both directions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
     /// How long it takes, in seconds.
     pub seconds: u64,
@@ -57,6 +56,10 @@ pub struct Passage {
     pub open: Option<Schedule>,
     /// What crossing it risks.
     pub hazard: Option<Hazard>,
+    /// How many it lets in at a time; all who come without it.
+    pub flow: Option<Flow>,
+    /// The sizes it takes.
+    pub sizes: Sizes,
 }
 
 /// A traveller between two systems, with all that is aboard.
@@ -102,13 +105,18 @@ impl World {
         // Within one system, it is a way of its region.
         // Nor does a passage take for ever.
         let endless = passage.is_some_and(|passage| passage.seconds > LONGEST);
-        if one.region == other.region || endless {
+        // Nor does one that lets no one in, or all at once without end, make a line.
+        let stuck = passage
+            .and_then(|passage| passage.flow)
+            .is_some_and(|flow| flow.at_once == 0 || flow.every == 0 || flow.every > LONGEST);
+        if one.region == other.region || endless || stuck {
             return Err(EntityError::NoWay(other.place));
         }
         match passage {
             Some(passage) => self.passages.insert(both(one, other), passage),
             None => self.passages.remove(&both(one, other)),
         };
+        self.change_lines(one, other);
         Ok(())
     }
 
@@ -122,7 +130,8 @@ impl World {
         self.voyages.get(&traveller)
     }
 
-    /// Sends what is at a gate through the passage to another system. Returns when it arrives.
+    /// Sends what is at a gate through the passage to another system, or into the line at its
+    /// entrance. Returns when it arrives, or is due to.
     pub fn send(
         &mut self,
         catalog: &Catalog,
@@ -131,29 +140,24 @@ impl World {
         to: Gate,
     ) -> Result<GameTime, EntityError> {
         let now = self.now;
-        let (here, place) = self.ready(region, traveller)?;
+        self.serve(catalog, now)?;
+        let (passage, turn) = self.quote(catalog, region, traveller, to)?;
+        let (_, place) = self.ready(region, traveller)?;
         let from = Gate { region, place };
-        let passage = *self.passage(from, to).ok_or(EntityError::NoWay(to.place))?;
-        self.check_gate(to)?;
-        let tags = here.tags(catalog, traveller)?;
-        let passes = passage.access.is_none_or(|access| match access {
-            Access::Closed => false,
-            Access::Reserved(tag) => tags.iter().any(|found| found.tag == tag),
-        });
-        if !passes {
-            return Err(EntityError::Shut(to.place));
+        let held = self.waiting(from, to).any(|id| id == traveller);
+        if held {
+            return Ok(turn.after(passage.seconds));
         }
-        if let Some(shut) = here.closed_around(place)? {
-            return Err(EntityError::Shut(shut));
+        self.leave_queue(traveller);
+        if turn > now {
+            self.line_up(from, to, traveller);
+            return Ok(turn.after(passage.seconds));
         }
-        let there = passage
-            .open
-            .is_none_or(|open| recurring(open.starts, open.lasts, open.every, now));
-        if !there {
-            return Err(EntityError::Shut(to.place));
+        if let Some(flow) = passage.flow {
+            self.enter(from, to, flow, now);
         }
         let risk = (None, passage.hazard);
-        self.depart(catalog, (from, to), traveller, passage.seconds, risk)
+        self.depart(catalog, (from, to), traveller, (now, passage.seconds), risk)
     }
 
     // The region and place of a traveller that may set out.
@@ -187,18 +191,17 @@ impl World {
         catalog: &Catalog,
         (from, to): (Gate, Gate),
         traveller: Id<Entity>,
-        lasting: u64,
+        (departs, lasting): (GameTime, u64),
         (means, hazard): (Option<String>, Option<Hazard>),
     ) -> Result<GameTime, EntityError> {
-        let now = self.now;
         let load = self
             .region_mut(from.region)
-            .take(catalog, traveller, from.place, now)?;
-        let arrives = now.after(lasting.min(LONGEST));
+            .take(catalog, traveller, from.place, departs)?;
+        let arrives = departs.after(lasting.min(LONGEST));
         let voyage = Voyage {
             from,
             to,
-            departs: now,
+            departs,
             arrives,
             back: false,
             means,

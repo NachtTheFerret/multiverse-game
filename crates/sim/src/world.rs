@@ -15,9 +15,11 @@ use crate::time::{GameTime, SECONDS_PER_DAY};
 
 mod means;
 mod passage;
+mod queue;
 
 pub use means::{LIGHT_YEAR, Means};
 pub use passage::{Gate, Hazard, Passage, Schedule, Voyage};
+pub use queue::{Flow, Offer, Sizes, Transit};
 
 const PULSES: u32 = 16;
 const LONGEST_WAIT: u32 = 86_400;
@@ -51,6 +53,11 @@ pub struct World {
     stars: BTreeMap<RegionId, Position>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     means: BTreeMap<String, Means>,
+    // Who waits at the entrance of each passage, and what crossings read on a traveller.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    queues: BTreeMap<(Gate, Gate), queue::Line>,
+    #[serde(default)]
+    transit: Transit,
     // Each region has a photo of its own.
     #[serde(skip)]
     regions: BTreeMap<RegionId, Region>,
@@ -70,6 +77,8 @@ impl World {
             voyages: BTreeMap::new(),
             stars: BTreeMap::new(),
             means: BTreeMap::new(),
+            queues: BTreeMap::new(),
+            transit: Transit::default(),
             regions: BTreeMap::new(),
         };
         for pulse in 0..PULSES {
@@ -141,6 +150,7 @@ impl World {
     pub fn pass_day(&mut self, catalog: &Catalog) -> Result<(), EntityError> {
         let next = self.now.after(SECONDS_PER_DAY);
         self.run_until(next);
+        self.serve(catalog, next)?;
         self.deliver(catalog, next)?;
         let seed = self.randomness.seed();
         for region in self.regions.values_mut() {
