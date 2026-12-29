@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -244,6 +244,10 @@ history: Array<PointView>, };
 
 export type PushView = { 
 /**
+ * The name of the link.
+ */
+link: string, 
+/**
  * The property read on the sources.
  */
 what: string, 
@@ -326,7 +330,11 @@ percent: string,
 /**
  * Whether it counts.
  */
-status: EffectStatusView, };
+status: EffectStatusView, 
+/**
+ * The effects that cancel it, when it is cut.
+ */
+cut_by: Array<string>, };
 
 export type EffectStatusView = "counted" | "cut" | "weaker" | "tags_missing";
 

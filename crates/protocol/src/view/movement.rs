@@ -110,6 +110,8 @@ pub struct SensitivityView {
 /// One link pushing a value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PushView {
+    /// The name of the link.
+    pub link: String,
     /// The property read on the sources.
     pub what: String,
     /// Where they are.
@@ -155,6 +157,8 @@ pub struct EffectView {
     pub percent: String,
     /// Whether it counts.
     pub status: EffectStatusView,
+    /// The effects that cancel it, when it is cut.
+    pub cut_by: Vec<String>,
 }
 
 /// A bound a trigger watches.
@@ -291,6 +295,7 @@ fn push_view(
         })
     });
     Some(PushView {
+        link: row.name.clone(),
         what: name(row.intensity_property_id)?,
         scope: match row.scope {
             Scope::Itself => ScopeView::Itself,
@@ -331,6 +336,12 @@ fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
             EffectStatus::Weaker => EffectStatusView::Weaker,
             EffectStatus::TagsMissing => EffectStatusView::TagsMissing,
         },
+        cut_by: applied
+            .cut_by
+            .iter()
+            .filter(|&&by| by != applied.effect)
+            .filter_map(|&by| Some(catalog.effect(by)?.name.clone()))
+            .collect(),
     })
 }
 
