@@ -531,3 +531,85 @@ fn takes_the_length_or_the_time_of_a_way() {
     assert_eq!(portal.send("ship", "east", 0), Ok(60));
     assert_eq!(shut.send("ship", "east", 0), Err(EntityError::Shut(east)));
 }
+
+#[test]
+fn can_turn_round_again_when_the_way_back_shuts_too() {
+    let mut played = Played::new();
+    let (west, east) = (played.id("west"), played.id("east"));
+    let shut = |played: &mut Played, place, access| {
+        played.region.set_access(place, access).expect("a place");
+    };
+    played.send("ship", "east", 0).expect("a free way");
+    shut(&mut played, east, Some(Access::Closed));
+    played.beat(11);
+    played.send("ship", "west", 11).expect("back");
+    shut(&mut played, west, Some(Access::Closed));
+    shut(&mut played, east, None);
+
+    played.beat(30);
+    played.send("ship", "east", 30).expect("round again");
+    played.beat(50);
+
+    assert_eq!(played.place_of("ship"), Some(east));
+}
+
+#[test]
+fn arrives_though_the_place_it_left_closes_behind_it() {
+    let mut played = town("");
+    let (town_id, east) = (played.id("town"), played.id("east"));
+    played.send("cart", "east", 0).expect("open");
+    played
+        .region
+        .set_access(town_id, Some(Access::Closed))
+        .expect("a place");
+
+    played.beat(30);
+
+    assert_eq!(played.place_of("cart"), Some(east));
+}
+
+#[test]
+fn never_makes_one_of_a_shut_group_or_of_a_ways_end() {
+    let crew = |name: &str, more: &str| {
+        format!(
+            "[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"east\"\nheadcount = 10\n{more}"
+        )
+    };
+    let shut = [crew("first", ""), crew("second", "access = \"closed\"\n")];
+    let joined = [
+        crew("first", ""),
+        crew("second", "[[way]]\nbetween = [\"second\", \"west\"]\n"),
+    ];
+
+    for crews in [shut, joined] {
+        let mut played = Played::with(&crews.concat());
+        played.beat(1);
+        let second = played.region.entity(played.id("second")).expect("known");
+        let first = played.region.entity(played.id("first")).expect("known");
+        assert_eq!((first.ended_at, second.ended_at), (None, None));
+    }
+}
+
+#[test]
+fn can_turn_back_to_a_group_that_merged_behind_it() {
+    let fleet = |name: &str| {
+        format!(
+            "[[entity]]\nname = \"{name}\"\nprofile = \"ship\"\nlocation = \"west\"\nheadcount = 10\n"
+        )
+    };
+    let scout = "[[entity]]\nname = \"scout\"\nprofile = \"ship\"\nlocation = \"second\"\ngoing = \"east\"\n";
+    let mut played = Played::with(&[fleet("first"), fleet("second"), scout.to_owned()].concat());
+
+    played.beat(1);
+
+    let from = played
+        .region
+        .trip(played.id("scout"))
+        .expect("under way")
+        .from_id;
+    let kept = played
+        .region
+        .entity(from.expect("left a place"))
+        .expect("known");
+    assert_eq!(kept.ended_at, None);
+}

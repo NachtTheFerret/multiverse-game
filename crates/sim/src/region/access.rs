@@ -81,13 +81,14 @@ impl Region {
         from: Option<Id<Entity>>,
         to: Id<Entity>,
         leaving: bool,
+        by_way: bool,
     ) -> Result<Option<Id<Entity>>, EntityError> {
         let tags = self.tags(catalog, traveller)?;
         let passes = |access: &Access| match access {
             Access::Closed => false,
             Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
         };
-        let way = from.and_then(|from| self.way(from, to));
+        let way = from.filter(|_| by_way).and_then(|from| self.way(from, to));
         if way.and_then(|way| way.access).is_some_and(|a| !passes(&a)) {
             return Ok(Some(to));
         }
@@ -103,17 +104,6 @@ impl Region {
             .find(closed)
             .or_else(|| entered.iter().find(shut));
         Ok(found.copied())
-    }
-
-    // The smallest place that holds both, if one does: where a door between them stands.
-    pub(super) fn common(
-        &self,
-        one: Option<Id<Entity>>,
-        other: Id<Entity>,
-    ) -> Result<Option<Id<Entity>>, EntityError> {
-        let others = self.around(Some(other))?;
-        let ones = self.around(one)?;
-        Ok(ones.into_iter().find(|place| others.contains(place)))
     }
 
     // A place and all those it is in, the smallest first.

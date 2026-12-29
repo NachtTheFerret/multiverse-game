@@ -16,8 +16,10 @@ const LONGEST: u64 = 1 << 50;
 /// that was shut on the way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trip {
-    /// The place it left, if it was in one.
+    /// The place it left, if it was in one; after turning back, the door it turned from.
     pub from_id: Option<Id<Entity>>,
+    /// Whether it is going back the way it came, which then lets it through whatever it says.
+    pub back: bool,
     /// Where the traveller is going.
     pub to_id: Id<Entity>,
     /// When it left.
@@ -70,23 +72,19 @@ impl Region {
         if trip.is_some_and(|trip| now < trip.arrives) {
             return Err(EntityError::Travelling(id));
         }
-        // What waits at a shut door only turns back, by the way it came, which lets it.
-        let (from_id, way) = match trip {
+        // What waits at a shut door only turns back, by the way it came. Turning round a second
+        // time is setting out again: the way is asked.
+        let (from_id, back) = match trip {
             Some(trip) if trip.from_id != Some(to) => return Err(EntityError::Travelling(id)),
-            Some(trip) => {
-                let door = self.common(trip.from_id, trip.to_id)?;
-                let way = trip.from_id.and_then(|from| self.way(from, trip.to_id));
-                (door, way.copied())
-            }
+            Some(trip) => (Some(trip.to_id), !trip.back),
             None if located == Some(to) => return Err(EntityError::AlreadyThere(id)),
-            None => {
-                let way = located.and_then(|from| self.way(from, to));
-                (located, way.copied())
-            }
+            None => (located, false),
         };
+        let way = from_id.and_then(|from| self.way(from, to)).copied();
         self.check_within(Within::Location, id, Some(to))?;
         self.check_anchor(id, to)?;
-        if let Some(shut) = self.barred(catalog, id, from_id, to, trip.is_none())? {
+        // The door it waits at lets it out: it was never inside.
+        if let Some(shut) = self.barred(catalog, id, from_id, to, trip.is_none(), !back)? {
             return Err(EntityError::Shut(shut));
         }
         let from = self.position(id, now)?;
@@ -104,6 +102,7 @@ impl Region {
         let arrives = now.after(lasting.min(LONGEST));
         let trip = Trip {
             from_id,
+            back,
             to_id: to,
             departs: now,
             arrives,
@@ -182,7 +181,7 @@ impl Region {
             return Ok(());
         };
         if self
-            .barred(catalog, id, trip.from_id, trip.to_id, false)?
+            .barred(catalog, id, trip.from_id, trip.to_id, false, !trip.back)?
             .is_some()
         {
             return Ok(());
