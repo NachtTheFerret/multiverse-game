@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BodyView, MapView } from "#src/generated/protocol";
 
-import { MAP, placeBodies, placeTrips, placeZones } from "./map-layout";
+import { MAP, placeBodies, placeTrips, placeZones, splitAt } from "./map-layout";
 
 const body = (id: string, held: string | null, radius_km: number, turn: number): BodyView => ({
   id,
@@ -110,19 +110,49 @@ describe("placeTrips on a curved way", () => {
     expect(trip?.line[1]?.x).toBeCloseTo(up.x);
     expect(trip?.line[1]?.y).toBeCloseTo(up.y);
     expect(trip?.at.y).toBeCloseTo(up.y);
-    // The first piece of the line climbs from the start, at the right, to the top.
-    const [from, to] = [trip?.line[0], trip?.line[1]];
-    const climbs = Math.atan2((to?.y ?? 0) - (from?.y ?? 0), (to?.x ?? 0) - (from?.x ?? 0));
-    expect(trip?.heading).toBeCloseTo((climbs * 180) / Math.PI);
   });
 });
 
 describe("placeZones", () => {
   it("draws a zone in step with the circles round its body", () => {
-    const zone = { around: "sun", inner_km: 0, outer_km: 75_000_000, pace: 100, danger: 40 };
+    const zone = {
+      around: "sun",
+      inner_km: 0,
+      outer_km: 75_000_000,
+      pace: 100,
+      danger: 40,
+      rock: false,
+    };
 
     const [placed] = placeZones([zone], placeBodies(bodies));
 
     expect(placed).toMatchObject({ x: MAP.width / 2, y: MAP.height / 2, inner: 0, outer: 100 });
+  });
+});
+
+describe("placeZones round a lone body", () => {
+  it("draws a ring with a hole that can be seen", () => {
+    const zone = { around: "station", inner_km: 500_000, outer_km: 2_500_000, pace: 100 };
+    const lone = placeBodies([body("station", null, 0, 0)]);
+
+    const [ring] = placeZones([{ ...zone, danger: 4, rock: true }], lone);
+
+    expect(ring?.outer).toBe(68);
+    expect(ring?.inner).toBeCloseTo(68 * 0.45);
+  });
+});
+
+describe("splitAt", () => {
+  it("cuts the way at the traveller, on the piece it is on", () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+    ];
+
+    const [done, left] = splitAt(line, { x: 10, y: 5 });
+
+    expect(done).toEqual([...line.slice(0, 2), { x: 10, y: 5 }]);
+    expect(left).toEqual([{ x: 10, y: 5 }, line[2]]);
   });
 });

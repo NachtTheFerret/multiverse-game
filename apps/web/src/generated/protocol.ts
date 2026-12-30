@@ -686,7 +686,11 @@ pace: number,
 /**
  * The chance in percent, for a day spent in it, that harm is done.
  */
-danger: number, };
+danger: number, 
+/**
+ * Whether it is a field of rocks.
+ */
+rock: boolean, };
 
 export type ShipView = { 
 /**

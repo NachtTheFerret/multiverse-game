@@ -9,19 +9,27 @@ export const labels = {
   views: "Vue",
   systems: "Systèmes",
   system: (number: number) => `Système ${number + 1}`,
-  underWay: (name: string, percent: number) => `${name}, ${percent} %`,
-  from: (place: string) => `De : ${place}`,
-  to: (place: string) => `Vers : ${place}`,
+  underWay: (name: string, percent: number) => `${name} · ${percent} %`,
   dates: (departs: number, arrives: number) => `Départ jour ${departs}, arrivée jour ${arrives}`,
   distance: (km: number) => `${km.toLocaleString("fr-FR")} km`,
   aboard: (count: number) => `À bord : ${count} personne${count > 1 ? "s" : ""}`,
   speed: (kmh: string) => `${Number(kmh).toLocaleString("fr-FR")} km/h`,
-  atArrival: (name: string) => `${name} à l'arrivée`,
-  atRest: (name: string) => `${name}, à quai`,
-  zone: (danger: number, pace: number) => {
+  numbered: (rank: number, name: string) => `${rank} · ${name}`,
+  between: (from: string | null, to: string) => (from === null ? `Vers ${to}` : `${from} → ${to}`),
+  atQuay: (count: number) => `${count} à quai`,
+  quayOf: (name: string) => `À quai · ${name}`,
+  ships: (count: number) => `${count} vaisseau${count > 1 ? "x" : ""}`,
+  enRoute: "En route",
+  highlight: (name: string) => `Mettre en avant : ${name}`,
+  legend: "Légende",
+  legendDone: "trajet déjà fait",
+  legendLeft: "reste à parcourir",
+  legendArrival: "position de la destination à l'arrivée",
+  zone: (danger: number, pace: number, rock: boolean, ring: boolean) => {
     if (pace === 0) return "Zone infranchissable";
-    if (danger > 0) return `Zone dangereuse (${danger} % par jour)`;
-    return `Zone ralentissante (vitesse ${pace} %)`;
+    const field = rock ? (ring ? "Anneau de rochers" : "Champ de rochers") : null;
+    if (danger > 0) return field ? `${field} · ${danger} %` : `Danger ${danger} % / jour`;
+    return field ?? `Zone ralentissante (vitesse ${pace} %)`;
   },
   aboardThings: "À bord",
   nobodyUnderWay: "Personne n'est en route.",
