@@ -101,7 +101,8 @@ name = "Lune d'essai"
 profile = "Planète"
 location = "Système d'essai"
 orbit = { around = "Planète d'essai", distance = 400000, days = 28, angle = 90 }
-values = { "Dégagement de croisière" = 100000 }
+# Its open ground takes the largest ships, unlike its planet.
+values = { "Dégagement de croisière" = 100000, "Taille accueillie" = 10 }
 
 # A station that stays where it is.
 [[entity]]

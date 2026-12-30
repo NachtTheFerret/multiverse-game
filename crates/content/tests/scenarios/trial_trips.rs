@@ -67,6 +67,22 @@ fn sends_the_courier_and_the_freighter_on_their_way() {
 }
 
 #[test]
+fn does_not_send_the_freighter_to_a_planet_too_small_for_it() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/trial");
+    let mut file = content::read_folder(&folder).expect("the trial content");
+    let ship = "[[entity]]\nname = \"hauler\"\nprofile = \"Cargo\"\nlocation = \"Lune d'essai\"\ngoing = \"Planète d'essai\"\n";
+    file.append(parse(ship).expect("well written"));
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    let hauler = region
+        .entities()
+        .find(|entity| entity.name.as_deref() == Some("hauler"))
+        .expect("the hauler");
+    assert!(region.trip(hauler.id).is_none());
+}
+
+#[test]
 fn takes_years_and_not_days_to_give_a_visitor_the_garrison_spirit() {
     let (catalog, mut world) = trial();
     let spirit = catalog.properties().find(|p| p.name == "Esprit militaire");
@@ -96,4 +112,18 @@ fn takes_years_and_not_days_to_give_a_visitor_the_garrison_spirit() {
 
     assert!(after_days < 10, "{after_days} after three days");
     assert!(after_years > 40, "{after_years} after three years");
+}
+
+#[test]
+fn notes_the_arrival_of_the_trial_ships() {
+    let (catalog, mut world) = trial();
+    for _ in 0..30 {
+        world.pass_day(&catalog).expect("a sound world");
+    }
+    let region = world.region(RegionId::default()).expect("a region");
+    let noted = region
+        .facts()
+        .filter_map(|fact| catalog.profile(fact.act_profile_id))
+        .any(|act| act.name == "Arrivée");
+    assert!(noted);
 }
