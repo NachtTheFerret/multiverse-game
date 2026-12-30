@@ -41,6 +41,14 @@ jobs:
           git fetch --depth=1 origin "$BASE"
           git worktree add /tmp/base FETCH_HEAD
           just compare /tmp/base/content/trial content/trial
+      # A day of the lab must not get slower than on the base, timed on this same runner.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          git worktree add /tmp/before FETCH_HEAD
+          scripts/check-day-time.sh /tmp/before
       - if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:

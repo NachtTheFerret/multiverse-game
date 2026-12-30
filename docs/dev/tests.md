@@ -33,6 +33,11 @@ Write a new entity at the end of `world.toml`, or the two sides draw their chanc
 On each pull request, CI compares the trial content of the base with that of the branch over ten
 years and keeps the report as the `comparison` file of the run. A missed objective fails nothing.
 
+On each pull request, CI also times a day of the lab (`lab day`, 5,000 people) on the base and on
+the branch, and fails when the branch is more than 15 % slower
+(`scripts/check-day-time.sh <folder of the base>` does the same here). A change that must cost more
+raises the limit in that script and says why.
+
 Each folder of content has its own `objectives.toml`, which is not content: the loader leaves it
 out. It holds `[[objective]]` tables, each with a `name` shown in the report and a `measure` with its
 bound. An act, a property or an entity it names that the content does not have is refused.
