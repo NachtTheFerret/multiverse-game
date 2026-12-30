@@ -381,3 +381,20 @@ async fn reads_rules_written_before_pushes_could_wear(pool: PgPool) {
 
     assert_eq!(load_catalog(&pool).await.expect("stored"), before);
 }
+
+#[sqlx::test(migrations = false)]
+async fn keeps_the_rooms_of_a_profile(pool: PgPool) {
+    migrate(&pool).await.expect("a new database");
+    let file = trial_with(
+        "[[profile_type]]\nname = \"essai\"\nproperties = []\n\
+         [[profile]]\nname = \"essai lieu\"\ntype = \"essai\"\n\
+         [[profile]]\nname = \"essai vaisseau\"\ntype = \"essai\"\nparent = \"essai lieu\"\n\
+         rooms = [{ name = \"soute\", profile = \"essai lieu\" }]\n",
+    );
+    import(&pool, &file, false, None).await.expect("imported");
+
+    let stored = load_catalog(&pool).await.expect("a sound catalogue");
+
+    let written = content::compile::compile(&file, &mut Default::default());
+    assert_eq!(stored, written.expect("a sound catalogue"));
+}

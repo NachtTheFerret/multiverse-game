@@ -53,6 +53,10 @@ pub(crate) fn place(
         if !written.insert(entry.name.as_str()) {
             return Err(ContentError::TwiceEntity(entry.name.clone()));
         }
+        // That mark is how a room is named.
+        if entry.name.contains(" / ") {
+            return Err(ContentError::RoomName(entry.name.clone()));
+        }
         if ids.contains_key(&entry.name) {
             continue;
         }
@@ -61,6 +65,10 @@ pub(crate) fn place(
         let created = draft.create(catalog, Some(entry.name.clone()), profile.id, now);
         let id = created.map_err(|source| refused(entry, source))?;
         ids.insert(entry.name.clone(), id);
+        // Its places are named after it, so that the files can put someone in one.
+        for (room, inside) in draft.born_inside(id) {
+            ids.insert(room, inside);
+        }
         new.push((entry, id));
     }
     let find = |entry: &EntityEntry, name: &Option<String>| {
@@ -79,7 +87,7 @@ pub(crate) fn place(
             .set_home(id, home)
             .map_err(|source| refused(entry, source))?;
         draft
-            .set_location(id, place)
+            .enter(catalog, id, place)
             .map_err(|source| refused(entry, source))?;
         for added in &entry.profiles {
             let row = catalog.profiles().find(|row| row.name == added.name);

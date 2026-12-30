@@ -147,6 +147,8 @@ impl Region {
             return Err(EntityError::Ended(id));
         }
         let located = entity.located_in_id;
+        // Set out for what is no place, one heads for its first room, and its access counts.
+        let to = self.room(catalog, id, to)?;
         let trip = self.trips.get(&id).cloned();
         if trip.as_ref().is_some_and(|trip| now < trip.arrives) {
             return Err(EntityError::Travelling(id));

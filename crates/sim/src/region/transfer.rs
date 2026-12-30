@@ -130,6 +130,7 @@ impl Region {
     // Puts in what another region let go, its traveller at `gate`.
     pub(crate) fn put_in(
         &mut self,
+        catalog: &Catalog,
         load: Region,
         traveller: Id<Entity>,
         gate: Id<Entity>,
@@ -184,7 +185,10 @@ impl Region {
         self.access.extend(access);
         self.ways.extend(ways);
         self.zones.extend(zones);
-        self.entity_mut(traveller)?.located_in_id = Some(gate);
+        // A gate that is a ship takes who arrives into its first room. With none, it takes it in
+        // all the same: it has crossed, and is nowhere else.
+        let at = self.room(catalog, traveller, gate).unwrap_or(gate);
+        self.entity_mut(traveller)?.located_in_id = Some(at);
         self.break_home_loops();
         self.saved = false;
         Ok(())

@@ -324,7 +324,7 @@ impl World {
             let harm = Self::harm(catalog, &voyage, id, seed);
             let aboard: Vec<_> = voyage.load.entities().map(|entity| entity.id).collect();
             let region = self.region_mut(voyage.to.region);
-            region.put_in(voyage.load, id, voyage.to.place)?;
+            region.put_in(catalog, voyage.load, id, voyage.to.place)?;
             if let Some(effect) = harm {
                 for entity in aboard {
                     region.add_effect(catalog, entity, effect, now)?;

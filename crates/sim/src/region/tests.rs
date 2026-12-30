@@ -37,6 +37,7 @@ fn profile(
         ..PropertyRule::default()
     };
     Profile {
+        rooms: Vec::new(),
         id: id(counter),
         name: format!("profile {counter}"),
         type_id: id(1),

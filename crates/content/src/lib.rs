@@ -86,6 +86,9 @@ pub enum ContentError {
     /// Two entities of the files share a name.
     #[error("entity `{0}` is written twice")]
     TwiceEntity(String),
+    /// An entity of the files takes a name that only a room has.
+    #[error("entity `{0}`: ` / ` is kept for the names of rooms")]
+    RoomName(String),
     /// The world refused an entity.
     #[error("entity `{name}`: {source}")]
     Entity {

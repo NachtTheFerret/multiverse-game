@@ -44,6 +44,7 @@ fn property(counter: u64, kind: PropertyKind) -> Property {
 
 fn profile(counter: u64, trigger_id: Option<Id<Trigger>>) -> Profile {
     Profile {
+        rooms: Vec::new(),
         id: id(counter),
         name: format!("profile {counter}"),
         type_id: id(1),
@@ -63,6 +64,7 @@ fn rules() -> Rules {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        place_tag_id: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,

@@ -13,7 +13,7 @@ place one is in: who is around, how much is caught from them, and what the place
 The record covers the whole step; its parts arrive one by one (issue 158). Nesting and contact
 come first.
 
-- A place is an entity; places nest through where each one is. A vehicle is a place too.
+- A place is an entity; places nest through where each one is. A vehicle holds places (see below).
 - Contacts are those at the same place, the smallest one. A link between contacts may name a
   number of that place which multiplies its push, so each type of place says how much people
   influence each other there, link by link.
@@ -29,7 +29,7 @@ come first.
 flowchart TB
   subgraph places["Places are nested entities"]
     system["System"] --> planet["Planet (orbits)"] --> city["City"] --> district["District"] --> room["Building, room"]
-    system --> ship["Ship: a vehicle is a place"]
+    system --> ship["Ship: holds places"]
     system --> station["Station: orbits or stays"]
   end
   access["Access of each way and place: open, closed or reserved"] --> leave{"On leaving: may it pass?"}
@@ -264,3 +264,23 @@ ferries for who has none come later.
 Content writes systems, passages, means, transit and gate owners. A system is numbered by its
 place in the list, so new ones go last. Importing adds what is missing and takes nothing away; the places of the systems, the means and
 `[transit]` are written over. Its limits are issue #202.
+
+## Ships hold places
+
+Approved by the owner on 2026-12-30.
+
+```mermaid
+flowchart LR
+  ship["Ship (not a place)"] --> cockpit["Cockpit (place)"]
+  ship --> hold["Hold (place)"]
+  cockpit --> captain["Captain"]
+  hold --> crates["Crates"]
+```
+
+- A profile writes the rooms born with what takes it; "place" is a tag that content names.
+- One is put only in a place. Who boards without saying where is in the first room.
+- Contact, effects and life aboard go room by room.
+- A profile without rooms has those of its parent; a room holds no room.
+- What is itself a place may be held by anything.
+- Rooms count in the load of a means, as all that is inside does.
+- Docking limits for large ships come next (#204). A ship serving as a gate is issue #206.

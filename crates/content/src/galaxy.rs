@@ -45,7 +45,7 @@ pub fn populate_world(
         .chain([RegionId::default()])
         .collect();
     for region in regions {
-        let here = |name: &str| homes.get(name).copied().unwrap_or_default() == region;
+        let here = |name: &str| region_of(&homes, name) == region;
         let held = draft.region(region).map(|held| {
             let names = held.all_entities().filter_map(|e| e.name.clone());
             names.collect::<BTreeSet<_>>()
@@ -89,7 +89,7 @@ pub fn populate_world(
         }
     }
     let gate = |draft: &World, by: &str, name: &str| {
-        let region = homes.get(name).copied().unwrap_or_default();
+        let region = region_of(&homes, name);
         let found = draft.region(region).and_then(|here| {
             let mut all = here.all_entities();
             all.find(|entity| entity.name.as_deref() == Some(name))
@@ -174,6 +174,18 @@ pub fn populate_world(
     Ok(changed)
 }
 
+// What holds a room, which is named after it.
+fn holder_of(name: &str) -> Option<&str> {
+    name.rsplit_once(" / ").map(|(holder, _)| holder)
+}
+
+// The system of an entity of the files, or of a room of one.
+fn region_of(homes: &BTreeMap<&str, RegionId>, name: &str) -> RegionId {
+    let found = homes.get(name);
+    let found = found.or_else(|| homes.get(holder_of(name)?));
+    found.copied().unwrap_or_default()
+}
+
 // What names one thing is written once.
 fn once(file: &File) -> Result<(), ContentError> {
     let mut seen = BTreeSet::new();
@@ -234,7 +246,11 @@ fn homes<'a>(
             }
             let around = current.orbit.as_ref().map(|orbit| &orbit.around);
             let holder = current.location.as_ref().or(around);
-            next = holder.and_then(|name| entries.get(name.as_str()).copied());
+            // A room is named after what holds it.
+            next = holder.and_then(|name| {
+                let owner = || entries.get(holder_of(name)?);
+                entries.get(name.as_str()).or_else(owner).copied()
+            });
         }
     }
     Ok(homes)

@@ -9,6 +9,7 @@ mod groups_life;
 mod habit;
 mod past;
 mod risk;
+mod rooms;
 mod settings;
 mod speed;
 mod step_1;

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use sim::catalog::records::{
     Effect, Handling, Link, Mode, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
-    ProfileType, Property, PropertyRule, Rules, Tag, Trigger, Wear,
+    ProfileType, Property, PropertyRule, Room, Rules, Tag, Trigger, Wear,
 };
 use sim::catalog::{Catalog, Rows};
 use sim::id::{Id, RegionId};
@@ -278,6 +278,11 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
         accepted_risk: entry.accepted_risk,
         days_per_year: entry.days_per_year,
         speed_property_id: number(&entry.speed)?,
+        place_tag_id: entry
+            .place
+            .as_ref()
+            .map(|tag| book.tags.find("rules", "tag", tag))
+            .transpose()?,
         handling: Handling {
             acceleration: number(&entry.acceleration)?,
             front_braking: number(&entry.front_braking)?,
@@ -413,6 +418,16 @@ pub fn compile(file: &File, book: &mut IdBook) -> Result<Catalog, ContentError> 
                 .collect::<Result<_, _>>()?,
             aims: entry.aims,
             kept: entry.kept,
+            rooms: entry
+                .rooms
+                .iter()
+                .map(|room| {
+                    Ok::<_, ContentError>(Room {
+                        name: room.name.clone(),
+                        profile_id: book.profiles.find(name, "profile", &room.profile)?,
+                    })
+                })
+                .collect::<Result<_, _>>()?,
             trigger_id: entry
                 .trigger
                 .as_ref()

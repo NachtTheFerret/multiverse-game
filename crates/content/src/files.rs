@@ -222,6 +222,19 @@ pub struct ProfileEntry {
     /// For an act: whether each of its facts is kept for ever.
     #[serde(default)]
     pub kept: bool,
+    /// The places born inside whoever is born from it.
+    #[serde(default)]
+    pub rooms: Vec<RoomEntry>,
+}
+
+/// A place inside what a profile gives birth to.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomEntry {
+    /// Its name within its holder.
+    pub name: String,
+    /// The name of the profile it is born from.
+    pub profile: String,
 }
 
 /// An effect. Amounts are whole points and whole percents, by property name.
@@ -542,6 +555,8 @@ pub struct ModeEntry {
 pub struct RulesEntry {
     /// The name of the number that says how fast something travels, in kilometres an hour.
     pub speed: Option<String>,
+    /// The name of the tag of a place: one is put only in what has it.
+    pub place: Option<String>,
     /// The name of the number that says how fast it speeds up, in metres a second each second.
     /// Without it, it is at its speed at once.
     pub acceleration: Option<String>,
