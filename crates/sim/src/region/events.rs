@@ -265,7 +265,7 @@ impl Region {
 
     // The fact a group's act adds to: the same act, at the same place and against the same,
     // in the same stretch of days.
-    fn tallied(&self, catalog: &Catalog, seen: &Fact) -> Option<Fact> {
+    pub(super) fn tallied(&self, catalog: &Catalog, seen: &Fact) -> Option<Fact> {
         seen.members?;
         let days = u64::from(catalog.rules()?.tally_days);
         let from = seen.at.seconds() / SECONDS_PER_DAY / days * days * SECONDS_PER_DAY;

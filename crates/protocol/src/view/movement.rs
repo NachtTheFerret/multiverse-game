@@ -413,14 +413,10 @@ fn newest(
     actor: Option<Id<Entity>>,
     most: usize,
 ) -> Vec<FactView> {
-    let mut latest: Vec<_> = region
-        .facts()
-        .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
-        .collect();
-    // What landed here from another system is not in the order of the identifiers.
-    latest.sort_by_key(|fact| std::cmp::Reverse((fact.at, fact.id)));
-    latest
+    region
+        .facts_newest_first()
         .into_iter()
+        .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
         .take(most)
         .filter_map(|fact| {
             let act = catalog.profile(fact.act_profile_id)?;

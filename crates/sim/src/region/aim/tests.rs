@@ -4,6 +4,7 @@ use crate::catalog::records::{
     Carrier, Effect, Modifier, Profile, ProfileType, Property, Reach, Rules, TagMode,
 };
 use crate::id::RegionId;
+use crate::region::entity::Fact;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -182,4 +183,33 @@ fn does_not_make_one_a_resident_of_where_their_ship_stands() {
     let on_sailor = region.effects(&catalog, sailor).expect("known");
 
     assert!(on_sailor.is_empty());
+}
+
+#[test]
+fn reads_dates_and_not_identifiers_once_facts_have_landed() {
+    let catalog = catalog();
+    let far = RegionId::new(1).expect("a small region");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let day = |day| GameTime::START.after(day * crate::time::SECONDS_PER_DAY);
+    let fact = |id, days| Fact {
+        id,
+        act_profile_id: self::id(1),
+        actor_id: self::id(2),
+        place_id: None,
+        at: day(days),
+        cause_id: None,
+        aim: None,
+        members: Some(3),
+    };
+    // Done here today, and another landed from a system of a higher number, long done.
+    let ours = fact(id(1), 400);
+    let landed = fact(Id::new(far, 1), 10);
+    region.created = 1;
+    region.facts.insert(ours.id, ours);
+    region.facts.insert(landed.id, landed);
+
+    let seen = fact(id(2), 400);
+
+    assert_eq!(region.tallied(&catalog, &seen), Some(ours));
+    assert_eq!(region.facts_newest_first(), [&ours, &landed]);
 }

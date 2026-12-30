@@ -491,6 +491,14 @@ impl Region {
         self.facts.values()
     }
 
+    /// The same facts by date, the newest first: what landed from another system is not in the
+    /// order of the identifiers.
+    pub fn facts_newest_first(&self) -> Vec<&Fact> {
+        let mut facts: Vec<_> = self.facts.values().collect();
+        facts.sort_by_key(|fact| std::cmp::Reverse((fact.at, fact.id)));
+        facts
+    }
+
     /// Adds or removes a tag on one entity, over what its profiles say.
     pub fn set_tag(
         &mut self,
