@@ -19,8 +19,8 @@ use crate::value::Value;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Mover {
     pub(super) actor_id: Id<Entity>,
-    at: GameTime,
-    up: bool,
+    pub(super) at: GameTime,
+    pub(super) up: bool,
 }
 
 // The strongest push so far: its strength and link, then whom it names.

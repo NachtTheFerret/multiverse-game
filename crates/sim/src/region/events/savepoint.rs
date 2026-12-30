@@ -114,3 +114,6 @@ fn put_back<K: Ord + Clone, V>(
     }
     table.extend(rows);
 }
+
+#[cfg(test)]
+mod tests;

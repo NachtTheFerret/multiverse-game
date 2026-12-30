@@ -1,6 +1,6 @@
 use super::*;
 use crate::catalog::Rows;
-use crate::catalog::records::{Carrier, Effect, Profile, ProfileType, Property};
+use crate::catalog::records::{Carrier, Effect, Modifier, Profile, ProfileType, Property};
 use crate::id::RegionId;
 use crate::region::entity::Fact;
 
@@ -245,12 +245,12 @@ fn raises_a_risk_as_a_value_falls_when_it_ends_below_where_it_starts() {
 }
 
 // An act whose effect writes on its actor, then asks for what the actor does not have.
-fn failing_halfway() -> (Catalog, Region) {
+fn failing_halfway(lasting: Vec<Modifier>) -> (Catalog, Region) {
     let tag = |counter, name: &str| crate::catalog::records::Tag {
         id: id(counter),
         name: name.to_owned(),
     };
-    let effect = |counter, actions| Effect {
+    let effect = |counter, modifiers, actions| Effect {
         id: id(counter),
         name: format!("effect {counter}"),
         exclusive_family: None,
@@ -258,7 +258,7 @@ fn failing_halfway() -> (Catalog, Region) {
         duration: None,
         tag_mode: Default::default(),
         tags: Default::default(),
-        modifiers: Vec::new(),
+        modifiers,
         actions,
         reach: Default::default(),
     };
@@ -320,7 +320,10 @@ fn failing_halfway() -> (Catalog, Region) {
             name: "any".to_owned(),
             properties: Default::default(),
         }],
-        effects: vec![effect(1, actions), effect(2, Vec::new())],
+        effects: vec![
+            effect(1, lasting, actions),
+            effect(2, Vec::new(), Vec::new()),
+        ],
         profiles: vec![
             profile(1, None, &[]),
             profile(2, Some(id(1)), &[1]),
@@ -339,7 +342,19 @@ fn failing_halfway() -> (Catalog, Region) {
 
 #[test]
 fn leaves_nothing_of_an_effect_that_fails_halfway() {
-    let (catalog, mut region) = failing_halfway();
+    check_nothing_is_left(Vec::new());
+}
+
+#[test]
+fn takes_back_the_lasting_part_of_an_effect_that_fails_halfway() {
+    check_nothing_is_left(vec![Modifier::Add {
+        property: id(1),
+        amount: Value::from_thousandths(1_000),
+    }]);
+}
+
+fn check_nothing_is_left(lasting: Vec<Modifier>) {
+    let (catalog, mut region) = failing_halfway(lasting);
     region
         .watch(&catalog, GameTime::START, 1)
         .expect("a sound region");
