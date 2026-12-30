@@ -127,3 +127,22 @@ fn notes_the_arrival_of_the_trial_ships() {
         .any(|act| act.name == "Arrivée");
     assert!(noted);
 }
+
+#[test]
+fn drops_the_shuttle_out_of_cruise_to_cross_the_rocks_and_not_the_courier() {
+    let (_, world) = trial();
+    let region = world.region(RegionId::default()).expect("a region");
+    // The longest a ship spends at ordinary speed in one go, in hours of the game.
+    let slow = |name: &str| {
+        let ship = region.entities().find(|e| e.name.as_deref() == Some(name));
+        let trip = region.trip(ship.expect("written").id).expect("under way");
+        let ordinary = trip.stages.iter().filter(|stage| stage.danger == 1);
+        ordinary
+            .map(|stage| stage.seconds / 3_600)
+            .max()
+            .unwrap_or(0)
+    };
+
+    assert!(slow("Navette d'essai") >= 8, "{}", slow("Navette d'essai"));
+    assert!(slow("Courrier d'essai") < 8, "{}", slow("Courrier d'essai"));
+}

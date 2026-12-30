@@ -139,6 +139,18 @@ pace = 100
 danger = 40
 effect = "Brûlure solaire"
 
+# Rocks all round the station, which keeps a clear space: every ship that comes or goes crosses
+# them.
+[[zone]]
+around = "Station d'essai"
+inner = 500000
+outer = 2500000
+pace = 100
+danger = 4
+rock = 4
+damage = 10
+effect = "Secousse"
+
 # A road joins the two districts.
 [[way]]
 between = ["Quartier d'essai", "Quartier du temple"]
