@@ -1787,6 +1787,7 @@ fn crosses_the_void_in_the_quickest_of_its_modes() {
             speed: id(FAST),
             handling: Default::default(),
             clear_of: None,
+            lowers_shields: false,
             danger: 1,
         }],
     ]
@@ -1823,6 +1824,7 @@ fn drifts_in_its_quickest_mode_after_being_thrown_out() {
             speed: id(FAST),
             handling: Default::default(),
             clear_of: None,
+            lowers_shields: false,
             danger: 1,
         }],
     ]

@@ -182,13 +182,14 @@ impl Region {
     }
 
     // Every zone of the region, eased by what the ship has against it, in a mode that
-    // multiplies their danger. Ordered to cross, only what lets no one through turns it aside.
+    // multiplies their danger. Ordered to cross, only what lets no one through turns it aside,
+    // and shocks a mode would take with its shield down: those it crosses out of that mode.
     pub(super) fn met(
         &self,
         catalog: &Catalog,
         ship: Id<Entity>,
         cross: bool,
-        times: u8,
+        (times, down): (u8, bool),
         now: GameTime,
     ) -> Result<Vec<Met>, EntityError> {
         let accepted = self.accepted_risk(catalog, ship)?;
@@ -210,7 +211,7 @@ impl Region {
                     .saturating_mul(u64::from(times));
                 let mut feared = risked > u64::from(accepted) * u64::from(PERCENT);
                 // Nor is a zone feared whose shocks, all the way through, the shield is expected to take.
-                if feared && zone.damage > 0 {
+                if feared && zone.damage > 0 && !down {
                     let left = match shield {
                         Some(left) => left,
                         None => *shield.insert(self.shield_left(catalog, ship, now)?),
@@ -223,7 +224,8 @@ impl Region {
                     feared = shocks > left.saturating_mul(10)
                         || shocks.saturating_mul(days) > had.saturating_mul(10);
                 }
-                let blocks = pace == 0 || (!cross && feared);
+                let bare = down && zone.damage > 0;
+                let blocks = pace == 0 || (feared && (!cross || bare));
                 // What neither stops nor slows the ship changes nothing of its path.
                 if !blocks && pace == PERCENT {
                     continue;
@@ -246,7 +248,7 @@ impl Region {
         &self,
         ordinary: &[Met],
         mode: &[Met],
-        at: GameTime,
+        (at, lead): (GameTime, u64),
     ) -> Result<Vec<(Position, [u64; 2])>, EntityError> {
         let barred = |met: &Met| {
             let same = |other: &&Met| other.centre == met.centre && other.zone == met.zone;
@@ -255,7 +257,9 @@ impl Region {
         let mut discs = Vec::new();
         for met in mode.iter().filter(|met| met.blocks && !barred(met)) {
             if met.zone.is_there(at) {
-                let bounds = [met.zone.inner, met.zone.outer];
+                let lead = if met.zone.damage > 0 { lead } else { 0 };
+                let inner = met.zone.inner.saturating_sub(lead);
+                let bounds = [inner, met.zone.outer.saturating_add(lead)];
                 discs.push((self.middle(met, at)?, bounds));
             }
         }

@@ -183,6 +183,23 @@ min = 0
 max = 1000
 speed = 1000
 
+# The seconds a shield takes to come up, and whether it stays up at cruise speed.
+[[property]]
+name = "Levée du bouclier"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000000
+speed = 1000000
+
+[[property]]
+name = "Bouclier en croisière"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 100
+speed = 100
+
 # A city's warlike spirit rubbing off, very slowly, on whoever stays there, visitors included.
 [[property]]
 name = "Esprit militaire"
@@ -194,7 +211,7 @@ speed = 1
 
 [[profile_type]]
 name = "vaisseau"
-properties = ["Contact", "Vitesse", "Croisière", "Taille", "Risque accepté", "Coque", "Bouclier", "Recharge du bouclier"]
+properties = ["Contact", "Vitesse", "Croisière", "Taille", "Risque accepté", "Coque", "Bouclier", "Recharge du bouclier", "Levée du bouclier", "Bouclier en croisière"]
 
 [[profile_type]]
 name = "lieu"
@@ -271,21 +288,21 @@ values = { "Contact" = { base = 100 } }
 name = "Navette"
 type = "vaisseau"
 parent = "Vaisseau"
-values = { "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 }, "Taille" = { base = 2 }, "Coque" = { base = 100 }, "Bouclier" = { base = 1 }, "Recharge du bouclier" = { base = 1 } }
+values = { "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 }, "Taille" = { base = 2 }, "Coque" = { base = 100 }, "Bouclier" = { base = 1 }, "Recharge du bouclier" = { base = 1 }, "Levée du bouclier" = { base = 7200 } }
 
 # A small, quick courier whose captain takes risks.
 [[profile]]
 name = "Courrier"
 type = "vaisseau"
 parent = "Vaisseau"
-values = { "Vitesse" = { base = 300000 }, "Croisière" = { base = 7000000 }, "Taille" = { base = 1 }, "Coque" = { base = 100 }, "Bouclier" = { base = 5 }, "Recharge du bouclier" = { base = 5 }, "Risque accepté" = { base = 20 } }
+values = { "Vitesse" = { base = 300000 }, "Croisière" = { base = 7000000 }, "Taille" = { base = 1 }, "Coque" = { base = 100 }, "Bouclier" = { base = 5 }, "Recharge du bouclier" = { base = 5 }, "Levée du bouclier" = { base = 3600 }, "Bouclier en croisière" = { base = 1 }, "Risque accepté" = { base = 20 } }
 
 # A large, slow freighter whose captain takes none it can avoid.
 [[profile]]
 name = "Cargo"
 type = "vaisseau"
 parent = "Vaisseau"
-values = { "Vitesse" = { base = 100000 }, "Croisière" = { base = 2500000 }, "Taille" = { base = 8 }, "Coque" = { base = 100 }, "Bouclier" = { base = 30 }, "Recharge du bouclier" = { base = 30 }, "Risque accepté" = { base = 2 } }
+values = { "Vitesse" = { base = 100000 }, "Croisière" = { base = 2500000 }, "Taille" = { base = 8 }, "Coque" = { base = 100 }, "Bouclier" = { base = 30 }, "Recharge du bouclier" = { base = 30 }, "Levée du bouclier" = { base = 21600 }, "Risque accepté" = { base = 2 } }
 
 # What is noted of those who travel. Nothing triggers these: the trip does.
 [[profile]]
@@ -466,8 +483,8 @@ percent = { "Agilité" = 10 }
 
 [rules]
 speed = "Vitesse"
-# Rocks are five times as risky at cruise speed.
-modes = [{ speed = "Croisière", clear_of = "Dégagement de croisière", danger = 5 }]
+# Rocks are five times as risky at cruise speed, and shields are down there, but for special ones.
+modes = [{ speed = "Croisière", clear_of = "Dégagement de croisière", danger = 5, lowers_shields = true }]
 levels = [16, 46, 71, 89]
 resistance = 125
 reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
@@ -475,7 +492,7 @@ max_intensity = 4
 max_sensitivity = 2
 # Each captain keeps their own room off a zone and bows their way to their own side.
 risk = "Risque accepté"
-protection = { hull = "Coque", shield = "Bouclier", recharge = "Recharge du bouclier" }
+protection = { hull = "Coque", shield = "Bouclier", recharge = "Recharge du bouclier", raise = "Levée du bouclier", kept = "Bouclier en croisière" }
 docking = { size = "Taille", largest = "Taille accueillie" }
 trip_acts = { arrived = "Arrivée", no_way = "Route introuvable", shut = "Accès refusé", harmed = "Avarie" }
 ways = { margin = [10, 70], margin_per_size = 5, bulge = 14, skew = 90, side = 15, sweep = [900, 4000] }

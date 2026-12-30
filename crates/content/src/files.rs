@@ -247,6 +247,10 @@ pub struct ProtectionEntry {
     pub shield: Option<String>,
     /// The points its shield gets back in a day.
     pub recharge: Option<String>,
+    /// The seconds of game time its shield takes to come up again.
+    pub raise: Option<String>,
+    /// Above zero, its shield stays up in the modes that lower shields.
+    pub kept: Option<String>,
 }
 
 /// How captains draw their ways.
@@ -636,6 +640,9 @@ pub struct ModeEntry {
     pub clear_of: Option<String>,
     /// What the danger of zones is multiplied by in it; 1 without it.
     pub danger: Option<u8>,
+    /// Whether shields are down in it.
+    #[serde(default)]
+    pub lowers_shields: bool,
 }
 
 /// The settings of the whole world, in whole points.

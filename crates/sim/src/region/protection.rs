@@ -65,22 +65,45 @@ impl Region {
         Ok(most.saturating_sub(damage.spent(recharge, at)))
     }
 
-    // A shock of so many thousandths. Says whether any of it got past the shield.
+    // Whether it has a shield that the modes lowering shields do lower.
+    pub(super) fn drops_shield(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+    ) -> Result<bool, EntityError> {
+        let protection = protection(catalog);
+        let most = self.thousandths(catalog, id, protection.shield_property_id)?;
+        Ok(most > 0 && self.thousandths(catalog, id, protection.kept_property_id)? == 0)
+    }
+
+    // The seconds its shield takes to come up.
+    pub(super) fn raise_seconds(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+    ) -> Result<u64, EntityError> {
+        let raise = protection(catalog).raise_property_id;
+        Ok(self.thousandths(catalog, id, raise)? / 1_000)
+    }
+
+    // A shock of so many thousandths, on a shield that is up or not. Says whether any of it got past the shield.
     pub(super) fn shock(
         &mut self,
         catalog: &Catalog,
         id: Id<Entity>,
         amount: u64,
+        up: bool,
         now: GameTime,
     ) -> Result<bool, EntityError> {
         let protection = protection(catalog);
         let shield = self.shield_left(catalog, id, now)?;
         let most = self.thousandths(catalog, id, protection.shield_property_id)?;
         let hull = self.thousandths(catalog, id, protection.hull_property_id)?;
-        let taken = shield.min(amount);
+        // Down, it takes nothing and keeps its charge.
+        let taken = if up { shield.min(amount) } else { 0 };
         let past = amount - taken;
         // With no shield left to take it, even a shock of nothing gets through.
-        let through = past > 0 || shield == 0;
+        let through = past > 0 || shield == 0 || !up;
         // A ship with neither keeps nothing.
         if most == 0 && hull == 0 {
             return Ok(through);
@@ -126,10 +149,12 @@ fn protection(catalog: &Catalog) -> Protection {
 }
 
 // The properties of a protection, for who has to check them.
-pub(crate) fn properties(protection: Protection) -> [Option<Id<Property>>; 3] {
+pub(crate) fn properties(protection: Protection) -> [Option<Id<Property>>; 5] {
     [
         protection.hull_property_id,
         protection.shield_property_id,
         protection.recharge_property_id,
+        protection.raise_property_id,
+        protection.kept_property_id,
     ]
 }

@@ -27,9 +27,16 @@ flowchart LR
 ## Choices made with it
 
 - A shock the shield takes whole puts no effect and notes no harm.
+- Shields are down in cruise, but for special ones, and take time to come up (both asked by the
+  owner). The mode says it lowers them, the ship how long raising takes and whether its own stay up.
+  The charge is left as it was and keeps filling back, until the owner says otherwise.
+- A captain counts no shield in a mode that lowers it, and leaves it so much earlier as the shield
+  takes to come up, before a zone with shocks, also when bound for a place inside one. Ordered to
+  cross, a ship still leaves the mode to cross with its shield up.
 - A broken ship stays broken until repairs exist; moving it by hand takes it from where it stopped.
 
 ## Left for later
 
+What the charge becomes in cruise, asked to the owner, and the raise time of a trip begun anew (#261).
 Repair, rescue and towing; energy and modules; weapons using the same shocks; showing hull and
 shield on screen.

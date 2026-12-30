@@ -90,7 +90,7 @@ fn leaves_out_a_zone_that_neither_stops_nor_slows() {
     let catalog = Catalog::new(crate::catalog::Rows::default()).expect("an empty catalogue");
 
     let met = region
-        .met(&catalog, ship, false, 1, GameTime::START)
+        .met(&catalog, ship, false, (1, false), GameTime::START)
         .expect("zones read");
 
     assert_eq!(met.len(), 1);

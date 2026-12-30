@@ -163,6 +163,13 @@ fn shield_cases() -> Vec<Case> {
     let shocked = [HARM, "damage = 5\n"].concat();
     let harmed = [DOCK, NOTED, &shocked].concat();
     let docked = [&near, NOTED, &shocked].concat();
+    // A port whose clearing starts a kilometre from where the boat leaves, and a long lag.
+    let swift = DOCK.replace("pace = { base = 1 }", "pace = { base = 50 }");
+    let short = near
+        .replace("values = { will = 5 }", "values = { will = 999 }")
+        .replace("[[profile_type]]", "[[property]]\nname = \"lag\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 10000000\nspeed = 1\n[[profile_type]]")
+        .replace("properties = [\"will\", \"pace\"]", "properties = [\"will\", \"pace\", \"lag\"]")
+        .replace("pace = { base = 1 } }", "pace = { base = 50 }, lag = { base = 1000000 } }");
     let set = |table, field, rows: &str, also, from, to| Case {
         also,
         ..case(table, field, rows, from, to)
@@ -200,6 +207,24 @@ fn shield_cases() -> Vec<Case> {
             &docked,
             "\naccepted_risk = 100\ntrip_acts = { arrived = \"landed\" }\nprotection = { hull = \"will\" }",
             "hull = \"will\"",
+            "",
+        ),
+        // Cruising with its shield down, unless it is one that stays up.
+        set(
+            "protection",
+            "kept",
+            &[&swift, NOTED, &shocked].concat(),
+            "\naccepted_risk = 100\nmodes = [{ speed = \"pace\", lowers_shields = true }]\ntrip_acts = { harmed = \"landed\" }\nprotection = { shield = \"will\", kept = \"will\" }",
+            ", kept = \"will\"",
+            "",
+        ),
+        // Out of cruise just after leaving, it flies the rest while its shield comes up.
+        set(
+            "protection",
+            "raise",
+            &[&short, NOTED, &shocked].concat(),
+            "\naccepted_risk = 100\nmodes = [{ speed = \"pace\", lowers_shields = true, clear_of = \"will\" }]\ntrip_acts = { harmed = \"landed\" }\nprotection = { shield = \"will\", raise = \"lag\" }",
+            ", raise = \"lag\"",
             "",
         ),
         set(
@@ -1068,6 +1093,8 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("entity", "values"),
     ("profiles", "name"),
     ("profiles", "degree"),
+    // Whether it flies a mode with its shield up was settled when it left.
+    ("protection", "kept"),
     ("zone", "damage"),
     ("rules", "ways"),
     ("ways", "margin"),

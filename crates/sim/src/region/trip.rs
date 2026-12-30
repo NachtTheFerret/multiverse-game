@@ -80,6 +80,22 @@ impl Trip {
         under.map_or(1, |stage| stage.danger)
     }
 
+    // The seconds between two dates during which its shield is not up: in the stages that lower
+    // it, and for the time it then takes to come up.
+    pub(super) fn down_within(&self, [from, to]: [GameTime; 2], raise: u64) -> u64 {
+        // Counted once where the time to come up runs into the next stage.
+        let mut counted = from.seconds();
+        let mut down = 0;
+        for stage in self.stages.iter().filter(|stage| stage.lowered) {
+            let start = self.departs.after(stage.after).seconds();
+            let end = start.saturating_add(stage.seconds).saturating_add(raise);
+            let (start, end) = (start.max(counted), end.min(to.seconds()));
+            down += end.saturating_sub(start);
+            counted = counted.max(end);
+        }
+        down
+    }
+
     pub(super) fn position(&self, at: GameTime) -> Position {
         let gone = at.seconds().saturating_sub(self.departs.seconds());
         let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
@@ -263,7 +279,7 @@ impl Region {
                 };
                 stages = route.ok_or(EntityError::NoWay(id))?.stages;
                 // One stage is the trip itself, unless its mode says more of it.
-                if stages.len() == 1 && stages[0].danger == 1 {
+                if stages.len() == 1 && stages[0].danger == 1 && !stages[0].lowered {
                     let only = stages.remove(0);
                     (legs, phases) = (only.legs, only.phases);
                 }

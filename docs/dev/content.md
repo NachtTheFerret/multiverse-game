@@ -117,8 +117,11 @@ drawing a rock of up to twice the mean. A rock larger than the ship puts `crush`
 it when that is quicker, also from or to a place in it; it tries all such zones on its straight line
 at once, where they are when it leaves. `most_strikes` in `[rules]` (24 by default) is the most strikes of a day. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
 
-`protection = { hull, shield, recharge }` in `[rules]` names three numbers of a ship: the hull it has when
-whole, the most its shield holds, and what the shield gets back in a day. `damage` on a `[[zone]]`
+`protection = { hull, shield, recharge, raise, kept }` in `[rules]` names numbers of a ship: the hull it has when
+whole, the most its shield holds, what the shield gets back in a day, the seconds of game time it takes to
+come up, and, above zero, that it stays up in the modes that lower shields. A mode says `lowers_shields = true`
+when shields are down in it: a shock then goes to the hull, as it does while the shield comes up after. A
+captain who would not take the shocks of a zone that way leaves the mode early enough to have the shield up. `damage` on a `[[zone]]`
 that does harm is what one shock takes; in a field, by a rock of the mean size, a rock twice as large
 taking twice as much. The shield takes a shock first and the hull what is left, which does not come
 back. A shock the shield takes whole does nothing else; one that gets past it puts the effect of the

@@ -129,7 +129,7 @@ fn notes_the_arrival_of_the_trial_ships() {
 }
 
 #[test]
-fn drops_the_shuttle_out_of_cruise_to_cross_the_rocks_and_not_the_courier() {
+fn drops_out_of_cruise_the_ships_whose_shield_would_be_down_and_not_the_courier() {
     let (_, world) = trial();
     let region = world.region(RegionId::default()).expect("a region");
     // The longest a ship spends at ordinary speed in one go, in hours of the game.
@@ -145,5 +145,5 @@ fn drops_the_shuttle_out_of_cruise_to_cross_the_rocks_and_not_the_courier() {
 
     assert!(slow("Navette d'essai") >= 8, "{}", slow("Navette d'essai"));
     assert!(slow("Courrier d'essai") < 8, "{}", slow("Courrier d'essai"));
-    assert!(slow("Cargo d'essai") < 8, "{}", slow("Cargo d'essai"));
+    assert!(slow("Cargo d'essai") >= 8, "{}", slow("Cargo d'essai"));
 }
