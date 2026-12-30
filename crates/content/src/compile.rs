@@ -323,6 +323,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
                     no_way: act(&acts.no_way)?,
                     shut: act(&acts.shut)?,
                     harmed: act(&acts.harmed)?,
+                    broken: act(&acts.broken)?,
                 })
             })
             .transpose()?

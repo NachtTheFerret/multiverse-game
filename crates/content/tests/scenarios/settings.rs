@@ -203,6 +203,14 @@ fn shield_cases() -> Vec<Case> {
             "",
         ),
         set(
+            "trip_acts",
+            "broken",
+            &[DOCK, NOTED, &shocked].concat(),
+            "\naccepted_risk = 100\ntrip_acts = { broken = \"landed\" }\nprotection = { hull = \"will\" }",
+            "broken = \"landed\"",
+            "broken = \"moored\"",
+        ),
+        set(
             "zone",
             "damage",
             &harmed,
