@@ -17,7 +17,10 @@ use crate::time::GameTime;
 // A path is measured in this many pieces, and kept as one point out of sixteen of them.
 const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
-// A captain's way winds more: more of its points are kept.
+// A captain's way is flown by the pieces it is drawn in, keeping one point out of two. Where
+// something slows it, it is cut as finely as a curve, a slowed piece counting whole, and more
+// of its points are kept: it winds more.
+const DRAWN_PIECES_A_LEG: i128 = 2;
 const PIECES_A_WINDING_LEG: i128 = 8;
 // A curve leans to a side by sixteenths of its length: these, the gentlest first.
 const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
@@ -273,9 +276,7 @@ impl Region {
         if let Some(captain) = captain {
             let discs = self.discs(met, [from, toward], speed, now)?;
             if let Some(line) = way([from, toward], &discs, captain) {
-                let pieces = i64::try_from(PIECES).expect("a few");
-                let points = evenly(&line, pieces);
-                let kept = PIECES_A_WINDING_LEG;
+                let (points, kept) = Self::flown(met, line, speed);
                 if let Some(path) = self.walk(met, &points, kept, speed, now)? {
                     return Ok(Some(path));
                 }
@@ -302,6 +303,20 @@ impl Region {
         Ok(None)
     }
 
+    // The pieces a captain's line is walked by, and how many of them make a leg.
+    fn flown(met: &[Met], line: Vec<Position>, speed: u64) -> (Vec<Position>, i128) {
+        let piece = Self::longest_piece(met, &line, speed);
+        let slows = |met: &Met| met.pace > 0 && met.pace < PERCENT;
+        if met
+            .iter()
+            .any(|met| slows(met) && met.may_touch(&line, piece))
+        {
+            let pieces = i64::try_from(PIECES).expect("a few");
+            return (evenly(&line, pieces), PIECES_A_WINDING_LEG);
+        }
+        (line, DRAWN_PIECES_A_LEG)
+    }
+
     // What lets no one through, each where it is about when the ship gets there. A ring is
     // left to the curves when an end is within its bounds.
     fn discs(
@@ -326,7 +341,12 @@ impl Region {
     }
 
     // How a zone meets a piece of the path, if it does: seen from the zone, which moves too.
-    fn crossing(&self, met: &Met, piece: &Piece) -> Result<Option<Crossing>, EntityError> {
+    fn crossing(
+        &self,
+        met: &Met,
+        piece: &Piece,
+        caught: bool,
+    ) -> Result<Option<Crossing>, EntityError> {
         let [start, end] = piece.dates;
         if !met.zone.is_there_during(start, end) {
             return Ok(None);
@@ -334,9 +354,9 @@ impl Region {
         let [a, b] = piece.ends;
         let span = end.seconds() - start.seconds();
         let looks = match met.fixed {
-            // Still, a straight piece tells all of it, unless the zone blocks: one caught in
-            // it may not pass its middle within a piece.
-            Some(_) if !met.blocks => 1,
+            // Still, a straight piece tells all of it, but for one caught in a zone that
+            // blocks: they may not pass its middle within a piece.
+            Some(_) if !(met.blocks && caught) => 1,
             Some(_) => LOOKS,
             None => {
                 let turn = self.fastest_turn(met.centre)?;
@@ -470,7 +490,7 @@ impl Region {
                     dates: [now.after(seconds), now.after(flown(pace).1)],
                 };
                 for (at, &met) in met.iter().enumerate() {
-                    let Some(crossing) = self.crossing(met, &piece)? else {
+                    let Some(crossing) = self.crossing(met, &piece, caught[at])? else {
                         still[at] = false;
                         continue;
                     };
@@ -545,6 +565,17 @@ fn narrow(metres: i128) -> i64 {
 
 // Whether a straight piece comes within the zone, hole of a ring left out.
 pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
+    // Both ends past the zone on one side: no need to look further.
+    let past = |a: i64, b: i64, centre: i64| {
+        let low = i128::from(a.min(b)) - i128::from(centre);
+        let high = i128::from(a.max(b)) - i128::from(centre);
+        // Two metres of roundings.
+        let reach = i128::from(zone.outer) + 2;
+        low > reach || high < -reach
+    };
+    if past(a.x, b.x, centre.x) || past(a.y, b.y, centre.y) {
+        return false;
+    }
     let farthest = distance(a, centre).max(distance(b, centre));
     distance(nearest([a, b], centre), centre) <= zone.outer && farthest >= zone.inner
 }

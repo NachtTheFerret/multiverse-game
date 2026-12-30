@@ -2,13 +2,21 @@
 //! margin, bowed their own way, then bent into one supple line. Whole numbers only, so that a
 //! world replays the same.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use super::Position;
+
+mod bend;
+
 use super::path::{distance, nearest};
 
 // The line is bent over this many pieces.
 const PIECES: i64 = 60;
-// Rounds at the end that bring the line back to the margin asked, from the wider one before.
-const LAST_ROUNDS: u32 = 200;
+// Around zones the line is bent in that many leaps, then that many rounds one by one, the
+// last half of which bring it back to the margin asked, from the wider one before.
+const LEAPS: u32 = 8;
+const POLISH: u32 = 100;
 // The line is bent in 256ths of a metre, in the plain whole numbers a server adds fastest:
 // no farther than this many metres from its start do they hold.
 const FINE: i64 = 256;
@@ -177,6 +185,8 @@ fn shortest(
             .zip(&met)
             .filter_map(|(&disc, &met)| met.then_some(disc))
             .collect();
+        // A cell's taste is drawn once: the same cells are asked again and again.
+        let drawn = RefCell::new(BTreeMap::new());
         let line = over_corners([from, toward], &active, |a, b| {
             let length = distance(a, b);
             let middle = Position {
@@ -184,7 +194,12 @@ fn shortest(
                 y: a.y / 2 + b.y / 2,
             };
             // Up to a tenth more or less than its length, and their side of the way.
-            let liked = 900 + taste(captain.seed, middle, cell);
+            let at = cell_of(middle, cell);
+            let taste = *drawn
+                .borrow_mut()
+                .entry(at)
+                .or_insert_with(|| taste(captain.seed, at));
+            let liked = 900 + taste;
             let left = side_of([from, toward], middle) > 0;
             let lean = i64::from(captain.side) * i64::from(left);
             let liked = liked.saturating_add_signed(lean);
@@ -203,10 +218,14 @@ fn shortest(
     }
 }
 
-// Two hundred thousandths at most, the same all over a cell of space.
-fn taste(seed: u64, at: Position, cell: u64) -> u64 {
+// The cell of space a point is in.
+fn cell_of(at: Position, cell: u64) -> [i64; 2] {
     let cell = i64::try_from(cell).unwrap_or(i64::MAX);
-    let (x, y) = (at.x.div_euclid(cell), at.y.div_euclid(cell));
+    [at.x.div_euclid(cell), at.y.div_euclid(cell)]
+}
+
+// Two hundred thousandths at most, the same all over a cell of space.
+fn taste(seed: u64, [x, y]: [i64; 2]) -> u64 {
     super::danger::draw([seed, x.cast_unsigned(), y.cast_unsigned(), 0, 0]) % 201
 }
 
@@ -325,9 +344,8 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
             line[i][axis] = line[i][axis].saturating_add(narrow(aside));
         }
     }
-    // Pushed to a little more than the room first, so that the line settles off its edge. Only
-    // the discs it starts near are looked at, the thousands of a field would cost too much:
-    // one it wanders into anyway is seen when the line is checked.
+    // Only the discs it starts near are looked at, the thousands of a field would cost too
+    // much: one it wanders into anyway is seen when the line is checked.
     let near = i128::from(length / 16) * i128::from(FINE);
     let discs: Vec<([i64; 2], i64, i64)> = discs
         .iter()
@@ -345,30 +363,12 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
         })
         .collect();
     let end = line.len() - 1;
-    let mut last = line.clone();
-    for round in 0..captain.rounds {
-        last.copy_from_slice(&line);
-        for (i, point) in line.iter_mut().enumerate().take(end).skip(1) {
-            for axis in 0..2 {
-                let at = |i: usize| last[i][axis];
-                // Past an end, the line goes on as it came.
-                let before = if i > 1 { at(i - 2) } else { 2 * at(0) - at(1) };
-                let after = if i + 1 < end {
-                    at(i + 2)
-                } else {
-                    2 * at(end) - at(end - 1)
-                };
-                let bend = before - 4 * at(i - 1) + 6 * at(i) - 4 * at(i + 1) + after;
-                point[axis] = at(i) - bend * 3 / 50;
-            }
-        }
+    // Pushed to a little more than the room first, so that the line settles off its edge.
+    let push = |line: &mut [[i64; 2]], soft_room: bool| {
+        let mut pushed = false;
         for point in &mut line[1..end] {
             for &(centre, room, soft) in &discs {
-                let reach = if round + LAST_ROUNDS < captain.rounds {
-                    soft
-                } else {
-                    room
-                };
+                let reach = if soft_room { soft } else { room };
                 let off = [point[0] - centre[0], point[1] - centre[1]];
                 if off[0].abs() >= reach || off[1].abs() >= reach {
                     continue;
@@ -378,12 +378,32 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
                 if size >= i128::from(reach) {
                     continue;
                 }
+                pushed = true;
                 *point = if size == 0 {
                     [centre[0], centre[1] + reach]
                 } else {
                     [0, 1].map(|axis| centre[axis] + narrow(wide[axis] * i128::from(reach) / size))
                 };
             }
+        }
+        pushed
+    };
+    let mut free = line.clone();
+    bend::rounds(&mut free, captain.rounds);
+    // Nothing is where the line settles: that is the line.
+    if !push(&mut free.clone(), true) {
+        line = free;
+    } else {
+        // Bent by leaps, pushed out after each, then round by round to smooth the last push.
+        let by_leaps = captain.rounds.saturating_sub(POLISH);
+        for _ in 0..LEAPS {
+            bend::rounds(&mut line, by_leaps / LEAPS);
+            push(&mut line, true);
+        }
+        let mut last = line.clone();
+        for at in 0..POLISH.min(captain.rounds) {
+            bend::round(&mut line, &mut last);
+            push(&mut line, at < POLISH / 2);
         }
     }
     let back = |p: &[i64; 2]| Position {

@@ -136,7 +136,7 @@ pub(super) fn offset(orbit: &Orbit, at: GameTime) -> Position {
 
 // The sine of an angle, in 2^30ths, read on the straight line between two steps of the table:
 // at most 0.3 millionth inside the circle, 44 km at 150 million.
-fn sine(angle: u32) -> i64 {
+pub(super) fn sine(angle: u32) -> i64 {
     let into = angle % QUARTER_TURN;
     // The second and fourth quarters read the table backwards.
     let into = match angle / QUARTER_TURN {
