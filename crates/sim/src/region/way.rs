@@ -287,7 +287,7 @@ fn over_corners(
 }
 
 /// That many pieces of equal length along a line of points.
-fn evenly(line: &[Position], pieces: i64) -> Vec<Position> {
+pub(super) fn evenly(line: &[Position], pieces: i64) -> Vec<Position> {
     let lengths: Vec<u64> = line.windows(2).map(|w| distance(w[0], w[1])).collect();
     let whole: u128 = lengths.iter().map(|&l| u128::from(l)).sum();
     let mut even = Vec::new();
@@ -344,9 +344,8 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
             line[i][axis] = line[i][axis].saturating_add(narrow(aside));
         }
     }
-    // Pushed to a little more than the room first, so that the line settles off its edge. Only
-    // the discs it starts near are looked at, the thousands of a field would cost too much:
-    // one it wanders into anyway is seen when the line is checked.
+    // Only the discs it starts near are looked at, the thousands of a field would cost too
+    // much: one it wanders into anyway is seen when the line is checked.
     let near = i128::from(length / 16) * i128::from(FINE);
     let discs: Vec<([i64; 2], i64, i64)> = discs
         .iter()

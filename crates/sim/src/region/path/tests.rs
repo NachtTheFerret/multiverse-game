@@ -177,3 +177,62 @@ fn finds_the_same_way_with_what_is_far_left_out() {
         }
     }
 }
+
+#[test]
+fn charges_a_narrow_slowing_zone_across_a_captain_s_way_for_little_more_than_itself() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let cloud = born(&mut region);
+    let zone = Zone {
+        inner: 0,
+        outer: 1_000_000,
+        pace: 5,
+        danger: 0,
+        effect_id: None,
+        eased_by: None,
+        starts: GameTime::START,
+        lasts: None,
+        every: None,
+    };
+    let met = [Met {
+        centre: cloud,
+        zone,
+        pace: 5,
+        blocks: false,
+        fixed: Some(Position { x: 0, y: 0 }),
+        span: None,
+    }];
+    let captain = Captain {
+        seed: 1,
+        margin: 30,
+        bulge: 0,
+        skew: 0,
+        side: 0,
+        rounds: 900,
+    };
+    let ends = [
+        Position {
+            x: -128_000_000,
+            y: 0,
+        },
+        Position {
+            x: 128_000_000,
+            y: 0,
+        },
+    ];
+    // In metres an hour: a metre a second.
+    let speed = 3_600;
+
+    let path = region
+        .path(&met, ends, speed, GameTime::START, Some(captain))
+        .expect("read")
+        .expect("a way");
+
+    // 254 000 km at full pace and 2 000 at a twentieth of it, and a piece over at each end.
+    let exact = 254_000_000 + 2_000_000 * 20;
+    assert!(path.seconds >= exact, "{}", path.seconds);
+    assert!(
+        path.seconds <= exact + 2 * 1_000_000 * 20,
+        "{}",
+        path.seconds
+    );
+}

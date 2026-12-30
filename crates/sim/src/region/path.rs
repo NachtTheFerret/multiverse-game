@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::orbit::offset;
 use super::trip::{LONGEST, duration};
-use super::way::{Captain, Disc, way};
+use super::way::{Captain, Disc, evenly, way};
 use super::zone::Zone;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
@@ -17,8 +17,11 @@ use crate::time::GameTime;
 // A path is measured in this many pieces, and kept as one point out of sixteen of them.
 const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
-// A captain's way is flown by the pieces it is drawn in, keeping one point out of two.
-const PIECES_A_WINDING_LEG: i128 = 2;
+// A captain's way is flown by the pieces it is drawn in, keeping one point out of two. Where
+// something slows it, it is cut as finely as a curve, a slowed piece counting whole, and more
+// of its points are kept: it winds more.
+const DRAWN_PIECES_A_LEG: i128 = 2;
+const PIECES_A_WINDING_LEG: i128 = 8;
 // A curve leans to a side by sixteenths of its length: these, the gentlest first.
 const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
 // A zone may move while a piece is flown: it is looked at this many times along it, and more
@@ -273,8 +276,8 @@ impl Region {
         if let Some(captain) = captain {
             let discs = self.discs(met, [from, toward], speed, now)?;
             if let Some(line) = way([from, toward], &discs, captain) {
-                let kept = PIECES_A_WINDING_LEG;
-                if let Some(path) = self.walk(met, &line, kept, speed, now)? {
+                let (points, kept) = Self::flown(met, line, speed);
+                if let Some(path) = self.walk(met, &points, kept, speed, now)? {
                     return Ok(Some(path));
                 }
             }
@@ -298,6 +301,20 @@ impl Region {
             }
         }
         Ok(None)
+    }
+
+    // The pieces a captain's line is walked by, and how many of them make a leg.
+    fn flown(met: &[Met], line: Vec<Position>, speed: u64) -> (Vec<Position>, i128) {
+        let piece = Self::longest_piece(met, &line, speed);
+        let slows = |met: &Met| met.pace > 0 && met.pace < PERCENT;
+        if met
+            .iter()
+            .any(|met| slows(met) && met.may_touch(&line, piece))
+        {
+            let pieces = i64::try_from(PIECES).expect("a few");
+            return (evenly(&line, pieces), PIECES_A_WINDING_LEG);
+        }
+        (line, DRAWN_PIECES_A_LEG)
     }
 
     // What lets no one through, each where it is about when the ship gets there. A ring is
