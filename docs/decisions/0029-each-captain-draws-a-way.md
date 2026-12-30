@@ -21,6 +21,8 @@ flowchart LR
   check -- never --> curve["the single curve of before"]
 ```
 
+Round one zone the way is one curve: a captain bows outwards there, never against the zone.
+
 The captain is drawn from the ship and the date of departure, so a world replays the same. Only
 whole numbers are used.
 

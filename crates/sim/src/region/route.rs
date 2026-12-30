@@ -117,7 +117,6 @@ impl Region {
             seed: pick(0, u64::MAX - 1),
             margin: u16::try_from(margin).unwrap_or(u16::MAX),
             bulge: bend(2, bulge),
-            wiggle: bend(3, bulge / 4),
         }))
     }
 

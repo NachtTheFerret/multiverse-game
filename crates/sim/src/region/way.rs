@@ -48,8 +48,6 @@ pub(super) struct Captain {
     pub(super) margin: u16,
     /// How far the way is bowed to a side, in thousandths of its length.
     pub(super) bulge: i16,
-    /// How far it then waves from one side to the other, in thousandths of its length.
-    pub(super) wiggle: i16,
 }
 
 // A disc with the room kept around it.
@@ -80,19 +78,36 @@ pub(super) fn way(
         let Some(corners) = shortest([from, toward], &kept, captain.seed) else {
             continue;
         };
-        for plain in [false, true] {
-            let (bulge, wiggle) = if plain {
-                (0, 0)
-            } else {
-                (captain.bulge, captain.wiggle)
-            };
-            let line = supple(&corners, &kept, [bulge, wiggle]);
+        for bulge in [bowed(&corners, captain.bulge), 0] {
+            let line = supple(&corners, &kept, bulge);
             if clear(&line, &kept) && gentle(&line) {
                 return Some(line);
             }
         }
     }
     None
+}
+
+// Which way the captain bows: to their own side over open space, outwards round what is in the
+// way, and not at all where the way passes on both sides, so that one curve never fights a zone.
+fn bowed(corners: &[Position], bulge: i16) -> i16 {
+    let (from, toward) = (corners[0], corners[corners.len() - 1]);
+    let gap = |a: i64, b: i64| i128::from(a) - i128::from(b);
+    let side = |p: &Position| {
+        let (dx, dy) = (gap(toward.x, from.x), gap(toward.y, from.y));
+        let left = dx.saturating_mul(gap(p.y, from.y));
+        left.saturating_sub(dy.saturating_mul(gap(p.x, from.x)))
+            .signum()
+    };
+    let between = &corners[1..corners.len() - 1];
+    let left = between.iter().any(|p| side(p) > 0);
+    let right = between.iter().any(|p| side(p) < 0);
+    match (left, right) {
+        (false, false) => bulge,
+        (true, false) => bulge.saturating_abs(),
+        (false, true) => -bulge.saturating_abs(),
+        (true, true) => 0,
+    }
 }
 
 // The room kept around each disc: the captain's margin, less where two of them leave a passage
@@ -260,7 +275,7 @@ pub(super) fn evenly(line: &[Position], pieces: i64) -> Vec<Position> {
 
 // Bows the corners to the captain's side, then bends the whole into one long line that is
 // never inside a disc.
-fn supple(corners: &[Position], discs: &[Kept], [bulge, wiggle]: [i16; 2]) -> Vec<Position> {
+fn supple(corners: &[Position], discs: &[Kept], bulge: i16) -> Vec<Position> {
     let origin = corners[0];
     let even = evenly(corners, PIECES);
     let length: u64 = corners.windows(2).map(|w| distance(w[0], w[1])).sum();
@@ -281,8 +296,7 @@ fn supple(corners: &[Position], discs: &[Kept], [bulge, wiggle]: [i16; 2]) -> Ve
         let t = i as i128;
         // Thousandths of the length, in metres: nothing at both ends.
         let bow = i128::from(bulge) * 4 * t * (n - t) / n;
-        let wave = i128::from(wiggle) * 10 * t * (n - t) * (n - 2 * t) / (n * n);
-        let off = i128::from(length) * (bow + wave) / (n * 1_000);
+        let off = i128::from(length) * bow / (n * 1_000);
         for axis in 0..2 {
             line[i][axis] += across[axis] * off * i128::from(FINE) / size;
         }

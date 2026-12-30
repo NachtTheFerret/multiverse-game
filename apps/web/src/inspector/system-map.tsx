@@ -92,19 +92,22 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
               </text>
             </g>
           ))}
-          {bodies.map((body) => (
-            <g
-              key={body.id}
-              className={`body depth-${Math.min(body.depth, 2)}${body.holds ? " holds" : ""}`}
-              {...opens(body.id, body.name)}
-            >
-              <circle cx={body.x} cy={body.y} r={[22, 12, 6][Math.min(body.depth, 2)]} />
-              {/* A moon is named below, clear of the name of its planet. */}
-              <text x={body.x + 24} y={body.y + (body.depth > 1 ? 18 : -8)}>
-                {body.name}
-              </text>
-            </g>
-          ))}
+          {/* Moons first: a planet and its name stay on top of what turns round it. */}
+          {bodies
+            .toSorted((a, b) => b.depth - a.depth)
+            .map((body) => (
+              <g
+                key={body.id}
+                className={`body depth-${Math.min(body.depth, 2)}${body.holds ? " holds" : ""}`}
+                {...opens(body.id, body.name)}
+              >
+                <circle cx={body.x} cy={body.y} r={[22, 12, 6][Math.min(body.depth, 2)]} />
+                {/* A moon is named below, clear of the name of its planet. */}
+                <text x={body.x + 24} y={body.y + (body.depth > 1 ? 18 : -8)}>
+                  {body.name}
+                </text>
+              </g>
+            ))}
           {/* Above the bodies: what one leaves from would hide it. */}
           {trips.map((trip) => (
             <circle

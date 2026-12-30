@@ -14,7 +14,6 @@ fn captain(seed: u64, bulge: i16) -> Captain {
         seed,
         margin: 30,
         bulge,
-        wiggle: 0,
     }
 }
 
@@ -72,4 +71,29 @@ fn finds_no_way_into_a_closed_ring_of_zones() {
         .map(|&(x, y)| disc(400_000 + x * 100, y * 100, 40_000))
         .collect();
     assert_eq!(way(ENDS, &ring, captain(1, 0)), None);
+}
+
+// Which way the line turns, piece after piece, ignoring what is nearly straight.
+fn turns(line: &[Position]) -> Vec<bool> {
+    let mut turns: Vec<bool> = line
+        .windows(3)
+        .filter_map(|w| {
+            let (ax, ay) = (w[1].x - w[0].x, w[1].y - w[0].y);
+            let (bx, by) = (w[2].x - w[1].x, w[2].y - w[1].y);
+            let turn = i128::from(ax) * i128::from(by) - i128::from(ay) * i128::from(bx);
+            (turn.abs() > 200_000).then_some(turn > 0)
+        })
+        .collect();
+    turns.dedup();
+    turns
+}
+
+#[test]
+fn goes_round_one_zone_in_one_curve_whatever_side_the_captain_leans() {
+    let discs = [disc(200_000, -10_000, 60_000)];
+    for bulge in [-60, 0, 60] {
+        let line = way(ENDS, &discs, captain(1, bulge)).expect("a way");
+        // Out, round, and back: never a wave on the way.
+        assert!(turns(&line).len() <= 3, "{bulge}: {:?}", turns(&line));
+    }
 }

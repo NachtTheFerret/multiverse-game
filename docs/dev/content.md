@@ -112,7 +112,8 @@ a supple line rather than one curve. `margin = [least, most]` is the room kept o
 one through, in percent of its radius: one that accepts more risk than the world does draws in
 the lower half, one that accepts less in the upper half. `margin_per_size` adds percent for each
 point of the docking size. `bulge` is the most a way is bowed, in percent of its length, even
-with nothing to go round. Where no such line goes through, the single curve is tried. Without
+with nothing to go round: round what is in the way it bows outwards, and where the way passes
+on both sides it does not bow, so that it never waves. Where no such line goes through, the single curve is tried. Without
 `ways`, a way is straight unless something bars it.
 
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
