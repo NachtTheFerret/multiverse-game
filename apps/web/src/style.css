@@ -390,7 +390,33 @@ polyline {
 .body.depth-2 circle {
   fill: #b8b8b8;
 }
+.zone circle {
+  fill: rgb(255 138 61 / 16%);
+  stroke: #ff8a3d;
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+}
+.zone circle.inside {
+  fill: none;
+}
+.map svg .zone text {
+  fill: #ffb27a;
+  font-size: 18px;
+}
+.ship {
+  cursor: pointer;
+}
+.ship path {
+  fill: #9fb4c7;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.map svg .ship text {
+  fill: #9fb4c7;
+  font-size: 17px;
+}
 .way {
+  fill: none;
   stroke: #6ee7a8;
   stroke-width: 2;
   stroke-dasharray: 10 10;

@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -552,7 +552,15 @@ bodies: Array<BodyView>,
 /**
  * Who is on the way through the system.
  */
-trips: Array<TripView>, };
+trips: Array<TripView>, 
+/**
+ * The zones there on this day.
+ */
+zones: Array<ZoneView>, 
+/**
+ * The ships that stand still on or in a body.
+ */
+ships: Array<ShipView>, };
 
 export type BodyView = { 
 /**
@@ -624,9 +632,17 @@ arrives_day: number,
  */
 percent: number, 
 /**
- * The straight distance of its way, in kilometres.
+ * The length of its way, in kilometres.
  */
 distance_km: number, 
+/**
+ * The points its way goes through between its ends, when it is not a straight line.
+ */
+path: Array<PathPoint>, 
+/**
+ * Where it is, when its way is not a straight line.
+ */
+now: PathPoint | null, 
 /**
  * Its speed, in kilometres an hour, if the world says one.
  */
@@ -649,3 +665,49 @@ entity: Link,
  * How many it stands for, if it is a group.
  */
 headcount: number | null, };
+
+export type ZoneView = { 
+/**
+ * The body it is around.
+ */
+around: string, 
+/**
+ * From how far of it, in kilometres.
+ */
+inner_km: number, 
+/**
+ * Up to how far, in kilometres.
+ */
+outer_km: number, 
+/**
+ * The percent of its speed a ship keeps in it; zero lets no one through.
+ */
+pace: number, 
+/**
+ * The chance in percent, for a day spent in it, that harm is done.
+ */
+danger: number, };
+
+export type ShipView = { 
+/**
+ * Which one.
+ */
+ship: Link, 
+/**
+ * The body it is on or in.
+ */
+at: string, };
+
+export type PathPoint = { 
+/**
+ * The body it is told from.
+ */
+around: string, 
+/**
+ * How far from it, in kilometres.
+ */
+radius_km: number, 
+/**
+ * In which direction, in thousandths of a turn.
+ */
+turn: number, };

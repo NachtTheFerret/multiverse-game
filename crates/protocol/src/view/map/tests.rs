@@ -151,6 +151,53 @@ fn leaves_out_a_walk_within_one_body() {
 }
 
 #[test]
+fn shows_the_zones_the_way_round_them_and_the_ships_at_rest() {
+    let more = "[[zone]]\naround = \"sun\"\nouter = 60000000\npace = 0\n\
+                [[entity]]\nname = \"cargo\"\nprofile = \"ship\"\nlocation = \"station\"\n";
+    // Fast enough that the planet has hardly moved: its way goes through the sun.
+    let fast = CONTENT.replace("base = 1000 }", "base = 1000000 }");
+    let (world, catalog) = world_of(&[&fast, more].concat());
+
+    let map = map_view(&world, &catalog, 0).expect("the only system");
+
+    let id = |name: &str| {
+        let found = map.bodies.iter().find(|body| body.name == name);
+        found.expect("a body").id.clone()
+    };
+    let [zone] = &map.zones[..] else {
+        panic!("one zone: {:?}", map.zones)
+    };
+    assert_eq!(
+        (&zone.around, zone.outer_km, zone.pace),
+        (&id("sun"), 60_000_000, 0)
+    );
+    let [ship] = &map.ships[..] else {
+        panic!("one ship at rest: {:?}", map.ships)
+    };
+    assert_eq!(
+        (ship.ship.name.as_str(), &ship.at),
+        ("cargo", &id("station"))
+    );
+    let trip = &map.trips[0];
+    assert!(!trip.path.is_empty() && trip.now.is_some());
+    // Round the zone, so longer than the straight line, and never inside it.
+    assert!(trip.path.iter().all(|point| point.radius_km >= 60_000_000));
+    let region = world.region(RegionId::default()).expect("the system");
+    let found = region
+        .entities()
+        .find(|one| one.name.as_deref() == Some("shuttle"));
+    let flown = region
+        .trip(found.expect("the shuttle").id)
+        .expect("on its way");
+    let straight = kilometres(between(flown.from, flown.toward).0);
+    assert!(
+        trip.distance_km > straight,
+        "{} {straight}",
+        trip.distance_km
+    );
+}
+
+#[test]
 fn shows_no_map_of_a_system_the_world_lacks() {
     let (world, catalog) = world();
 

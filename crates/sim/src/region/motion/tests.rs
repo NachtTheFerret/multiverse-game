@@ -93,3 +93,17 @@ fn pushes_and_brakes_over_a_way_counted_in_seconds_at_full_speed() {
 
     assert_eq!(long.plan_over(10 * HOUR), long.plan(100_000_000));
 }
+
+#[test]
+fn dates_a_point_of_the_way_by_the_pushing_and_braking() {
+    let (moving, phases) = motion(None, 0).plan_over(minutes(600));
+    let phases = phases.expect("it pushes");
+
+    let half = phases.seconds_at(minutes(300));
+
+    assert_eq!(phases.seconds_at(0), 0);
+    assert_eq!(phases.seconds_at(phases.cruise()), moving);
+    assert!(half > minutes(300), "it lags behind full speed: {half}");
+    assert!(phases.at_full_speed(half) >= minutes(300) * 1_000);
+    assert!(phases.at_full_speed(half - 1) < minutes(300) * 1_000);
+}

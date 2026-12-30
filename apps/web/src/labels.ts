@@ -17,6 +17,12 @@ export const labels = {
   aboard: (count: number) => `À bord : ${count} personne${count > 1 ? "s" : ""}`,
   speed: (kmh: string) => `${Number(kmh).toLocaleString("fr-FR")} km/h`,
   atArrival: (name: string) => `${name} à l'arrivée`,
+  atRest: (name: string) => `${name}, à quai`,
+  zone: (danger: number, pace: number) => {
+    if (pace === 0) return "Zone infranchissable";
+    if (danger > 0) return `Zone dangereuse (${danger} % par jour)`;
+    return `Zone ralentissante (vitesse ${pace} %)`;
+  },
   aboardThings: "À bord",
   nobodyUnderWay: "Personne n'est en route.",
   mapHint: "Clic sur un point : sa fiche dans l'inspecteur.",

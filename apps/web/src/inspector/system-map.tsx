@@ -3,13 +3,8 @@ import type { KeyboardEvent } from "react";
 import type { MapView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 
-import { MAP, placeBodies, placeTrips, type PlacedTrip } from "./map-layout";
+import { MAP, placeBodies, placeTrips, placeZones } from "./map-layout";
 import { TripPanel } from "./trip-panel";
-
-// The angle of the way of a trip on the drawing, in degrees.
-function heading({ start_at, end_at }: PlacedTrip): number {
-  return (Math.atan2(end_at.y - start_at.y, end_at.x - start_at.x) * 180) / Math.PI;
-}
 
 type Props = {
   map: MapView;
@@ -22,6 +17,7 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
   const bodies = placeBodies(map.bodies);
   const trips = placeTrips(map, bodies);
   const centres = new Map(bodies.map((body) => [body.id, body]));
+  const zones = placeZones(map.zones, bodies);
   // A point of the map reads as a button that opens its sheet.
   const opens = (id: string, name: string) => ({
     role: "button",
@@ -54,6 +50,17 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
           </div>
         )}
         <svg viewBox={`0 0 ${MAP.width} ${MAP.height}`} aria-label={labels.map}>
+          {zones.map((zone, rank) => (
+            <g key={`${zone.around} ${rank}`} className="zone">
+              <circle cx={zone.x} cy={zone.y} r={zone.outer} />
+              {zone.inner > 0 && (
+                <circle className="inside" cx={zone.x} cy={zone.y} r={zone.inner} />
+              )}
+              <text textAnchor="middle" x={zone.x} y={zone.y + zone.outer + 24}>
+                {labels.zone(zone.danger, zone.pace)}
+              </text>
+            </g>
+          ))}
           {bodies.map((body) => {
             const centre = body.around === null ? undefined : centres.get(body.around);
             return (
@@ -70,12 +77,9 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
           })}
           {trips.map((trip) => (
             <g key={trip.traveller.id}>
-              <line
+              <polyline
                 className="way"
-                x1={trip.start_at.x}
-                y1={trip.start_at.y}
-                x2={trip.end_at.x}
-                y2={trip.end_at.y}
+                points={trip.line.map(({ x, y }) => `${x},${y}`).join(" ")}
               />
               <circle className="ghost" cx={trip.end_at.x} cy={trip.end_at.y} r={10} />
               <text
@@ -95,7 +99,8 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
               {...opens(body.id, body.name)}
             >
               <circle cx={body.x} cy={body.y} r={[22, 12, 6][Math.min(body.depth, 2)]} />
-              <text x={body.x + 24} y={body.y - 8}>
+              {/* A moon is named below, clear of the name of its planet. */}
+              <text x={body.x + 24} y={body.y + (body.depth > 1 ? 18 : -8)}>
                 {body.name}
               </text>
             </g>
@@ -110,6 +115,21 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
               r={6}
             />
           ))}
+          {map.ships.map(({ ship, at }, rank) => {
+            const body = centres.get(at);
+            // Those of one body are listed one under the other.
+            const below = map.ships.slice(0, rank).filter((other) => other.at === at).length;
+            return (
+              body && (
+                <g key={ship.id} className="ship" {...opens(ship.id, ship.name)}>
+                  <path d={`M ${body.x - 28} ${body.y + 14 + below * 26} l 9 9 -9 9 -9 -9 z`} />
+                  <text textAnchor="end" x={body.x - 44} y={body.y + 30 + below * 26}>
+                    {labels.atRest(ship.name)}
+                  </text>
+                </g>
+              )
+            );
+          })}
           {trips.map((trip) => (
             <g
               key={trip.traveller.id}
@@ -119,9 +139,9 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
               {/* An arrow head turned towards where it goes. */}
               <path
                 d="M 14 0 L -10 -9 L -10 9 Z"
-                transform={`translate(${trip.at.x} ${trip.at.y}) rotate(${heading(trip)})`}
+                transform={`translate(${trip.at.x} ${trip.at.y}) rotate(${trip.heading})`}
               />
-              <text x={trip.at.x + 14} y={trip.at.y + 24}>
+              <text textAnchor="end" x={trip.at.x - 14} y={trip.at.y - 10}>
                 {labels.underWay(trip.traveller.name, trip.percent)}
               </text>
             </g>

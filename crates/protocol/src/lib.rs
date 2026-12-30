@@ -10,12 +10,13 @@ pub mod view;
 use view::{
     AboardView, AnswerView, BodyView, EffectStatusView, EffectView, EntitySummary, EntityView,
     FactView, GroupBarView, GroupView, HomeView, Link, MapPoint, MapView, MovementView,
-    PartialEffectView, PlaceView, PointView, PushView, ScopeView, SensitivityView, SourceView,
-    SplitView, StepView, TemperamentView, ThresholdView, TripView, ValueView,
+    PartialEffectView, PathPoint, PlaceView, PointView, PushView, ScopeView, SensitivityView,
+    ShipView, SourceView, SplitView, StepView, TemperamentView, ThresholdView, TripView, ValueView,
+    ZoneView,
 };
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 17;
+pub const PROTOCOL_VERSION: u32 = 18;
 
 /// How fast the days of the world go by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -132,6 +133,9 @@ pub fn typescript() -> String {
         MapPoint::decl(&config),
         TripView::decl(&config),
         AboardView::decl(&config),
+        ZoneView::decl(&config),
+        ShipView::decl(&config),
+        PathPoint::decl(&config),
     ];
     let mut file =
         String::from("// Generated from crates/protocol by `just types`: do not edit.\n\n");

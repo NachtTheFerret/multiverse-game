@@ -48,7 +48,8 @@ impl Zone {
         next.is_some_and(|next| next <= to.seconds())
     }
 
-    pub(super) fn is_there(&self, at: GameTime) -> bool {
+    /// Whether it is there at that date.
+    pub fn is_there(&self, at: GameTime) -> bool {
         recurring(self.starts, self.lasts, self.every, at)
     }
 }
