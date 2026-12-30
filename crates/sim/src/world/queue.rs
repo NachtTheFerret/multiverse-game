@@ -255,6 +255,7 @@ impl World {
             .patience
             .map(|p| here.resolve(catalog, traveller, p))
         {
+            Some(Ok(read)) if read.unwritten() => Ok(usual),
             Some(Ok(read)) => {
                 let hours = u64::try_from(read.value.thousandths()).unwrap_or(0);
                 Ok(Some(hours.saturating_mul(36) / 10))

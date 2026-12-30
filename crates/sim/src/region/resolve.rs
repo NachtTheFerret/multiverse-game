@@ -44,6 +44,14 @@ pub enum Step {
 }
 
 impl Resolution {
+    // Whether nothing wrote it: no source gave a resting value, nothing moved it and no
+    // effect touches it. What is read then is a mere zero.
+    pub(crate) fn unwritten(&self) -> bool {
+        let silent =
+            matches!(self.steps.last(), Some(Step::Default(answer)) if answer.base.is_none());
+        silent && self.effects.is_empty() && self.moment == self.rest
+    }
+
     // What a home answered, if the value comes from one.
     pub(super) fn home_value(&self) -> Option<Value> {
         match self.steps.last()? {
