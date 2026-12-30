@@ -155,7 +155,7 @@ left as it is.
 | Table | Keys |
 | --- | --- |
 | `[[system]]` | `name`, `x`, `y` (thousandths of a light-year). New systems go last: the order numbers them |
-| `[[passage]]` | `between` (two places), `seconds`, `access`, `pass_tag`; `starts`, `lasts`, `every` (days); `at_once` with `interval` (seconds); `smallest`, `largest`; `needs` (a number); `collapses` (kilometres); `chance` with `effect` |
+| `[[passage]]` | `between` (two places), `seconds`, `access`, `pass_tag`; `starts`, `lasts`, `every` (days); `at_once` with `interval` (seconds); `smallest`, `largest`; `accepts` (a list: `property` with `at_least`, or `tag`; one is enough); `collapses` (kilometres); `chance` with `effect` |
 | `[[means]]` | `name`, `range` and `load` (numbers), `seconds`, `through` (a tag) |
 | `[transit]` | `size` and `patience` (numbers), `usual_patience` (hours) |
 | `[[end]]` | `place`, `owner`, `first` (a tag) |

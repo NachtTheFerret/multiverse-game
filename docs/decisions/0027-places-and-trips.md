@@ -255,9 +255,17 @@ taken. Limits: the void and the other means between systems take the quickest mo
 looking at bodies; where the bodies of the two ends are is read at departure and at arrival; a
 way with its own length or time is gone the ordinary way.
 
-A passage may ask for a number the traveller must have some of (`needs`): the speed of a mode says
-it has that engine. It is checked with the sizes, before leaving and in the line. Towing and
-ferries for who has none come later.
+A passage lists what it accepts (`accepts`), approved by the owner on 2026-12-30: a number at a
+least value, as the level of an engine, or a tag. One of them is enough; without a list, all pass.
+
+```mermaid
+flowchart LR
+  gate["Passage"] --> level["Jump engine, level 3 or more"]
+  gate --> tag["or tag: magic flux"]
+  gate --> none["or no list: all pass"]
+```
+
+Towing and ferries for who is refused come later (#200).
 
 ## Systems in content
 

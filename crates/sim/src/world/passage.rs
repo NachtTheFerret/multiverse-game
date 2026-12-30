@@ -7,7 +7,7 @@ use super::eject::{drifting, shuts};
 use super::means::passes_through;
 use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
-use crate::catalog::records::{Effect, Property};
+use crate::catalog::records::{Effect, Property, Tag};
 use crate::id::{Id, RegionId};
 use crate::region::Position;
 use crate::region::danger::draw;
@@ -16,6 +16,7 @@ use crate::region::path::distance;
 use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
+use crate::value::Value;
 
 // The longest a crossing may take, some thirty million years: a date past it has no sense.
 pub(super) const LONGEST: u64 = 1 << 50;
@@ -68,8 +69,22 @@ pub struct Hazard {
     pub effect_id: Id<Effect>,
 }
 
+/// One thing a passage accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Accepted {
+    /// A number of the traveller at that much or more; at zero, any of it.
+    Number {
+        /// The number, as the level of an engine.
+        property: Id<Property>,
+        /// The least that passes.
+        at_least: Value,
+    },
+    /// A tag the traveller carries.
+    Tag(Id<Tag>),
+}
+
 /// A way between two gates of two systems, the same in both directions.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
     /// How long it takes, in seconds.
     pub seconds: u64,
@@ -83,10 +98,10 @@ pub struct Passage {
     pub flow: Option<Flow>,
     /// The sizes it takes.
     pub sizes: Sizes,
-    /// A number a traveller must have some of to take it, as the speed of a mode says it has
-    /// the engine for it.
+    /// What lets a traveller take it, one of them being enough, as an engine or a gift. Who
+    /// has nothing of the list is refused; without a list, all pass.
     #[serde(default)]
-    pub needs: Option<Id<Property>>,
+    pub accepts: Vec<Accepted>,
     /// For one that throws out who is inside when it shuts: how far off the way, at most, in
     /// metres.
     pub collapses: Option<u64>,
@@ -140,13 +155,17 @@ impl World {
         }
         // Within one system, it is a way of its region.
         // Nor does a passage take for ever.
-        let endless = passage.is_some_and(|passage| passage.seconds > LONGEST);
+        let endless = passage
+            .as_ref()
+            .is_some_and(|passage| passage.seconds > LONGEST);
         // Nor does one that lets no one in, or all at once without end, make a line.
         let stuck = passage
+            .as_ref()
             .and_then(|passage| passage.flow)
             .is_some_and(|flow| flow.at_once == 0 || flow.every == 0 || flow.every > LONGEST);
         // Nor does one open later than any date the world reaches.
         let never = passage
+            .as_ref()
             .and_then(|passage| passage.open)
             .is_some_and(|open| {
                 open.starts.seconds() > LONGEST || open.every.is_some_and(|every| every > LONGEST)

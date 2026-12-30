@@ -434,8 +434,9 @@ pub struct PassageEntry {
     pub smallest: Option<i64>,
     /// Nothing larger enters.
     pub largest: Option<i64>,
-    /// A number a traveller must have some of to take it.
-    pub needs: Option<String>,
+    /// What lets a traveller take it, one being enough; all pass without it.
+    #[serde(default)]
+    pub accepts: Vec<AcceptedEntry>,
     /// For one that throws out who is inside when it shuts: how far off the way, at most, in
     /// kilometres.
     pub collapses: Option<u64>,
@@ -444,6 +445,18 @@ pub struct PassageEntry {
     pub chance: u8,
     /// The effect then put on the traveller and all aboard.
     pub effect: Option<String>,
+}
+
+/// One thing a passage accepts: a number at least that high, or a tag.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptedEntry {
+    /// The name of a number of the traveller.
+    pub property: Option<String>,
+    /// The least of that number; any above zero without it.
+    pub at_least: Option<i64>,
+    /// The name of a tag of the traveller.
+    pub tag: Option<String>,
 }
 
 /// A means of crossing that needs no passage.
