@@ -644,7 +644,7 @@ path: Array<PathPoint>,
  */
 now: PathPoint | null, 
 /**
- * Its speed, in kilometres an hour, if the world says one.
+ * Its mean speed over the whole way, in kilometres an hour, if the world says speeds.
  */
 speed_kmh: string | null, 
 /**
