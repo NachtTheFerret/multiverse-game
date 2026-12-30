@@ -288,7 +288,7 @@ values = { "Contact" = { base = 100 } }
 name = "Navette"
 type = "vaisseau"
 parent = "Vaisseau"
-values = { "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 }, "Taille" = { base = 2 }, "Coque" = { base = 100 }, "Bouclier" = { base = 1 }, "Recharge du bouclier" = { base = 1 }, "Levée du bouclier" = { base = 7200 } }
+values = { "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 }, "Taille" = { base = 2 }, "Coque" = { base = 500 }, "Bouclier" = { base = 1 }, "Recharge du bouclier" = { base = 1 }, "Levée du bouclier" = { base = 7200 } }
 
 # A small, quick courier whose captain takes risks.
 [[profile]]
@@ -322,6 +322,11 @@ parent = "Personnage"
 
 [[profile]]
 name = "Avarie"
+type = "personnage"
+parent = "Personnage"
+
+[[profile]]
+name = "Appel de détresse"
 type = "personnage"
 parent = "Personnage"
 
@@ -494,7 +499,7 @@ max_sensitivity = 2
 risk = "Risque accepté"
 protection = { hull = "Coque", shield = "Bouclier", recharge = "Recharge du bouclier", raise = "Levée du bouclier", kept = "Bouclier en croisière" }
 docking = { size = "Taille", largest = "Taille accueillie" }
-trip_acts = { arrived = "Arrivée", no_way = "Route introuvable", shut = "Accès refusé", harmed = "Avarie" }
+trip_acts = { arrived = "Arrivée", no_way = "Route introuvable", shut = "Accès refusé", harmed = "Avarie", broken = "Appel de détresse" }
 ways = { margin = [10, 70], margin_per_size = 5, bulge = 14, skew = 90, side = 15, sweep = [900, 4000] }
 
 # Read where one is, not where one lives: a few days change next to nothing, years do.
