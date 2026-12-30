@@ -3,8 +3,13 @@ import type { KeyboardEvent } from "react";
 import type { MapView } from "#src/generated/protocol";
 import { labels } from "#src/labels";
 
-import { MAP, placeBodies, placeTrips } from "./map-layout";
+import { MAP, placeBodies, placeTrips, type PlacedTrip } from "./map-layout";
 import { TripPanel } from "./trip-panel";
+
+// The angle of the way of a trip on the drawing, in degrees.
+function heading({ start_at, end_at }: PlacedTrip): number {
+  return (Math.atan2(end_at.y - start_at.y, end_at.x - start_at.x) * 180) / Math.PI;
+}
 
 type Props = {
   map: MapView;
@@ -24,7 +29,10 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
     "aria-label": name,
     onClick: () => onEntity(id),
     onKeyDown: (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") onEntity(id);
+      if (event.key !== "Enter" && event.key !== " ") return;
+      // The space bar would scroll the page too.
+      event.preventDefault();
+      onEntity(id);
     },
   });
 
@@ -69,13 +77,17 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
                 x2={trip.end_at.x}
                 y2={trip.end_at.y}
               />
-              <circle className="ghost" cx={trip.end_at.x} cy={trip.end_at.y} r={8} />
+              <circle className="start" cx={trip.start_at.x} cy={trip.start_at.y} r={6} />
+              <circle className="ghost" cx={trip.end_at.x} cy={trip.end_at.y} r={10} />
+              <text className="arrival" x={trip.end_at.x - 40} y={trip.end_at.y + 34}>
+                {labels.atArrival(trip.to.name)}
+              </text>
             </g>
           ))}
           {bodies.map((body) => (
             <g
               key={body.id}
-              className={`body depth-${Math.min(body.depth, 2)}`}
+              className={`body depth-${Math.min(body.depth, 2)}${body.holds ? " holds" : ""}`}
               {...opens(body.id, body.name)}
             >
               <circle cx={body.x} cy={body.y} r={[22, 12, 6][Math.min(body.depth, 2)]} />
@@ -90,7 +102,11 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
               className="traveller"
               {...opens(trip.traveller.id, trip.traveller.name)}
             >
-              <circle cx={trip.at.x} cy={trip.at.y} r={9} />
+              {/* An arrow head turned towards where it goes. */}
+              <path
+                d="M 14 0 L -10 -9 L -10 9 Z"
+                transform={`translate(${trip.at.x} ${trip.at.y}) rotate(${heading(trip)})`}
+              />
               <text x={trip.at.x + 14} y={trip.at.y + 24}>
                 {labels.underWay(trip.traveller.name, trip.percent)}
               </text>

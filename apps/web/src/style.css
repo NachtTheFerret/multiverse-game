@@ -403,14 +403,30 @@ polyline {
 .traveller {
   cursor: pointer;
 }
-.traveller circle {
+.body.holds circle {
+  fill: #c792ff;
+}
+.start {
+  fill: #6ee7a8;
+}
+.map svg text.arrival {
+  fill: #9fb0cc;
+}
+.traveller path {
   fill: #6ee7a8;
 }
 .map .traveller text {
   fill: #6ee7a8;
 }
-.map aside section p span,
-.map aside section p small {
+.map .card {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.map .card span,
+.map .card small {
   display: block;
 }
 .map aside section button {

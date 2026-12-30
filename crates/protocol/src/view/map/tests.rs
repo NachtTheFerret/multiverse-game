@@ -24,12 +24,26 @@ speed = 1
 [[profile_type]]
 name = "thing"
 properties = []
+[[property]]
+name = "mood"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 1
+
+[[profile_type]]
+name = "person"
+properties = ["mood"]
 [[profile_type]]
 name = "ship"
 properties = ["speed"]
 [[profile]]
 name = "thing"
 type = "thing"
+[[profile]]
+name = "person"
+type = "person"
 [[profile]]
 name = "ship"
 type = "ship"
@@ -57,12 +71,20 @@ location = "station"
 going = "planet"
 [[entity]]
 name = "crew"
+profile = "person"
+location = "shuttle"
+[[entity]]
+name = "crate"
 profile = "thing"
 location = "shuttle"
 "#;
 
 fn world() -> (World, Catalog) {
-    let file = content::parse(CONTENT).expect("well written");
+    world_of(CONTENT)
+}
+
+fn world_of(content: &str) -> (World, Catalog) {
+    let file = content::parse(content).expect("well written");
     let catalog = content::compile::compile(&file, &mut Default::default()).expect("sound");
     let mut world = World::new(1);
     let now = world.now();
@@ -102,7 +124,30 @@ fn shows_a_trip_with_its_ends_and_who_is_aboard() {
     assert_eq!(trip.start.body.as_deref(), Some(map.bodies[3].id.as_str()));
     assert_eq!((trip.departs_day, trip.percent, trip.people), (1, 0, 1));
     assert!(trip.arrives_day > trip.departs_day);
-    assert_eq!(trip.aboard[0].entity.name, "crew");
+    assert_eq!(trip.speed_kmh.as_deref(), Some("1000"));
+    let aboard: Vec<_> = trip
+        .aboard
+        .iter()
+        .map(|one| one.entity.name.as_str())
+        .collect();
+    assert_eq!(aboard, ["crew", "crate"]);
+}
+
+#[test]
+fn leaves_out_a_walk_within_one_body() {
+    let walk = "[[entity]]\nname = \"town\"\nprofile = \"thing\"\nlocation = \"planet\"\n\
+                [[entity]]\nname = \"walker\"\nprofile = \"ship\"\nlocation = \"planet\"\n\
+                going = \"town\"\n";
+    let (world, catalog) = world_of(&format!("{CONTENT}{walk}"));
+
+    let map = map_view(&world, &catalog, 0).expect("a system");
+
+    let under_way: Vec<_> = map
+        .trips
+        .iter()
+        .map(|trip| trip.traveller.name.as_str())
+        .collect();
+    assert_eq!(under_way, ["shuttle"]);
 }
 
 #[test]

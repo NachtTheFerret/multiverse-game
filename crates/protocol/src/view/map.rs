@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use sim::catalog::Catalog;
+use sim::catalog::records::Carrier;
 use sim::id::{Id, RegionId};
 use sim::region::Region;
 use sim::region::entity::Entity;
@@ -41,6 +42,8 @@ pub struct BodyView {
     pub radius_km: u32,
     /// Where it is on its way round, in thousandths of a turn.
     pub turn: u16,
+    /// Whether it holds its position round its centre, as a station may.
+    pub holds: bool,
 }
 
 /// An end of a trip: a body as it stands at that date, or nothing for open space.
@@ -73,6 +76,8 @@ pub struct TripView {
     pub percent: u32,
     /// The straight distance of its way, in kilometres.
     pub distance_km: u32,
+    /// Its speed, in kilometres an hour, if the world says one.
+    pub speed_kmh: Option<String>,
     /// How many are aboard, each member of a group counted.
     pub people: u32,
     /// Who is aboard.
@@ -112,8 +117,13 @@ pub fn map_view(world: &World, catalog: &Catalog, system: u32) -> Option<MapView
         }
     }
     bodies.retain(|id| !travelling.contains(id) && region.entity(*id).is_ok());
+    // A walk from one part of a body to another is not a way on this map.
+    let walks = |trip: &Trip| {
+        let from = trip.from_id.and_then(|from| body_of(region, &bodies, from));
+        from.is_some() && from == body_of(region, &bodies, trip.to_id)
+    };
     let trips = travelling.iter().filter_map(|&id| {
-        let trip = region.trip(id)?;
+        let trip = region.trip(id).filter(|trip| !walks(trip))?;
         trip_view(world, catalog, region, &bodies, (id, trip), now)
     });
     Some(MapView {
@@ -144,6 +154,7 @@ fn body_view(
             .orbit(id)
             .map_or(0, |orbit| kilometres(orbit.radius as f64)),
         turn: turn(region, id, now),
+        holds: region.orbit(id).is_some_and(|orbit| orbit.period == 0),
     })
 }
 
@@ -209,8 +220,18 @@ fn trip_view(
     let gone = now.seconds().saturating_sub(trip.departs.seconds());
     let percent = (gone.min(whole) * 100).checked_div(whole).unwrap_or(100);
     let aboard = aboard(region, catalog, id);
+    // Who has a mind is someone: a crate is aboard and is no one.
+    let minded = |one: &&Id<Entity>| {
+        let mut minds = catalog
+            .properties()
+            .filter(|row| row.carried_by == Carrier::Mind);
+        minds.any(|row| region.resolve(catalog, **one, row.id).is_ok())
+    };
+    let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
+    let speed = speed.and_then(|speed| region.resolve(catalog, id, speed).ok());
     let people = aboard
         .iter()
+        .filter(minded)
         .map(|&one| headcount(world, one).unwrap_or(1))
         .sum();
     Some(TripView {
@@ -223,6 +244,7 @@ fn trip_view(
         arrives_day: day_of(trip.arrives),
         percent: u32::try_from(percent).unwrap_or(100),
         distance_km: kilometres(between(trip.from, trip.toward).0),
+        speed_kmh: speed.map(|speed| speed.value.to_string()),
         people,
         aboard: aboard
             .iter()

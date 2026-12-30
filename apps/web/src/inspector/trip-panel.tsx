@@ -14,14 +14,17 @@ export function TripPanel({ trips, onEntity }: Props) {
       {trips.map((trip) => (
         <section key={trip.traveller.id}>
           <h2>{trip.traveller.name}</h2>
-          <p>
+          <div className="card">
             {trip.from && <span>{labels.from(trip.from.name)}</span>}
             <span>{labels.to(trip.to.name)}</span>
             <span>{labels.dates(trip.departs_day, trip.arrives_day)}</span>
-            <small>{labels.distance(trip.distance_km)}</small>
-          </p>
+            <small>
+              {trip.speed_kmh !== null && `${labels.speed(trip.speed_kmh)} · `}
+              {labels.distance(trip.distance_km)}
+            </small>
+          </div>
           {trip.aboard.length > 0 && (
-            <>
+            <div className="card">
               <b>{labels.aboard(trip.people)}</b>
               {trip.aboard.map((one) => (
                 <button type="button" key={one.entity.id} onClick={() => onEntity(one.entity.id)}>
@@ -29,7 +32,7 @@ export function TripPanel({ trips, onEntity }: Props) {
                   {one.headcount !== null && ` · ${labels.groupOf(one.headcount)}`}
                 </button>
               ))}
-            </>
+            </div>
           )}
         </section>
       ))}

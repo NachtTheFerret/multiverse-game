@@ -13,12 +13,26 @@ import { ValueChart } from "./value-chart";
 
 /** The window on the world: its time, the list, one entity, and why a value is what it is. */
 export function Inspector() {
-  const { status, day, entities, view, map, pace, stopped, watch, showMap, retry, setPace, step } =
-    useWorld();
+  const {
+    status,
+    day,
+    entities,
+    view,
+    map,
+    pace,
+    stopped,
+    watch,
+    showMap,
+    openMap,
+    retry,
+    setPace,
+    step,
+  } = useWorld();
   const [onMap, setOnMap] = useState(false);
   const choose = (next: boolean) => {
     setOnMap(next);
-    showMap(next ? (map?.system ?? 0) : null);
+    if (next) openMap();
+    else showMap(null);
   };
   const open = (id: string) => {
     choose(false);

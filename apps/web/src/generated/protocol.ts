@@ -574,7 +574,11 @@ radius_km: number,
 /**
  * Where it is on its way round, in thousandths of a turn.
  */
-turn: number, };
+turn: number, 
+/**
+ * Whether it holds its position round its centre, as a station may.
+ */
+holds: boolean, };
 
 export type MapPoint = { 
 /**
@@ -623,6 +627,10 @@ percent: number,
  * The straight distance of its way, in kilometres.
  */
 distance_km: number, 
+/**
+ * Its speed, in kilometres an hour, if the world says one.
+ */
+speed_kmh: string | null, 
 /**
  * How many are aboard, each member of a group counted.
  */

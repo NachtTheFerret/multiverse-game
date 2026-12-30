@@ -15,6 +15,8 @@ export const labels = {
   dates: (departs: number, arrives: number) => `Départ jour ${departs}, arrivée jour ${arrives}`,
   distance: (km: number) => `${km.toLocaleString("fr-FR")} km`,
   aboard: (count: number) => `À bord : ${count} personne${count > 1 ? "s" : ""}`,
+  speed: (kmh: string) => `${Number(kmh).toLocaleString("fr-FR")} km/h`,
+  atArrival: (name: string) => `${name} à l'arrivée`,
   nobodyUnderWay: "Personne n'est en route.",
   mapHint: "Clic sur un point : sa fiche. Carte pas à l'échelle.",
   search: "Chercher une entité…",

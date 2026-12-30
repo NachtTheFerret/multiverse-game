@@ -10,6 +10,7 @@ const body = (id: string, held: string | null, radius_km: number, turn: number):
   around: held,
   radius_km,
   turn,
+  holds: false,
 });
 
 const bodies = [
@@ -53,6 +54,7 @@ describe("placeTrips", () => {
           arrives_day: 5,
           percent: 50,
           distance_km: 1,
+          speed_kmh: null,
           people: 0,
           aboard: [],
         },

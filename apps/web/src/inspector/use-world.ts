@@ -61,14 +61,20 @@ export function useWorld() {
     [send],
   );
 
+  // The system last looked at, to come back to.
+  const lastSystem = useRef(0);
+
   const showMap = useCallback(
     (system: number | null) => {
       shown.current = system;
       if (system === null) setState((old) => ({ ...old, map: null }));
+      else lastSystem.current = system;
       watch(watched.current);
     },
     [watch],
   );
+
+  const openMap = useCallback(() => showMap(lastSystem.current), [showMap]);
 
   const setPace = useCallback(
     (pace: Pace) => {
@@ -133,5 +139,5 @@ export function useWorld() {
     setAttempt((old) => old + 1);
   }, []);
 
-  return { ...state, watch, showMap, retry, setPace, step };
+  return { ...state, watch, showMap, openMap, retry, setPace, step };
 }
