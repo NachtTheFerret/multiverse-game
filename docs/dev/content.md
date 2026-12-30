@@ -107,7 +107,8 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 `danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
 too. A ship goes round a zone whose danger is past
-`accepted_risk` (in `[rules]`, 5 by default), unless its entry says `cross = true`.
+`accepted_risk` (in `[rules]`, 5 by default; `risk` there names a number of the ship that replaces
+it for that ship), unless its entry says `cross = true`.
 
 ## Orbits
 

@@ -372,6 +372,7 @@ fn sound_rules() -> Rules {
         docking: None,
         modes: Vec::new(),
         accepted_risk: 5,
+        risk_property_id: None,
         days_per_year: 364,
         levels: vec![points(16), points(46), points(71), points(89)],
         resistance: points(125),
@@ -416,6 +417,7 @@ fn refuses_rules_that_values_cannot_follow() {
         docking: None,
         modes: Vec::new(),
         accepted_risk: 5,
+        risk_property_id: None,
         days_per_year: 364,
         levels: vec![points(16), points(16), points(71), points(89)],
         ..sound_rules()

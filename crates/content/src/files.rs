@@ -598,6 +598,8 @@ pub struct RulesEntry {
     /// The chance of harm in a day, in percent, a ship takes without being ordered to.
     #[serde(default = "Rules::default_accepted_risk")]
     pub accepted_risk: u8,
+    /// The number of a ship that says the risk it accepts itself.
+    pub risk: Option<String>,
     /// The lowest and the highest a bar goes.
     #[serde(default = "bar")]
     pub bar: [i64; 2],

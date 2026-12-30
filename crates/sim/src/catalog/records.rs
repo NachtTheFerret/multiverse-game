@@ -488,6 +488,10 @@ pub struct Rules {
     /// it, it goes round the zone.
     #[serde(default = "Rules::default_accepted_risk")]
     pub accepted_risk: u8,
+    /// The number of a ship that is the risk it accepts itself, in percent a day; a ship
+    /// without it written accepts the risk of the world.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk_property_id: Option<Id<Property>>,
     /// Days in one year of game time.
     #[serde(default = "Rules::default_days_per_year")]
     pub days_per_year: u16,

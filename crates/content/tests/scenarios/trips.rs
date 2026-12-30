@@ -895,6 +895,39 @@ fn takes_a_small_risk_and_goes_round_a_great_one() {
 }
 
 #[test]
+fn takes_the_risk_the_ship_itself_accepts() {
+    let daring = "[[property]]\nname = \"daring\"\nkind = \"number\"\ncarried_by = \"mind\"\n\
+                  min = 0\nmax = 100\nspeed = 100\n";
+    let accepting = |accepted: u8, danger: u8| {
+        let world = world()
+            .replace("sorting_days = 1", "sorting_days = 1\nrisk = \"daring\"")
+            .replace(
+                r#"properties = ["speed", "anger"]"#,
+                r#"properties = ["speed", "anger", "daring"]"#,
+            )
+            .replace(
+                "values = { speed = { base = 1000 } }",
+                &format!(
+                    "values = {{ speed = {{ base = 1000 }}, daring = {{ base = {accepted} }} }}"
+                ),
+            );
+        let zone = format!(
+            "[[effect]]\nname = \"burn\"\nadd = {{ speed = -100 }}\n[[zone]]\naround = \"star\"\n\
+             outer = 30000\npace = 100\ndanger = {danger}\neffect = \"burn\"\n"
+        );
+        let file = parse(&[&world, daring, &zone].concat()).expect("well written");
+        let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+        let mut region = Region::new(RegionId::default(), GameTime::START);
+        populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+        Played { catalog, region }
+    };
+
+    assert_eq!(accepting(60, 50).send("ship", "east", 0), Ok(CROSSING));
+    let careful = accepting(0, 5).send("ship", "east", 0).expect("round it");
+    assert!(careful > CROSSING + HOUR, "{careful}");
+}
+
+#[test]
 fn stays_when_no_path_is_under_the_risk_unless_ordered_to_cross() {
     let mut played = Played::with(
         "[[effect]]\nname = \"burn\"\nadd = { speed = -1 }\n[[zone]]\naround = \"east\"\nouter = 30000\npace = 100\ndanger = 50\neffect = \"burn\"\n",

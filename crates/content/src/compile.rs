@@ -278,6 +278,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             })
             .collect::<Result<_, ContentError>>()?,
         accepted_risk: entry.accepted_risk,
+        risk_property_id: number(&entry.risk)?,
         days_per_year: entry.days_per_year,
         speed_property_id: number(&entry.speed)?,
         docking: entry

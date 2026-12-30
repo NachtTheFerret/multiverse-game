@@ -19,6 +19,7 @@ fn rules() -> Rules {
         docking: None,
         modes: Vec::new(),
         accepted_risk: 5,
+        risk_property_id: None,
         days_per_year: 364,
         levels: [16, 46, 71, 89].map(points).to_vec(),
         resistance: points(125),
