@@ -57,13 +57,16 @@ impl Region {
         now: GameTime,
     ) -> Result<Option<GameTime>, EntityError> {
         let key = both(order.from, order.to);
+        // Ordered again to where it waits to go, it keeps its place and takes the new order.
+        let held = self.queued.get(&id);
+        let same = held.is_some_and(|held| (held.from, held.to) == (order.from, order.to));
         let line = self.lines.get(&key);
-        let place = line.and_then(|line| line.waiting.iter().position(|w| w.traveller == id));
+        let place = line
+            .filter(|_| same)
+            .and_then(|line| line.waiting.iter().position(|w| w.traveller == id));
         let ahead = place.unwrap_or_else(|| line.map_or(0, |line| line.waiting.len()));
         let turn = line::turn(line, flow, now, ahead, Some).expect("a way is never gone for good");
-        // Ordered again to where it waits to go, it keeps its place and takes the new order.
-        let held = self.queued.get_mut(&id).filter(|_| place.is_some());
-        if let Some(held) = held.filter(|held| (held.from, held.to) == (order.from, order.to)) {
+        if let Some(held) = self.queued.get_mut(&id).filter(|_| place.is_some()) {
             held.cross = order.cross;
             self.saved = false;
             return Ok(Some(turn));
@@ -137,9 +140,14 @@ impl Region {
                 }
                 let left = self.leave(catalog, traveller, order.to, slot, (order.cross, true));
                 // Nothing of one traveller stops the world: who cannot leave stays.
-                if self.turned_away(catalog, traveller, left).is_err() {
-                    continue;
-                }
+                self.turned_away(catalog, traveller, left).ok();
+            }
+            // Whatever changes about the way from here, no turn is dated before today.
+            if let Some(line) = self.lines.get_mut(&key)
+                && !line.waiting.is_empty()
+            {
+                line.changed = now;
+                self.saved = false;
             }
         }
         Ok(())

@@ -66,10 +66,10 @@ impl Region {
         self.check_leaves_behind(&aboard, gate)?;
         self.finish_walks(catalog, &aboard)?;
         self.remember_homes(catalog, &aboard)?;
-        // Who leaves while the way stays, or stays while it leaves, gives up its place.
+        // Who waits goes on waiting only if it and both ends of the way all leave, or all stay.
         let parted = self.queued.iter().filter(|(id, order)| {
-            let way_leaves = aboard.contains(&order.from) && aboard.contains(&order.to);
-            aboard.contains(id) != way_leaves
+            let gone = [**id, order.from, order.to].map(|one| aboard.contains(&one));
+            gone != [true; 3] && gone != [false; 3]
         });
         let leaving: Vec<_> = parted.map(|(&id, _)| id).collect();
         for id in leaving {

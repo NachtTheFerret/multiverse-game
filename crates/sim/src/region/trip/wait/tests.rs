@@ -278,3 +278,74 @@ fn turns_back_from_a_shut_door_when_its_turn_comes() {
     let trip = door.region.trip(first).expect("on its way back");
     assert_eq!((trip.to_id, trip.departs), (door.home, at(7_200)));
 }
+
+#[test]
+fn takes_the_new_order_without_losing_its_place() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+
+    door.region
+        .set_out_across(&door.catalog, second, door.shop, GameTime::START)
+        .expect("the same place");
+
+    assert!(door.region.queued[&second].cross);
+}
+
+#[test]
+fn stops_waiting_when_the_ship_it_wanted_to_board_leaves() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+    let gate = door
+        .region
+        .create(&door.catalog, None, id(1), GameTime::START)
+        .expect("a known profile");
+
+    door.region
+        .take(&door.catalog, door.shop, gate, GameTime::START)
+        .expect("leaves");
+
+    assert!(!door.region.waits_at_a_way(second));
+}
+
+#[test]
+fn keeps_how_long_one_waits_aboard_what_leaves() {
+    let mut door = door();
+    let transit = Transit {
+        usual_patience: Some(5),
+        ..Transit::default()
+    };
+    door.region.set_transit(transit);
+
+    let load = door
+        .region
+        .take(&door.catalog, door.first, door.shop, GameTime::START)
+        .expect("leaves");
+
+    assert_eq!(load.transit, transit);
+}
+
+#[test]
+fn dates_no_departure_before_the_last_day_it_waited() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+    let mut way = *door.region.way(door.home, door.shop).expect("there");
+    door.let_in(1_000);
+    way.flow = Some(Flow {
+        at_once: 2,
+        every: 3_600,
+    });
+    door.region
+        .set_way(door.home, door.shop, Some(way))
+        .expect("two places");
+
+    door.let_in(2_000);
+
+    let trip = door.region.trip(second).expect("on its way");
+    assert_eq!(trip.departs, at(1_000));
+}
