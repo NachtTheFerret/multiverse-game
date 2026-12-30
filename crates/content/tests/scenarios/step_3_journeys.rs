@@ -9,7 +9,7 @@ use sim::catalog::Catalog;
 use sim::id::{Id, RegionId};
 use sim::photo::{load, take};
 use sim::region::entity::Entity;
-use sim::region::{Access, EntityError};
+use sim::region::{Access, EntityError, Region};
 use sim::value::Value;
 use sim::world::{Gate, Passage, World};
 
@@ -179,6 +179,10 @@ between = ["harbor", "far harbor"]
 seconds = 259200
 "#;
 
+fn points(value: Value) -> i64 {
+    value.thousandths() / 1_000
+}
+
 struct Played {
     catalog: Catalog,
     world: World,
@@ -196,8 +200,11 @@ fn ship(name: &str, more: &str) -> String {
 
 impl Played {
     fn new(more: &str) -> Self {
-        let text = [WORLD, more].concat();
-        let file = parse(&text).unwrap_or_else(|error| panic!("badly written: {error}"));
+        Self::from_text(&[WORLD, more].concat())
+    }
+
+    fn from_text(text: &str) -> Self {
+        let file = parse(text).unwrap_or_else(|error| panic!("badly written: {error}"));
         let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
         let mut world = World::new(1);
         populate_world(&file, &catalog, &mut world).expect("a sound world");
@@ -210,6 +217,18 @@ impl Played {
             let entity = all.find(|entity| entity.name.as_deref() == Some(name))?;
             Some((region.id(), entity.id))
         })
+    }
+
+    // A value of one who is between two systems, aboard that traveller.
+    fn aboard(&self, id: Id<Entity>, who: &str, property: &str) -> i64 {
+        let load = self.world.voyage(id).expect("under way").load();
+        let found = load
+            .all_entities()
+            .find(|entity| entity.name.as_deref() == Some(who));
+        let id = found.expect("aboard").id;
+        let property = self.catalog.properties().find(|p| p.name == property);
+        let read = load.resolve(&self.catalog, id, property.expect("known").id);
+        points(read.expect("readable").value)
     }
 
     fn gate(&self, name: &str) -> Gate {
@@ -247,10 +266,7 @@ impl Played {
         let property = self.catalog.properties().find(|p| p.name == property);
         let region = self.world.region(region).expect("a region");
         let read = region.resolve(&self.catalog, id, property.expect("known").id);
-        Some(
-            read.expect("readable").value.thousandths()
-                / Value::from_points(1).expect("one").thousandths(),
-        )
+        Some(points(read.expect("readable").value))
     }
 
     fn shut(&mut self, place: &str, access: Option<Access>) {
@@ -308,11 +324,14 @@ fn an_epidemic_crosses_only_with_those_who_travel() {
     let mut closed = Played::new(&crew);
     closed.shut("far harbor", Some(Access::Closed));
 
+    let (_, trader) = open.find("trader").expect("at the gate");
     open.send("trader", "far harbor").expect("an open way");
     assert!(closed.send("trader", "far harbor").is_err());
-    open.days(4);
+    open.days(2);
+    // Caught on the way, before anyone arrives.
+    assert!(open.aboard(trader, "mate", "sickness") > 0);
+    open.days(2);
     // Still in the cabin, a place of its own: the harbour is not touched.
-    assert!(open.value("mate", "sickness") > Some(0));
     assert_eq!(open.value("local", "sickness"), Some(0));
     open.walk("carrier", "far harbor");
     open.days(20);
@@ -330,9 +349,14 @@ fn the_effect_of_a_place_reaches_who_lives_there() {
         person("townsman", "far town", ""),
         person("visitor", "far harbor", "")
             .replace("location = \"far harbor\"", "location = \"far town\""),
+        ship("leaver", "").replace("location = \"harbor\"", "location = \"far harbor\""),
+        person("away", "far town", "")
+            .replace("location = \"far town\"", "location = \"leaver / cabin\""),
     ]
     .concat();
     let mut played = Played::new(&more);
+    let (_, leaver) = played.find("leaver").expect("at the gate");
+    played.send("leaver", "harbor").expect("an open way");
     let festival = played
         .catalog
         .effects()
@@ -346,7 +370,9 @@ fn the_effect_of_a_place_reaches_who_lives_there() {
         .add_effect(&played.catalog, town.place, festival, now)
         .expect("put");
 
-    played.days(30);
+    played.days(2);
+    assert_eq!(played.aboard(leaver, "away", "cheer"), 0);
+    played.days(28);
 
     assert!(played.value("townsman", "cheer") > Some(10));
     assert_eq!(played.value("visitor", "cheer"), Some(0));
@@ -363,14 +389,22 @@ fn a_gate_takes_any_one_of_what_it_accepts() {
         ship("weak", "values = { warp = 2 }"),
         ship("folding", "values = { fold = 1 }"),
         ship("plain", ""),
+        "[[profile]]\nname = \"relic\"\ntype = \"ship\"\nparent = \"ship\"\ntags = [{ tag = \"old-drive\" }]\n".to_owned(),
+        ship("antique", "").replace("profile = \"ship\"", "profile = \"relic\""),
     ]
     .concat();
     let mut played = Played::new(&more);
 
     assert_eq!(played.send("warped", "far harbor"), Ok(()));
     assert_eq!(played.send("folding", "far harbor"), Ok(()));
-    assert!(played.send("weak", "far harbor").is_err());
-    assert!(played.send("plain", "far harbor").is_err());
+    assert_eq!(played.send("antique", "far harbor"), Ok(()));
+    for refused in ["weak", "plain"] {
+        let (_, id) = played.find(refused).expect("at the gate");
+        assert_eq!(
+            played.send(refused, "far harbor"),
+            Err(EntityError::NotAccepted(id))
+        );
+    }
 }
 
 // Expected: with someone served first arriving every day, an ordinary traveller does not wait
@@ -394,29 +428,34 @@ fn no_one_waits_for_ever_behind_those_served_first() {
     // Told two days of wait, within its patience.
     played.send("ordinary", "far harbor").expect("lines up");
 
+    let (_, ordinary) = played.find("ordinary").expect("in line");
     for day in 2..12 {
         played
             .send(&format!("courier {day}"), "far harbor")
             .expect("lines up");
         played.days(1);
-    }
-
-    let (_, ordinary) = played.find("ordinary").expect("never crossed");
-    assert!(
-        played
+        let waits = played
             .world
             .waiting(gates.0, gates.1)
-            .all(|id| id != ordinary)
-    );
+            .any(|id| id == ordinary);
+        // `days` have passed: still there on the third, gone by the fifth.
+        if day - 1 == 2 {
+            assert!(waits, "within its patience");
+        }
+        if day > 4 {
+            assert!(!waits, "day {}: beyond its patience", day - 1);
+        }
+    }
+
+    let left = played.find("ordinary").expect("never crossed");
+    assert_eq!(left.0, gates.0.region);
 }
 
 // Expected: with ships crossing, a harbour shutting and opening and the server stopping every
 // day, the replay is identical and each crew is always with its ship.
 #[test]
 fn nothing_is_lost_when_all_goes_wrong_at_once() {
-    let mut more = String::from(
-        "at_once = 1\ninterval = 86400\ncollapses = 1000\n[transit]\nusual_patience = 240\n",
-    );
+    let mut more = String::from("at_once = 1\ninterval = 86400\n[transit]\nusual_patience = 240\n");
     for i in 0..6 {
         more += &ship(&format!("hauler {i}"), "");
         let values = if i == 0 {
@@ -431,6 +470,14 @@ fn nothing_is_lost_when_all_goes_wrong_at_once() {
     }
     let play = |restarts: bool| {
         let mut played = Played::new(&more);
+        let mut crews = Vec::new();
+        for i in 0..6 {
+            let hauler = played.find(&format!("hauler {i}")).expect("born").1;
+            let sailor = played.find(&format!("sailor {i}")).expect("born").1;
+            crews.push((hauler, sailor));
+        }
+        let far = played.gate("far harbor").region;
+        let mut arrivals = 0;
         for day in 0..120u32 {
             let who = format!("hauler {}", day % 6);
             if let Some((region, _)) = played.find(&who) {
@@ -448,12 +495,20 @@ fn nothing_is_lost_when_all_goes_wrong_at_once() {
             if restarts {
                 played.world = load(&take(&played.world)).expect("a sound save");
             }
-            for i in 0..6 {
-                let crew = played.find(&format!("sailor {i}"));
-                let hauler = played.find(&format!("hauler {i}"));
-                assert_eq!(crew.map(|c| c.0), hauler.map(|h| h.0), "day {day}: apart");
+            for (i, &(hauler, sailor)) in crews.iter().enumerate() {
+                let holds = |region: &Region| {
+                    let has = |id| region.all_entities().any(|entity| entity.id == id);
+                    (has(hauler), has(sailor))
+                };
+                let mut found: Vec<_> = played.world.regions().map(holds).collect();
+                found.extend(played.world.voyage(hauler).map(|v| holds(v.load())));
+                found.retain(|&(one, other)| one || other);
+                assert_eq!(found, [(true, true)], "day {day}: hauler {i} lost or apart");
+                let there = played.world.region(far).expect("a system");
+                arrivals += usize::from(holds(there).0);
             }
         }
+        assert!(arrivals > 0, "no one ever crossed");
         take(&played.world)
     };
 
@@ -550,8 +605,8 @@ location = "a / cabin"
 "#;
 
 // What a player would see of thirty days of departures, with the passage shut under way once.
-fn told(between: &str) -> String {
-    let mut played = Played::new(between);
+fn told(text: &str) -> String {
+    let mut played = Played::from_text(text);
     let (here, there) = (played.gate("harbor"), played.gate("far harbor"));
     let mut seen = String::new();
     for day in 0..30u32 {
@@ -607,8 +662,10 @@ fn told(between: &str) -> String {
 // Expected: whatever content writes of passages, means, crossings and ends changes what happens.
 #[test]
 fn every_value_of_what_goes_between_systems_counts() {
-    let base = told(BETWEEN);
+    let written = [WORLD, BETWEEN].concat();
+    let base = told(&written);
     let changes = [
+        ("seconds = 259200", "seconds = 432000"),
         (
             "access = \"reserved\"\npass_tag = \"place-pass\"",
             "access = \"closed\"",
@@ -642,9 +699,9 @@ fn every_value_of_what_goes_between_systems_counts() {
 
     let mut still = Vec::new();
     for (from, to) in changes {
-        assert!(BETWEEN.contains(from), "{from}");
+        assert!(written.contains(from), "{from}");
         // The first place it is written only.
-        if told(&BETWEEN.replacen(from, to, 1)) == base {
+        if told(&written.replacen(from, to, 1)) == base {
             still.push(from);
         }
     }
