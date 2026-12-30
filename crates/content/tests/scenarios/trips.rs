@@ -925,6 +925,19 @@ fn harms_the_ship_and_those_aboard_who_spend_days_inside() {
 }
 
 #[test]
+fn harms_a_ship_at_rest_and_those_aboard_and_no_place() {
+    let mut played = Played::with(
+        "[[effect]]\nname = \"burn\"\nadd = { speed = -1 }\n[[zone]]\naround = \"west\"\nouter = 10\npace = 100\ndanger = 100\neffect = \"burn\"\n",
+    );
+
+    played.beat(1);
+
+    assert!(burnt(&played, "ship"));
+    assert!(burnt(&played, "sailor"));
+    assert!(!burnt(&played, "west"));
+}
+
+#[test]
 fn draws_the_same_harm_again() {
     let harmed_on = || {
         let mut played = radiation(30, "");

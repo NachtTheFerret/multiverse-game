@@ -94,8 +94,8 @@ flowchart TB
 ```
 
 - A danger past the accepted risk curves the path as a wall does, unless the order says to cross.
-  Each beat draws for the hours of the day gone by that a ship under way spent inside; what is
-  not on a trip risks nothing yet. The same seed, ship, zone and day draw the same.
+  Each beat draws for the hours of the day gone by that a ship under way spent inside; what has a
+  speed and stands still risks the same (the owner, 2026-12-30). The same seed, ship, zone and day draw the same.
 - A zone is around an entity and goes where it goes; it may come and go.
 - The path is fixed at departure and kept as points: a replay gives the same trip. A trip along
   a way with its own length or time crosses no zone.
