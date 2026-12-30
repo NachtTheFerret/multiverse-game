@@ -78,10 +78,6 @@ impl Trip {
 
     // What the danger of zones is multiplied by where it is at that date.
     pub(super) fn danger(&self, at: GameTime) -> u8 {
-        // Waiting for its turn, it flies no mode yet.
-        if at < self.departs {
-            return 1;
-        }
         let gone = at.seconds().saturating_sub(self.departs.seconds());
         let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
         // Once arrived, it flies no more: waiting is as in the ordinary way.
