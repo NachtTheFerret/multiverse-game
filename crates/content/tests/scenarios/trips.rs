@@ -542,6 +542,7 @@ fn turns_back_the_way_it_came_from_a_door_shut_on_the_way() {
         metres: Some(2_000_000),
         seconds: None,
         access: Some(Access::Closed),
+        ..Way::default()
     };
     played
         .region
@@ -1444,4 +1445,50 @@ fn does_not_cruise_back_into_the_still_reach_it_left() {
         let off = (square(at.x, middle.x) + square(at.y, middle.y)).isqrt();
         assert!(off >= 29_990_000, "{off} at {second}");
     }
+}
+
+// Two carts at home, one way to the shop that lets in one an hour, two hours long.
+fn queued(way: &str) -> Played {
+    Played::with(&format!(
+        "[[effect]]\nname = \"jolt\"\nadd = {{ anger = -10 }}\n\
+         [[entity]]\nname = \"home\"\nprofile = \"place\"\n\
+         [[entity]]\nname = \"shop\"\nprofile = \"place\"\n\
+         [[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"home\"\n\
+         [[entity]]\nname = \"wain\"\nprofile = \"ship\"\nlocation = \"home\"\n\
+         [[entity]]\nname = \"rider\"\nprofile = \"ship\"\nlocation = \"cart\"\n\
+         [[way]]\nbetween = [\"home\", \"shop\"]\nmetres = 2000000\n{way}\n"
+    ))
+}
+
+#[test]
+fn has_each_wait_its_turn_at_a_full_way() {
+    let mut played = queued("at_once = 1\ninterval = 3600");
+
+    assert_eq!(played.send("cart", "shop", 0), Ok(7_200));
+    assert_eq!(played.send("wain", "shop", 0), Ok(10_800));
+    played.beat(1);
+    // A day later no one is before it.
+    assert_eq!(played.send("cart", "home", 1), Ok(7_200));
+}
+
+#[test]
+fn harms_who_takes_a_dangerous_way_and_all_aboard() {
+    let mut played = queued("chance = 100\neffect = \"jolt\"");
+    let anger = |played: &Played, name: &str| {
+        let property = played.catalog.properties().find(|row| row.name == "anger");
+        let property = property.expect("written").id;
+        let found = played
+            .region
+            .resolve(&played.catalog, played.id(name), property);
+        found.expect("read").value
+    };
+
+    played.send("cart", "shop", 0).expect("by the road");
+    assert_eq!(anger(&played, "cart"), Value::ZERO);
+    played.beat(1);
+
+    let hurt = Value::from_points(-10).expect("small");
+    assert_eq!(anger(&played, "cart"), hurt);
+    assert_eq!(anger(&played, "rider"), hurt);
+    assert_eq!(anger(&played, "wain"), Value::ZERO);
 }

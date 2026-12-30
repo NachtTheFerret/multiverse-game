@@ -95,6 +95,9 @@ A reserved place only checks who comes in; a closed one also keeps who is inside
 wins over `metres`. A place (`[[entity]]`) is open unless it says `access = "closed"`, or `access = "reserved"` with
 `pass_tag`, the tag that passes. A `[[way]]` joins the two places of `between`, in both directions,
 with an optional length (`metres`), a fixed time (`seconds`, a portal) and the same access keys.
+As a passage, it may let in `at_once` travellers every `interval` seconds, both directions counted
+together: the others set out when their turn comes. `chance` with `effect` is what taking it risks,
+drawn on arrival, for the traveller and all aboard.
 A ship whose `going` is shut to it stays where it is.
 
 ## Zones

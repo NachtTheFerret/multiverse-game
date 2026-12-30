@@ -457,6 +457,15 @@ pub struct WayEntry {
     pub access: Option<AccessEntry>,
     /// The tag that passes where it is reserved.
     pub pass_tag: Option<String>,
+    /// How many it lets in at a time; all who come without it.
+    pub at_once: Option<u32>,
+    /// The seconds from one time it lets in to the next.
+    pub interval: Option<u64>,
+    /// The chance in percent that taking it does harm.
+    #[serde(default)]
+    pub chance: u8,
+    /// The effect then put on the traveller and all aboard.
+    pub effect: Option<String>,
 }
 
 /// A system. New ones go last: the order numbers them.

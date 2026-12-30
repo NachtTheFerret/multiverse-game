@@ -70,7 +70,10 @@ flowchart TB
 ## Ways and access
 
 - A way serves a trip that goes from one of its ends to the other; elsewhere a trip is a
-  straight line. Owner, toll, capacity and danger come with the steps that use them.
+  straight line. Owner and toll come with the step that brings money.
+- A way has a capacity and a danger, as a passage does (diagram approved by the owner,
+  2026-12-30). A full way gives each the next turn when it is ordered to leave: it is counted
+  then, and nothing runs for those who wait. The harm is drawn once, on arrival.
 - Leaving checks the closed places left and every shut place entered; arriving checks those
   entered. A reserved place keeps no one in. Turned away at the door, a traveller waits, tried
   again at each beat, or turns back the way it came.

@@ -11,7 +11,7 @@ use crate::time::GameTime;
 
 impl Region {
     // What a traveller takes along: itself, and all that is in it or turns around it.
-    fn aboard(&self, traveller: Id<Entity>) -> BTreeSet<Id<Entity>> {
+    pub(super) fn aboard(&self, traveller: Id<Entity>) -> BTreeSet<Id<Entity>> {
         let mut aboard = BTreeSet::from([traveller]);
         loop {
             let found: Vec<_> = self

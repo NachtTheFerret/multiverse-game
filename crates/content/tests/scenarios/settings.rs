@@ -285,6 +285,17 @@ fn trip_cases() -> Vec<Case> {
 // A rock the boat of the dock finds in its way, and how much room its captain keeps off it.
 const ROCK: &str = "[[entity]]\nname = \"rock\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 50000 }\n[[zone]]\naround = \"rock\"\nouter = 20000\npace = 0\n";
 
+// A way the boat and the cart of the dock both take.
+fn road(field: &'static str, also: &str, from: &str, to: &str) -> Case {
+    let rows = [
+        DOCK,
+        "[[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n[[effect]]\nname = \"burn\"\nadd = { pace = 1 }\n[[effect]]\nname = \"chill\"\nadd = { pace = 2 }\n[[way]]\nbetween = [\"district\", \"port\"]\nseconds = 60000\n",
+        also,
+    ]
+    .concat();
+    case("way", field, &rows, from, to)
+}
+
 fn way_cases() -> Vec<Case> {
     let barred = [DOCK, ROCK].concat();
     let narrow = "\nways = { margin = [10, 10] }";
@@ -295,6 +306,30 @@ fn way_cases() -> Vec<Case> {
         ..case("ways", field, rows, from, to)
     };
     vec![
+        road(
+            "at_once",
+            "at_once = 1\ninterval = 150000\n",
+            "at_once = 1",
+            "at_once = 2",
+        ),
+        road(
+            "interval",
+            "at_once = 1\ninterval = 150000\n",
+            "interval = 150000",
+            "interval = 10",
+        ),
+        road(
+            "chance",
+            "chance = 1\neffect = \"burn\"\n",
+            "chance = 1\n",
+            "chance = 100\n",
+        ),
+        road(
+            "effect",
+            "chance = 100\neffect = \"burn\"\n",
+            "effect = \"burn\"",
+            "effect = \"chill\"",
+        ),
         case(
             "rules",
             "ways",
@@ -1096,6 +1131,10 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     // Whether it flies a mode with its shield up was settled when it left.
     ("protection", "kept"),
     ("zone", "damage"),
+    ("way", "at_once"),
+    ("way", "interval"),
+    ("way", "chance"),
+    ("way", "effect"),
     ("rules", "ways"),
     ("ways", "margin"),
     ("ways", "margin_per_size"),
