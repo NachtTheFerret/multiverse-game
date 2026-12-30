@@ -9,7 +9,6 @@ use crate::catalog::records::Tag;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::region::trip::LONGEST;
-use crate::time::GameTime;
 use crate::world::{Flow, Hazard};
 
 /// What shuts a place or a way. What is open has none.
@@ -47,26 +46,6 @@ pub struct Way {
     /// What taking it risks.
     #[serde(default)]
     pub hazard: Option<Hazard>,
-    /// The last time it let in that anyone was given, and how many had it. The region keeps it.
-    #[serde(default)]
-    pub taken: Option<(GameTime, u32)>,
-}
-
-impl Way {
-    // When one setting out at `now` enters it, those before it counted, and what it then counts.
-    pub(crate) fn turn(&self, now: GameTime) -> (GameTime, Option<(GameTime, u32)>) {
-        let Some(flow) = self.flow else {
-            return (now, None);
-        };
-        let (since, used) = match self.taken {
-            Some((since, used)) if now < since.after(flow.every) && used < flow.at_once => {
-                (since, used + 1)
-            }
-            Some((since, _)) if now < since.after(flow.every) => (since.after(flow.every), 1),
-            _ => (now, 1),
-        };
-        (since.max(now), Some((since, used)))
-    }
 }
 
 impl Region {
@@ -93,11 +72,6 @@ impl Region {
     /// The way between two places, if there is one.
     pub fn way(&self, one: Id<Entity>, other: Id<Entity>) -> Option<&Way> {
         self.ways.get(&both(one, other))
-    }
-
-    pub(super) fn way_mut(&mut self, one: Id<Entity>, other: Id<Entity>) -> Option<&mut Way> {
-        self.saved = false;
-        self.ways.get_mut(&both(one, other))
     }
 
     /// Opens a way between two places, changes it, or takes it away.
@@ -171,6 +145,6 @@ impl Region {
     }
 }
 
-fn both(one: Id<Entity>, other: Id<Entity>) -> (Id<Entity>, Id<Entity>) {
+pub(super) fn both(one: Id<Entity>, other: Id<Entity>) -> (Id<Entity>, Id<Entity>) {
     (one.min(other), one.max(other))
 }

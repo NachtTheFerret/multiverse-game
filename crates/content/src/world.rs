@@ -196,7 +196,6 @@ fn ways(
             metres: entry.metres,
             seconds: entry.seconds,
             access: access(catalog, &by, entry.access, entry.pass_tag.as_deref())?,
-            ..Way::default()
         };
         draft
             .set_way(one, other, Some(way))

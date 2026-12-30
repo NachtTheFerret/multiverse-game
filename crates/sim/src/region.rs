@@ -9,8 +9,10 @@ use thiserror::Error;
 use crate::catalog::Catalog;
 use crate::catalog::records::{Effect, Link, Profile, Property, Tag, Visibility};
 use crate::id::{Id, RegionId};
+use crate::line::Line;
 use crate::time::GameTime;
 use crate::value::Value;
+use crate::world::Transit;
 
 mod access;
 mod aim;
@@ -234,6 +236,15 @@ pub struct Region {
     // The ways between two places, the lower identifier first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ways: BTreeMap<(Id<Entity>, Id<Entity>), access::Way>,
+    // The line at each way that lets only so many in, by the same pair as the way.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lines: BTreeMap<(Id<Entity>, Id<Entity>), Line>,
+    // Who waits at the door of a way, and for what.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    queued: BTreeMap<Id<Entity>, trip::Queued>,
+    // How long one accepts to wait, as the world sets it.
+    #[serde(default)]
+    transit: Transit,
     // The zones of space around an entity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     zones: BTreeMap<Id<Entity>, Vec<zone::Zone>>,
@@ -293,6 +304,9 @@ impl Region {
             act_habits: BTreeMap::new(),
             orbits: BTreeMap::new(),
             trips: BTreeMap::new(),
+            lines: BTreeMap::new(),
+            queued: BTreeMap::new(),
+            transit: Transit::default(),
             access: BTreeMap::new(),
             ways: BTreeMap::new(),
             zones: BTreeMap::new(),

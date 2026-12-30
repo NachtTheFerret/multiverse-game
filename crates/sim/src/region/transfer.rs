@@ -93,6 +93,16 @@ impl Region {
         // A way to what has left leads nowhere any more.
         load.ways = split(&mut self.ways, |key| gone(&key.0) && gone(&key.1));
         self.ways.retain(|key, _| !gone(&key.0) && !gone(&key.1));
+        // Who leaves gives up its place in line; who waited for a way that leaves waits there.
+        load.lines = split(&mut self.lines, |key| gone(&key.0) && gone(&key.1));
+        self.lines.retain(|key, _| !gone(&key.0) && !gone(&key.1));
+        for line in self.lines.values_mut() {
+            line.waiting.retain(|waiting| !gone(&waiting.traveller));
+        }
+        for line in load.lines.values_mut() {
+            line.waiting.retain(|waiting| gone(&waiting.traveller));
+        }
+        load.queued = split(&mut self.queued, |id| gone(id));
         let (left, pending) = std::mem::take(&mut self.pending)
             .into_iter()
             .partition(|pending| gone(&pending.1));
@@ -191,6 +201,9 @@ impl Region {
             act_habits,
             orbits,
             trips,
+            lines,
+            queued,
+            transit: _,
             access,
             ways,
             zones,
@@ -227,6 +240,8 @@ impl Region {
         self.act_habits.extend(act_habits);
         self.orbits.extend(orbits);
         self.trips.extend(trips);
+        self.lines.extend(lines);
+        self.queued.extend(queued);
         self.access.extend(access);
         self.ways.extend(ways);
         self.zones.extend(zones);

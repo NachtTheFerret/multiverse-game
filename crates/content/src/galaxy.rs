@@ -44,6 +44,26 @@ pub fn populate_world(
         .copied()
         .chain([RegionId::default()])
         .collect();
+    // Before the trips: how long one accepts to wait is asked as it sets out.
+    if let Some(entry) = &file.transit {
+        let number = |name: &Option<String>| {
+            let found = |name| property(catalog, "transit", name);
+            name.as_deref().map(found).transpose()
+        };
+        let patience = entry.usual_patience.map(|hours| {
+            let too_large = || ContentError::TooLarge("transit".to_owned());
+            hours.checked_mul(HOUR).ok_or_else(too_large)
+        });
+        let transit = Transit {
+            size: number(&entry.size)?,
+            patience: number(&entry.patience)?,
+            usual_patience: patience.transpose()?,
+        };
+        if draft.transit() != transit {
+            draft.set_transit(transit);
+            changed += 1;
+        }
+    }
     for region in regions {
         let here = |name: &str| region_of(&homes, name) == region;
         let held = draft.region(region).map(|held| {
@@ -148,25 +168,6 @@ pub fn populate_world(
         };
         if draft.means(&entry.name) != Some(&means) {
             draft.set_means(&entry.name, Some(means));
-            changed += 1;
-        }
-    }
-    if let Some(entry) = &file.transit {
-        let number = |name: &Option<String>| {
-            let found = |name| property(catalog, "transit", name);
-            name.as_deref().map(found).transpose()
-        };
-        let patience = entry.usual_patience.map(|hours| {
-            let too_large = || ContentError::TooLarge("transit".to_owned());
-            hours.checked_mul(HOUR).ok_or_else(too_large)
-        });
-        let transit = Transit {
-            size: number(&entry.size)?,
-            patience: number(&entry.patience)?,
-            usual_patience: patience.transpose()?,
-        };
-        if draft.transit() != transit {
-            draft.set_transit(transit);
             changed += 1;
         }
     }

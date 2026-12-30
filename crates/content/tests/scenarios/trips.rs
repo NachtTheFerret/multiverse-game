@@ -1465,8 +1465,12 @@ fn has_each_wait_its_turn_at_a_full_way() {
     let mut played = queued("at_once = 1\ninterval = 3600");
 
     assert_eq!(played.send("cart", "shop", 0), Ok(7_200));
-    assert_eq!(played.send("wain", "shop", 0), Ok(10_800));
+    // It waits at the door: what comes back is the date of its turn.
+    assert_eq!(played.send("wain", "shop", 0), Ok(3_600));
+    assert!(played.region.waits_at_a_way(played.id("wain")));
     played.beat(1);
+    let wain = played.region.entity(played.id("wain")).expect("known");
+    assert_eq!(wain.located_in_id, Some(played.id("shop")));
     // A day later no one is before it.
     assert_eq!(played.send("cart", "home", 1), Ok(7_200));
 }

@@ -158,6 +158,10 @@ fn along(
     }
 }
 
+mod wait;
+
+pub(super) use wait::Queued;
+
 impl Region {
     /// The trip an entity is on, if it is on one.
     pub fn trip(&self, id: Id<Entity>) -> Option<&Trip> {
@@ -165,7 +169,8 @@ impl Region {
     }
 
     /// Sends an entity to a place, from `now`, at its own speed. It goes round the zones whose
-    /// risk is past what is accepted. Returns when it arrives.
+    /// risk is past what is accepted. Returns when it arrives or, when the way is full and it
+    /// waits at its door, when its turn comes.
     pub fn set_out(
         &mut self,
         catalog: &Catalog,
@@ -204,7 +209,16 @@ impl Region {
         now: GameTime,
         cross: bool,
     ) -> Result<GameTime, EntityError> {
-        let left = self.leave(catalog, id, to, now, cross);
+        let left = self.leave(catalog, id, to, now, (cross, false));
+        self.turned_away(catalog, id, left)
+    }
+
+    fn turned_away(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        left: Result<GameTime, EntityError>,
+    ) -> Result<GameTime, EntityError> {
         let acts = catalog
             .rules()
             .map(|rules| rules.trip_acts)
@@ -223,7 +237,8 @@ impl Region {
         id: Id<Entity>,
         to: Id<Entity>,
         now: GameTime,
-        cross: bool,
+        // Whether it is ordered across, and whether its turn at the way has come.
+        (cross, turn_come): (bool, bool),
     ) -> Result<GameTime, EntityError> {
         let entity = self.entity(id)?;
         if entity.ended_at.is_some() {
@@ -259,8 +274,20 @@ impl Region {
             return Err(EntityError::Shut(shut));
         }
         let way = way.unwrap_or_default();
-        // A full way has it wait for its turn: it leaves then.
-        let (departs, taken) = way.turn(now);
+        // At a full way it waits at the door, and all is asked again when its turn comes.
+        let line = from_id.zip(way.flow).filter(|_| !turn_come);
+        if let Some((from, flow)) = line {
+            let order = Queued {
+                from,
+                to,
+                cross,
+                until: None,
+            };
+            if let Some(turn) = self.join_line(catalog, id, order, flow, now)? {
+                return Ok(turn);
+            }
+        }
+        let departs = now;
         let from = self.position(id, departs)?;
         let space = way.seconds.is_none() && way.metres.is_none();
         let mut legs = Vec::new();
@@ -308,11 +335,8 @@ impl Region {
             stages,
             hazard: way.hazard,
         };
-        if let (Some(from), Some(taken)) = (from_id, taken)
-            && let Some(way) = self.way_mut(from, to)
-        {
-            way.taken = Some(taken);
-        }
+        // Setting out, it waits for nothing else.
+        self.give_up(id);
         self.orbits.remove(&id);
         self.entity_mut(id)?.located_in_id = None;
         self.trips.insert(id, trip);
