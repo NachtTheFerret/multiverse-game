@@ -161,6 +161,7 @@ impl World {
         let next = self.now.after(SECONDS_PER_DAY);
         self.run_until(next);
         self.serve(catalog, next)?;
+        self.sweep(catalog, next);
         self.collapse(catalog, next);
         self.deliver(catalog, next)?;
         let seed = self.randomness.seed();

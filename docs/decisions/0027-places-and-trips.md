@@ -219,8 +219,10 @@ flowchart TB
 - Who joins first is first, and the patience covers the whole wait from then. Who has gone from
   its gate has lost its place. Who is past its patience, wherever it stands in line, leaves it
   for a means of crossing or stays where it is; it joins no line again by itself.
-- Lines move once a day and at each order. A traveller that cannot be let through leaves its line;
-  the world goes on. A turn is never dated before the last change of its passage.
+- Lines move once a day and at each order. An order reads only the head of a line; those behind
+  it who have gone, or are past their patience, are taken out at the day's reading (#278), so a
+  date given the same day may still count one who left. A traveller that cannot be let through
+  leaves its line; the world goes on. A turn is never dated before the last change of its passage.
 - What cannot be taken is left out before leaving. What a traveller knows is read in one place,
   so that knowledge can narrow it later.
 

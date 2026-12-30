@@ -93,6 +93,13 @@ impl Door {
     }
 }
 
+// A line whose one entry of the current time is taken.
+fn full_line(now: GameTime) -> Line {
+    let mut line = Line::new(now);
+    line.used = 1;
+    line
+}
+
 #[test]
 fn keeps_who_waits_at_the_door_until_its_turn() {
     let mut door = door();
@@ -219,13 +226,9 @@ fn keeps_its_place_when_a_new_order_is_refused() {
         usual_patience: Some(0),
         ..Transit::default()
     });
-    door.region.lines.insert(
-        both(door.home, other),
-        Line {
-            used: 1,
-            ..Line::new(GameTime::START)
-        },
-    );
+    door.region
+        .lines
+        .insert(both(door.home, other), full_line(GameTime::START));
 
     let refused = door
         .region
@@ -261,13 +264,9 @@ fn turns_back_from_a_shut_door_when_its_turn_comes() {
     door.region
         .arrive_until(&door.catalog, at(3_600), 1)
         .expect("a sound region");
-    door.region.lines.insert(
-        both(door.home, door.shop),
-        Line {
-            used: 1,
-            ..Line::new(at(3_600))
-        },
-    );
+    door.region
+        .lines
+        .insert(both(door.home, door.shop), full_line(at(3_600)));
     let turn = door
         .region
         .set_out(&door.catalog, first, door.home, at(3_600));
