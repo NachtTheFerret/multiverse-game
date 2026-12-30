@@ -56,6 +56,13 @@ pub(super) struct Route {
     pub(super) stages: Vec<Stage>,
 }
 
+impl Travel {
+    /// Whether its ways are drawn by a captain.
+    pub(super) fn draws(&self) -> bool {
+        self.captain.is_some()
+    }
+}
+
 impl Region {
     pub(super) fn travel(
         &self,

@@ -154,6 +154,47 @@ fn world() -> String {
     WORLD.to_owned()
 }
 
+// The same world, its captains bowing their ways.
+fn drawn(speed: u64) -> Played {
+    let file = world()
+        .replacen(
+            "resistance = 125",
+            "resistance = 125\nways = { margin = [10, 10], bulge = 20 }",
+            1,
+        )
+        .replacen("base = 1000 }", &format!("base = {speed} }}"), 1);
+    let file = parse(&file).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    Played { catalog, region }
+}
+
+// How long the trip lasts, and how long the flying of its way takes.
+fn flown(played: &mut Played, to: &str) -> (u64, u64) {
+    let lasts = played.send("ship", to, 0).expect("a free way");
+    let trip = played.region.trip(played.id("ship")).expect("under way");
+    (lasts, trip.legs.last().expect("a drawn way").after)
+}
+
+#[test]
+fn arrives_as_its_drawn_way_ends_at_a_place_that_stays() {
+    // Ten days of straight line, and a quarter of an hour.
+    for speed in [1_000, 1_000_000] {
+        let (lasts, way) = flown(&mut drawn(speed), "east");
+        assert_eq!(lasts, way);
+    }
+}
+
+#[test]
+fn waits_next_to_nothing_for_a_place_that_moves() {
+    // The planet goes slower than the first, faster than the second: aimed, then searched.
+    for speed in [1_000_000, 500] {
+        let (lasts, way) = flown(&mut drawn(speed), "planet");
+        assert!(way <= lasts && lasts - way <= way / 100, "{way} {lasts}");
+    }
+}
+
 // The straight line from the start to where the planet then is, over the time taken.
 fn assert_flies_at(played: &Played, lasts: u64, speed: u64) {
     let ship = played.id("ship");

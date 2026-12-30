@@ -9,8 +9,10 @@ use super::path::{distance, nearest};
 const PIECES: i64 = 60;
 // Rounds at the end that bring the line back to the margin asked, from the wider one before.
 const LAST_ROUNDS: u32 = 200;
-// The line is bent in 256ths of a metre.
+// The line is bent in 256ths of a metre, in the plain whole numbers a server adds fastest:
+// no farther than this many metres from its start do they hold.
 const FINE: i64 = 256;
+const WIDEST: i64 = 1_000_000_000_000_000;
 // The corners around a disc, as thousandths of its radius, and how far out they stand for the
 // sides between them to stay off it.
 const CORNERS: [(i64, i64); 12] = [
@@ -71,6 +73,10 @@ pub(super) fn way(
     discs: &[Disc],
     captain: Captain,
 ) -> Option<Vec<Position>> {
+    // Farther than the line holds: left to the curve.
+    if distance(from, toward) > WIDEST.unsigned_abs() {
+        return None;
+    }
     // What one is in already, or heads into, is not gone round here.
     let around: Vec<Disc> = discs
         .iter()
@@ -296,15 +302,14 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
     let even = evenly(corners, PIECES);
     let length: u64 = corners.windows(2).map(|w| distance(w[0], w[1])).sum();
     let fine = |p: Position| {
-        [
-            (i128::from(p.x) - i128::from(origin.x)) * i128::from(FINE),
-            (i128::from(p.y) - i128::from(origin.y)) * i128::from(FINE),
-        ]
+        let away = |from: i64, to: i64| to.saturating_sub(from).clamp(-WIDEST, WIDEST) * FINE;
+        [away(origin.x, p.x), away(origin.y, p.y)]
     };
-    let mut line: Vec<[i128; 2]> = even.iter().map(|&p| fine(p)).collect();
+    let mut line: Vec<[i64; 2]> = even.iter().map(|&p| fine(p)).collect();
     let n = i128::from(PIECES);
     for i in 1..line.len() - 1 {
-        let (a, b) = (fine(even[i - 1]), fine(even[i + 1]));
+        let wide = |p: [i64; 2]| p.map(i128::from);
+        let (a, b) = (wide(fine(even[i - 1])), wide(fine(even[i + 1])));
         let across = [a[1] - b[1], b[0] - a[0]];
         let size = (across[0] * across[0] + across[1] * across[1])
             .isqrt()
@@ -316,16 +321,27 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
         let bow = i128::from(bulge) * 4 * t * (n - t) * skewed / (n * 1_000);
         let off = i128::from(length) * bow / (n * 1_000);
         for axis in 0..2 {
-            line[i][axis] += across[axis] * off * i128::from(FINE) / size;
+            let aside = across[axis] * off * i128::from(FINE) / size;
+            line[i][axis] = line[i][axis].saturating_add(narrow(aside));
         }
     }
-    // Pushed to a little more than the room first, so that the line settles off its edge.
-    let discs: Vec<([i128; 2], i128, i128)> = discs
+    // Pushed to a little more than the room first, so that the line settles off its edge. Only
+    // the discs it starts near are looked at, the thousands of a field would cost too much:
+    // one it wanders into anyway is seen when the line is checked.
+    let near = i128::from(length / 16) * i128::from(FINE);
+    let discs: Vec<([i64; 2], i64, i64)> = discs
         .iter()
-        .map(|disc| {
-            let room = i128::from(disc.room) * i128::from(FINE);
-            let spare = i128::from(disc.room - disc.core) * i128::from(FINE);
-            (fine(disc.centre), room, room + spare * 3 / 10)
+        .filter_map(|disc| {
+            let widest = WIDEST.unsigned_abs();
+            let room = i64::try_from(disc.room.min(widest)).expect("bounded") * FINE;
+            let spare = i64::try_from((disc.room - disc.core).min(widest)).expect("bounded") * FINE;
+            let (centre, soft) = (fine(disc.centre), room + spare * 3 / 10);
+            let reach = i128::from(soft) + near;
+            let close = |p: &[i64; 2]| {
+                let off = [0, 1].map(|axis| i128::from(p[axis]) - i128::from(centre[axis]));
+                off.iter().all(|v| v.abs() < reach)
+            };
+            line.iter().any(close).then_some((centre, room, soft))
         })
         .collect();
     let end = line.len() - 1;
@@ -357,24 +373,22 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) ->
                 if off[0].abs() >= reach || off[1].abs() >= reach {
                     continue;
                 }
-                let size = (off[0] * off[0] + off[1] * off[1]).isqrt();
-                if size >= reach {
+                let wide = off.map(i128::from);
+                let size = (wide[0] * wide[0] + wide[1] * wide[1]).isqrt();
+                if size >= i128::from(reach) {
                     continue;
                 }
                 *point = if size == 0 {
                     [centre[0], centre[1] + reach]
                 } else {
-                    [
-                        centre[0] + off[0] * reach / size,
-                        centre[1] + off[1] * reach / size,
-                    ]
+                    [0, 1].map(|axis| centre[axis] + narrow(wide[axis] * i128::from(reach) / size))
                 };
             }
         }
     }
-    let back = |p: &[i128; 2]| Position {
-        x: narrow(i128::from(origin.x) + p[0] / i128::from(FINE)),
-        y: narrow(i128::from(origin.y) + p[1] / i128::from(FINE)),
+    let back = |p: &[i64; 2]| Position {
+        x: origin.x.saturating_add(p[0] / FINE),
+        y: origin.y.saturating_add(p[1] / FINE),
     };
     line.iter().map(back).collect()
 }

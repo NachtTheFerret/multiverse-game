@@ -310,6 +310,12 @@ impl Region {
             .0
             .max(1);
         let limit = straight.saturating_mul(1 << 6).min(LONGEST);
+        // A captain's way costs far more to plan than a curve: the date is aimed, not searched.
+        if travel.draws()
+            && let Some(seconds) = self.aimed(travel, from, to, now, straight.min(limit))?
+        {
+            return Ok(seconds);
+        }
         let mut high = straight.min(limit);
         let mut found = reached(high)?;
         while !found && high < limit {
@@ -329,6 +335,43 @@ impl Region {
             }
         }
         Ok(high)
+    }
+
+    // Plans towards where the destination is at a date, takes the date the way then asks for,
+    // and again. Settles fast on a destination slower than the traveller; none when it does
+    // not, for the search to take over.
+    fn aimed(
+        &self,
+        travel: &Travel,
+        from: Position,
+        to: Id<Entity>,
+        now: GameTime,
+        first: u64,
+    ) -> Result<Option<u64>, EntityError> {
+        // The most seconds of waiting at the destination not worth planning again, and never
+        // more than this part of the flight.
+        const LONGEST_WAIT: u64 = 3_600;
+        const PART: u64 = 100;
+        const AIMS: u32 = 8;
+        let mut seconds = first;
+        for aim in 0..AIMS {
+            let dates = [now, now.after(seconds)];
+            let toward = self.position(to, dates[1])?;
+            let Some(route) = self.route(travel, [from, toward], dates)? else {
+                return Ok(None);
+            };
+            let near = (route.seconds / PART).min(LONGEST_WAIT);
+            if route.seconds <= seconds && seconds - route.seconds <= near {
+                let wait = [now.after(route.seconds), dates[1]];
+                let rests = travel.met.is_empty() || self.rests(&travel.met, toward, wait)?;
+                return Ok(rests.then_some(seconds));
+            }
+            // What the way asks for, which a place that stays then meets to the second. Still
+            // short after that, a little over, not to be short by the last metres again.
+            let over = if aim < 2 { 0 } else { near / 4 };
+            seconds = route.seconds.saturating_add(over).min(LONGEST);
+        }
+        Ok(None)
     }
 
     // Ends the trips due by that date, the first to arrive first.

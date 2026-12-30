@@ -33,6 +33,8 @@ whole numbers are used.
 ## Consequences
 
 - Zones are planned where they are about when the ship gets there, then checked where they are.
-- Planning costs more: a few milliseconds with few zones, about 60 ms with 50 in the way,
-  250 ms with 200, each time a date of arrival is tried. It has to come down before large fields.
+- To keep planning light, the date of arrival is aimed (plan, take the date the way asks for,
+  again) instead of searched, the line is bent in plain 64-bit numbers, and only the zones near
+  it are looked at. Over 100 departures in the trial world, in release: 16 ms each with its one
+  zone, 87 ms with 50 zones, 1.25 s with 200. A field is meant to be one zone, not its rocks.
 - Without `ways`, nothing changes.

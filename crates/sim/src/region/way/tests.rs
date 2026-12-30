@@ -100,3 +100,15 @@ fn goes_round_one_zone_in_one_curve_whatever_side_the_captain_leans() {
         assert!(turns(&line).len() <= 3, "{bulge}: {:?}", turns(&line));
     }
 }
+
+#[test]
+fn leaves_a_way_too_long_to_hold_to_the_curve() {
+    let far = [
+        ENDS[0],
+        Position {
+            x: 2 * WIDEST,
+            y: 0,
+        },
+    ];
+    assert_eq!(way(far, &[], captain(1, 40)), None);
+}
