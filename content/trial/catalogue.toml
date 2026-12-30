@@ -382,3 +382,8 @@ response = "gradual"
 worsens = "up"
 # A tavern spreads a mood more than a street does, a library less.
 place = "Contact"
+
+# What the sun does to a ship that comes too close, and to those aboard.
+[[effect]]
+name = "Brûlure solaire"
+add = { "Robustesse" = -5 }
