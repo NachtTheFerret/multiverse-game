@@ -116,7 +116,7 @@ impl Region {
     }
 }
 
-fn offset(orbit: &Orbit, at: GameTime) -> Position {
+pub(super) fn offset(orbit: &Orbit, at: GameTime) -> Position {
     let mut angle = u32::from(orbit.phase) << 16;
     if let Some(into) = at.seconds().checked_rem(orbit.period) {
         let turned = (u128::from(into) << 32) / u128::from(orbit.period);
