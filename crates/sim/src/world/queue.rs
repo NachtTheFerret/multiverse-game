@@ -1,11 +1,11 @@
 //! The line at the entrance of a passage, and the choice of how to cross before leaving. What a
 //! traveller knows of a passage is read in one place, here: for now, all of it.
 
+use crate::time::LONGEST;
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::passage::LONGEST;
 use super::{Accepted, Gate, Passage, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;

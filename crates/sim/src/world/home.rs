@@ -2,7 +2,6 @@
 //! and without one that system through the void. No one is held between two for ever.
 
 use super::eject::drifting;
-use super::passage::LONGEST;
 use super::{Gate, World};
 use crate::catalog::Catalog;
 use crate::id::{Id, RegionId};
@@ -10,6 +9,7 @@ use crate::region::entity::Entity;
 use crate::region::path::distance;
 use crate::region::{EntityError, Position};
 use crate::time::GameTime;
+use crate::time::LONGEST;
 
 impl World {
     // Sends a traveller waiting between two systems to somewhere else of the one it left.

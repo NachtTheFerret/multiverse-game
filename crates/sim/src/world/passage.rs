@@ -1,6 +1,7 @@
 //! Between two star systems a traveller goes as a message: the region it leaves lets it go,
 //! the world carries it, the region it reaches takes it in. It is never in two, never in none.
 
+use crate::time::LONGEST;
 use serde::{Deserialize, Serialize};
 
 use super::eject::{drifting, shuts};
@@ -17,9 +18,6 @@ use crate::region::zone::recurring;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
 use crate::value::Value;
-
-// The longest a crossing may take, some thirty million years: a date past it has no sense.
-pub(super) const LONGEST: u64 = 1 << 50;
 
 /// A place of a system from which, or to which, one crosses to another system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

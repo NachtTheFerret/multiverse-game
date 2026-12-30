@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-// A year of the game in a week: a day of the game lasts 7/365 of a day.
-const DEFAULT_SECONDS: u64 = 1_657;
+// A year of the game, 364 days, in a week.
+const DEFAULT_SECONDS: u64 = (7 * 86_400u64).div_ceil(364);
 
 /// The length asked for is not one.
 #[derive(Debug, Error)]

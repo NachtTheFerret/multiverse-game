@@ -8,8 +8,7 @@ use crate::region::entity::Entity;
 use crate::region::path::distance;
 use crate::region::{EntityError, Position, Region, danger::draw};
 use crate::time::GameTime;
-
-use super::passage::LONGEST;
+use crate::time::LONGEST;
 
 impl World {
     /// Throws a traveller off its way, on that date, to a place drawn at most `aside` metres
