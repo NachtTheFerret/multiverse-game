@@ -204,6 +204,26 @@ impl Region {
         Ok(met)
     }
 
+    // The discs, at that date, of the zones a mode goes round and the ordinary way crosses.
+    pub(super) fn crossable(
+        &self,
+        ordinary: &[Met],
+        mode: &[Met],
+        at: GameTime,
+    ) -> Result<Vec<(Position, u64)>, EntityError> {
+        let barred = |met: &Met| {
+            let same = |other: &&Met| other.centre == met.centre && other.zone == met.zone;
+            ordinary.iter().filter(same).any(|other| other.blocks)
+        };
+        let mut discs = Vec::new();
+        for met in mode.iter().filter(|met| met.blocks && !barred(met)) {
+            if met.zone.is_there(at) {
+                discs.push((self.middle(met, at)?, met.zone.outer));
+            }
+        }
+        Ok(discs)
+    }
+
     // A disc nothing goes through, for who has to keep that far off what is at its middle.
     pub(super) fn wall(&self, centre: Id<Entity>, radius: u64) -> Result<Met, EntityError> {
         let zone = Zone {

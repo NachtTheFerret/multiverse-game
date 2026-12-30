@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::danger::draw;
 use super::motion::{Motion, Phases};
-use super::path::{Leg, Met, distance};
+use super::path::{Leg, Met, distance, nearest};
 use super::way::Captain;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
@@ -55,6 +55,10 @@ struct Cruise {
     danger: u8,
     met: Vec<Met>,
 }
+
+// What is gone in one mode: what it meets in it, how it moves, what it multiplies the danger
+// by, and its two ends.
+type Part<'a> = (&'a [Met], Motion, u8, [Position; 2]);
 
 /// What a traveller goes through space with, and what it meets there.
 pub(super) struct Travel {
@@ -247,21 +251,60 @@ impl Region {
             }
         }
         let met = [&cruise.met[..], &walls].concat();
-        let parts = [
-            (&travel.met, travel.normal, 1, [from, first]),
-            (&met, cruise.motion, cruise.danger, [first, last]),
-            (&travel.met, travel.normal, 1, [last, toward]),
+        let ordinary = |ends| (&travel.met[..], travel.normal, 1, ends);
+        let cruising = |ends| (&met[..], cruise.motion, cruise.danger, ends);
+        let round = [
+            ordinary([from, first]),
+            cruising([first, last]),
+            ordinary([last, toward]),
         ];
+        let mut best = self.chain(travel.captain, &round, departs)?;
+        // Or out of cruise on the way, across what the ordinary way takes and cruise does not.
+        let discs = self.crossable(&travel.met, &cruise.met, departs)?;
+        let across = stretches([first, last], &discs);
+        if across.is_empty() {
+            return Ok(best);
+        }
+        let length = distance(first, last);
+        let mut parts = vec![ordinary([from, first])];
+        let mut reached = first;
+        for [enters, leaves] in across {
+            let into = between([first, last], enters, length);
+            let out_of = between([first, last], leaves, length);
+            parts.push(cruising([reached, into]));
+            parts.push(ordinary([into, out_of]));
+            reached = out_of;
+        }
+        parts.push(cruising([reached, last]));
+        parts.push(ordinary([last, toward]));
+        let through = self.chain(travel.captain, &parts, departs)?;
+        if let Some(through) = through
+            && best
+                .as_ref()
+                .is_none_or(|best| through.seconds < best.seconds)
+        {
+            best = Some(through);
+        }
+        Ok(best)
+    }
+
+    // The stages of those parts one after the other; none when one of them has no way.
+    fn chain(
+        &self,
+        captain: Option<Captain>,
+        parts: &[Part<'_>],
+        departs: GameTime,
+    ) -> Result<Option<Route>, EntityError> {
         let mut route = Route {
             seconds: 0,
             stages: Vec::new(),
         };
-        for (met, motion, danger, ends) in parts {
+        for &(met, motion, danger, ends) in parts {
             if ends[0] == ends[1] {
                 continue;
             }
             let start = departs.after(route.seconds);
-            let Some(mut stage) = self.stage(met, motion, ends, start, travel.captain)? else {
+            let Some(mut stage) = self.stage(met, motion, ends, start, captain)? else {
                 return Ok(None);
             };
             stage.after = route.seconds;
@@ -373,6 +416,38 @@ fn way_out([from, toward]: [Position; 2], centre: Position, radius: u64) -> u64 
         .saturating_add(2)
         .clamp(0, length);
     u64::try_from(out).expect("within the way")
+}
+
+// The parts of the straight line that lie in one of those discs, each from where it enters to
+// where it leaves, a little wide so that both are outside; none for a disc an end is in.
+fn stretches([from, toward]: [Position; 2], discs: &[(Position, u64)]) -> Vec<[u64; 2]> {
+    let length = distance(from, toward);
+    let mut found = Vec::new();
+    for &(centre, radius) in discs {
+        // A hundredth wider.
+        let radius = radius.saturating_add(radius / 100);
+        if distance(from, centre) <= radius || distance(toward, centre) <= radius {
+            continue;
+        }
+        let nearest = nearest([from, toward], centre);
+        if distance(nearest, centre) >= radius {
+            continue;
+        }
+        // Out of the disc from its nearest point, both ways.
+        let middle = distance(from, nearest);
+        let enters = middle.saturating_sub(way_out([nearest, from], centre, radius));
+        let leaves = middle.saturating_add(way_out([nearest, toward], centre, radius));
+        found.push([enters, leaves.min(length)]);
+    }
+    found.sort_unstable();
+    let mut joined: Vec<[u64; 2]> = Vec::new();
+    for [enters, leaves] in found {
+        match joined.last_mut() {
+            Some(last) if enters <= last[1] => last[1] = last[1].max(leaves),
+            _ => joined.push([enters, leaves]),
+        }
+    }
+    joined
 }
 
 #[cfg(test)]
