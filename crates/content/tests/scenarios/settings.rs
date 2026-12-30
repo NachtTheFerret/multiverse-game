@@ -193,6 +193,43 @@ fn trip_cases() -> Vec<Case> {
     ]
 }
 
+// A rock the boat of the dock finds in its way, and how much room its captain keeps off it.
+const ROCK: &str = "[[entity]]\nname = \"rock\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 50000 }\n[[zone]]\naround = \"rock\"\nouter = 20000\npace = 0\n";
+
+fn way_cases() -> Vec<Case> {
+    let barred = [DOCK, ROCK].concat();
+    let narrow = "\nways = { margin = [10, 10] }";
+    let sized = "\ndocking = { size = \"pace\", largest = \"pace\" }\nways = { margin = [10, 10] }";
+    let set = |field, rows: &str, also, from, to| Case {
+        also,
+        ..case("ways", field, rows, from, to)
+    };
+    vec![
+        case(
+            "rules",
+            "ways",
+            DOCK,
+            "resistance = 125",
+            "resistance = 125\nways = { margin = [0, 0], bulge = 80 }",
+        ),
+        set("margin", &barred, narrow, "[10, 10]", "[150, 150]"),
+        set(
+            "margin_per_size",
+            &barred,
+            sized,
+            "[10, 10] }",
+            "[10, 10], margin_per_size = 150 }",
+        ),
+        set(
+            "bulge",
+            DOCK,
+            narrow,
+            "[10, 10] }",
+            "[10, 10], bulge = 80 }",
+        ),
+    ]
+}
+
 // Someone whose anger pushes against itself, so that it turns back every few days.
 const SEESAW: &str = r#"
 [[link]]
@@ -849,6 +886,7 @@ fn changes_the_world_with_every_setting() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -928,6 +966,10 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("entity", "values"),
     ("profiles", "name"),
     ("profiles", "degree"),
+    ("rules", "ways"),
+    ("ways", "margin"),
+    ("ways", "margin_per_size"),
+    ("ways", "bulge"),
 ];
 
 // What can be seen of a living world that takes the settings of `new` from its second day on.
@@ -959,6 +1001,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -1004,6 +1047,7 @@ fn has_a_case_for_every_field_of_the_files() {
         ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
         ("docking", "[rules]\ndocking = { zzz = 1 }\n".to_owned()),
         ("trip_acts", "[rules]\ntrip_acts = { zzz = 1 }\n".to_owned()),
+        ("ways", "[rules]\nways = { zzz = 1 }\n".to_owned()),
         ("rooms", format!("{profile}rooms = [{{ zzz = 1 }}]\n")),
         ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
         (
@@ -1049,6 +1093,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -1067,6 +1112,7 @@ fn has_a_case_for_every_field_of_the_files() {
         "accepts",
         "docking",
         "trip_acts",
+        "ways",
         "rooms",
         "values",
         "tags",

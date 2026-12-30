@@ -16,7 +16,7 @@ Numbers are whole points.
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `here` (only with `contents`: read where the entity is, not where it lives; the groups it is part of still come first), `place` (only with `contacts`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
 | `[[trigger]]` | `name`, `when` (conditions; `share` on a value of the actor is the least percent of a group it must be true of), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `bar` ([-100, 100]), `speed`, `acceleration`, `front_braking`, `turn`, `modes`, `accepted_risk` (5), `risk`, `trip_acts`, `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `tally_days` (30), `effect_packets` (10), `sorting_days` (30), `split_share` (25), `split_segment` (1), `groups_per_place` (20), `merge_gap` (10), `most_acting` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
+| `[rules]` | `bar` ([-100, 100]), `speed`, `acceleration`, `front_braking`, `turn`, `modes`, `accepted_risk` (5), `risk`, `trip_acts`, `ways`, `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `tally_days` (30), `effect_packets` (10), `sorting_days` (30), `split_share` (25), `split_segment` (1), `groups_per_place` (20), `merge_gap` (10), `most_acting` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property), `orbit` (`around`, `distance` in kilometres, `days` for a turn, `angle` in degrees, taken within 360); for a group, `headcount`, `parent` (the group it is part of) and `spread` (by bar, how many rest in each segment, `"-1"` below the middle, `"1"` above) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
@@ -107,6 +107,15 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 `danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
 too. A ship goes round a zone whose danger is past
+`ways = { margin, margin_per_size, bulge }` in `[rules]` makes each captain draw their own way,
+a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no
+one through, in percent of its radius: one that accepts more risk than the world does draws in
+the lower half, one that accepts less in the upper half. `margin_per_size` adds percent for each
+point of the docking size. `bulge` is the most a way is bowed, in percent of its length, even
+with nothing to go round: round what is in the way it bows outwards, and where the way passes
+on both sides it does not bow, so that it never waves. Where no such line goes through, the single curve is tried. Without
+`ways`, a way is straight unless something bars it.
+
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
 travel: on getting there, on finding no way, or a door shut or too small, and when a dangerous zone harms a
 ship. A case left out notes nothing.

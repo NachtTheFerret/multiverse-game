@@ -5,7 +5,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::orbit::offset;
-use super::trip::LONGEST;
+use super::trip::{LONGEST, duration};
+use super::way::{Captain, Disc, evenly, way};
 use super::zone::Zone;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
@@ -16,6 +17,8 @@ use crate::time::GameTime;
 // A path is measured in this many pieces, and kept as one point out of sixteen of them.
 const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
+// A captain's way winds more: more of its points are kept.
+const PIECES_A_WINDING_LEG: i128 = 8;
 // A curve leans to a side by sixteenths of its length: these, the gentlest first.
 const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
 // A zone may move while a piece is flown: it is looked at this many times along it, and more
@@ -72,23 +75,23 @@ struct Span {
 }
 
 impl Met {
-    // Whether it may ever come over the triangle those three points make, when no piece of
-    // the path takes longer than `piece`.
-    fn may_touch(&self, points: [Position; 3], piece: u64) -> bool {
+    // Whether it may ever come among those points, or between them, when no piece of the path
+    // takes longer than `piece`.
+    fn may_touch(&self, points: &[Position], piece: u64) -> bool {
         // Metres of roundings.
         const SLACK: u64 = 8;
         let Some(span) = self.span else {
             return true;
         };
-        // Outside: the box around the triangle is past its reach.
+        // Outside: the box around the points is past its reach.
         let reach = i128::from(span.outer.saturating_add(SLACK));
-        let near = |base: i64, along: [i64; 3]| {
-            let low = along.into_iter().min().unwrap_or(0);
-            let high = along.into_iter().max().unwrap_or(0);
+        let near = |base: i64, along: fn(&Position) -> i64| {
+            let low = points.iter().map(along).min().unwrap_or(0);
+            let high = points.iter().map(along).max().unwrap_or(0);
             i128::from(low) - reach <= i128::from(base)
                 && i128::from(base) <= i128::from(high) + reach
         };
-        if !(near(span.base.x, points.map(|p| p.x)) && near(span.base.y, points.map(|p| p.y))) {
+        if !(near(span.base.x, |p| p.x) && near(span.base.y, |p| p.y)) {
             return false;
         }
         // Inside: it turns all around. Between two looks it cuts across its circle, hardly at
@@ -98,8 +101,8 @@ impl Met {
             turn >= 2 * LOOKS_A_TURN && piece / (MOST_LOOKS / LOOKS_A_TURN) <= turn
         });
         let cut = (span.widest / 1_000).saturating_add(SLACK);
-        let farthest = points.map(|point| distance(point, span.base));
-        let farthest = farthest.into_iter().max().unwrap_or(0);
+        let farthest = points.iter().map(|&point| distance(point, span.base));
+        let farthest = farthest.max().unwrap_or(0);
         !(looked && farthest < span.inner.saturating_sub(cut))
     }
 }
@@ -126,7 +129,11 @@ impl Region {
     }
 
     // The risk of a day a ship takes without being ordered to: its own when it is written.
-    fn accepted_risk(&self, catalog: &Catalog, ship: Id<Entity>) -> Result<u8, EntityError> {
+    pub(super) fn accepted_risk(
+        &self,
+        catalog: &Catalog,
+        ship: Id<Entity>,
+    ) -> Result<u8, EntityError> {
         let Some(rules) = catalog.rules() else {
             return Ok(0);
         };
@@ -253,19 +260,36 @@ impl Region {
         met.fixed.map_or_else(|| self.position(met.centre, at), Ok)
     }
 
-    // The least leaning curve that goes through, the quicker side of two.
+    // The captain's own way when the world has them and it goes through; else the least
+    // leaning curve that does, the quicker side of two.
     pub(super) fn path(
         &self,
         met: &[Met],
         [from, toward]: [Position; 2],
         speed: u64,
         now: GameTime,
+        captain: Option<Captain>,
     ) -> Result<Option<Path>, EntityError> {
+        if let Some(captain) = captain {
+            let discs = self.discs(met, [from, toward], speed, now)?;
+            if let Some(line) = way([from, toward], &discs, captain) {
+                let pieces = i64::try_from(PIECES).expect("a few");
+                let points = evenly(&line, pieces);
+                let kept = PIECES_A_WINDING_LEG;
+                if let Some(path) = self.walk(met, &points, kept, speed, now)? {
+                    return Ok(Some(path));
+                }
+            }
+        }
         for lean in LEANS {
             let mut found: Option<Path> = None;
             let sides = [Some(lean), (lean > 0).then_some(-lean)];
             for side in sides.into_iter().flatten() {
-                if let Some(path) = self.walk(met, [from, toward], side, speed, now)?
+                let control = control(from, toward, side);
+                let points: Vec<_> = (0..=PIECES)
+                    .map(|piece| on_curve([from, control, toward], piece))
+                    .collect();
+                if let Some(path) = self.walk(met, &points, PIECES_A_LEG, speed, now)?
                     && found.as_ref().is_none_or(|f| path.seconds < f.seconds)
                 {
                     found = Some(path);
@@ -276,6 +300,29 @@ impl Region {
             }
         }
         Ok(None)
+    }
+
+    // What lets no one through, each where it is about when the ship gets there. A ring is
+    // left to the curves when an end is within its bounds.
+    fn discs(
+        &self,
+        met: &[Met],
+        [from, toward]: [Position; 2],
+        speed: u64,
+        now: GameTime,
+    ) -> Result<Vec<Disc>, EntityError> {
+        let mut discs = Vec::new();
+        for met in met.iter().filter(|met| met.blocks) {
+            let gone = distance(from, self.middle(met, now)?).min(distance(from, toward));
+            let when = now.after(duration(gone, speed.max(1)).min(LONGEST));
+            if met.zone.is_there(when) {
+                discs.push(Disc {
+                    centre: self.middle(met, when)?,
+                    radius: met.zone.outer,
+                });
+            }
+        }
+        Ok(discs)
     }
 
     // How a zone meets a piece of the path, if it does: seen from the zone, which moves too.
@@ -361,36 +408,36 @@ impl Region {
         Ok(true)
     }
 
-    // No piece of that curve takes longer, in seconds, however slowed.
-    fn longest_piece(met: &[Met], [from, control, toward]: [Position; 3], speed: u64) -> u64 {
+    // No piece of those points takes longer, in seconds, however slowed.
+    fn longest_piece(met: &[Met], points: &[Position], speed: u64) -> u64 {
         let pace = met
             .iter()
             .map(|met| met.pace)
             .filter(|&pace| pace > 0)
             .min();
         let pace = u128::from(pace.unwrap_or(PERCENT).min(PERCENT));
-        let longest = distance(from, control).max(distance(control, toward));
-        let metres = u128::from(longest) * 2 / PIECES.unsigned_abs() + 2;
+        let longest = points.windows(2).map(|w| distance(w[0], w[1])).max();
+        let metres = u128::from(longest.unwrap_or(0)) + 2;
         let seconds = metres * 3_600 * u128::from(PERCENT) / (pace * u128::from(speed.max(1)));
         u64::try_from(seconds).unwrap_or(u64::MAX)
     }
 
-    // Follows one curve piece by piece. None when something lets no one through it.
+    // Follows a line piece by piece, keeping a point every `kept` pieces. None when something
+    // lets no one through it.
     fn walk(
         &self,
         met: &[Met],
-        [from, toward]: [Position; 2],
-        lean: i64,
+        points: &[Position],
+        kept: i128,
         speed: u64,
         now: GameTime,
     ) -> Result<Option<Path>, EntityError> {
-        let control = control(from, toward, lean);
-        // What never comes near this curve changes nothing of it: left out, at every piece.
-        let area = [from, control, toward];
-        let piece = Self::longest_piece(met, area, speed);
+        let from = points[0];
+        // What never comes near this line changes nothing of it: left out, at every piece.
+        let piece = Self::longest_piece(met, points, speed);
         let met: Vec<&Met> = met
             .iter()
-            .filter(|met| met.may_touch(area, piece))
+            .filter(|met| met.may_touch(points, piece))
             .collect();
         let mut legs = Vec::new();
         // Metres, a slowed one counting for more.
@@ -403,8 +450,7 @@ impl Region {
             let centre = self.middle(met, now)?;
             caught.push(met.zone.is_there(now) && touches([from, from], centre, &met.zone));
         }
-        for piece in 1..=PIECES {
-            let next = on_curve([from, control, toward], piece);
+        for (piece, &next) in (1..).zip(&points[1..]) {
             let metres = u128::from(distance(last, next));
             let flown = |pace: u8| {
                 let slowed = metres * 3_600 * u128::from(PERCENT) / u128::from(pace.max(1));
@@ -444,7 +490,7 @@ impl Region {
             }
             (work, seconds) = flown(pace);
             caught = still;
-            if piece % PIECES_A_LEG == 0 {
+            if piece % kept == 0 {
                 legs.push(Leg {
                     after: seconds,
                     at: next,
@@ -499,6 +545,12 @@ fn narrow(metres: i128) -> i64 {
 
 // Whether a straight piece comes within the zone, hole of a ring left out.
 pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
+    let farthest = distance(a, centre).max(distance(b, centre));
+    distance(nearest([a, b], centre), centre) <= zone.outer && farthest >= zone.inner
+}
+
+// The point of a straight piece the nearest to another.
+pub(super) fn nearest([a, b]: [Position; 2], centre: Position) -> Position {
     // Fixed point, in 2^20ths of the piece, keeps the products small.
     const ONE: i128 = 1 << 20;
     let (dx, dy) = (
@@ -518,12 +570,10 @@ pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> b
         dot / (length / ONE)
     };
     let along = along.clamp(0, ONE);
-    let nearest = Position {
+    Position {
         x: narrow(i128::from(a.x) + dx * along / ONE),
         y: narrow(i128::from(a.y) + dy * along / ONE),
-    };
-    let farthest = distance(a, centre).max(distance(b, centre));
-    distance(nearest, centre) <= zone.outer && farthest >= zone.inner
+    }
 }
 
 // In a straight line, in whole metres.

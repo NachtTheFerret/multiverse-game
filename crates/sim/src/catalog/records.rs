@@ -179,6 +179,20 @@ pub struct Docking {
     pub largest_property_id: Id<Property>,
 }
 
+/// How captains draw their ways, each their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ways {
+    /// The least and the most room a captain keeps around what lets no one through, in percent
+    /// of its radius.
+    pub margin: [u16; 2],
+    /// What each point of its size adds to that room, in percent, when places have sizes.
+    #[serde(default)]
+    pub margin_per_size: u16,
+    /// The most a way is bowed to a side, in percent of its length.
+    #[serde(default)]
+    pub bulge: u8,
+}
+
 /// The acts noted of those who travel; one left out notes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TripActs {
@@ -494,6 +508,9 @@ pub struct Rules {
     /// How large a place takes. Without it, everything goes everywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub docking: Option<Docking>,
+    /// How captains draw their ways. Without it, a way is straight unless something bars it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ways: Option<Ways>,
     /// The acts noted of those who travel.
     #[serde(default)]
     pub trip_acts: TripActs,
