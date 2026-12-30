@@ -124,7 +124,8 @@ taking twice as much. The shield takes a shock first and the hull what is left, 
 back. A shock the shield takes whole does nothing else; one that gets past it puts the effect of the
 zone as before. A ship whose hull is gone is broken down: it sets out no more, and under way through
 space it stops where it is. A captain also crosses a zone whose shocks of a day their shield, as it
-is when they leave, is expected to take, whatever `accepted_risk` says. A ship with none of the
+is when they leave, is expected to take all the way through, at its ordinary speed and filling
+back on the way, whatever `accepted_risk` says. A ship with none of the
 numbers, and a zone without `damage`, are as before
 ([0031](../decisions/0031-shields-take-shocks-before-the-hull.md)).
 
@@ -140,9 +141,9 @@ late. `side` is how much longer, in percent, a way on one side may be and still 
 of the span more for each point of docking size, sizes running from 0 to 10. Where no such line goes through, the single curve is tried. Without
 `ways`, a way is straight unless something bars it.
 
-`trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
+`trip_acts = { arrived, no_way, shut, harmed, broken }` in `[rules]` names the acts noted of those who
 travel: on getting there, on finding no way, or a door shut or too small, and when a dangerous zone harms a
-ship, once for each collision in a field. A case left out notes nothing.
+ship, once for each collision in a field, and `broken` when one breaks down, its call for help. A case left out notes nothing.
 
 ## Orbits
 

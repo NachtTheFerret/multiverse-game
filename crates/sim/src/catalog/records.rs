@@ -232,6 +232,9 @@ pub struct TripActs {
     pub shut: Option<Id<Profile>>,
     /// A ship harmed in a dangerous zone.
     pub harmed: Option<Id<Profile>>,
+    /// A ship that breaks down: its call for help.
+    #[serde(default)]
+    pub broken: Option<Id<Profile>>,
 }
 
 /// A model that entities take their values from. A profile never changes once it is used.

@@ -161,6 +161,26 @@ impl Region {
         Ok(self.thousandths(catalog, ship, Some(docking.size_property_id))? / 1_000)
     }
 
+    // The days, one at least, a ship takes to go through a zone at what it keeps of its speed, in and
+    // out, and the thousandths its shield gets back in each.
+    fn days_through(
+        &self,
+        catalog: &Catalog,
+        ship: Id<Entity>,
+        zone: &Zone,
+        pace: u8,
+    ) -> Result<(u64, u64), EntityError> {
+        let rules = catalog.rules();
+        let speed = rules.and_then(|rules| rules.speed_property_id);
+        // In kilometres an hour, so its thousandths are metres an hour.
+        let day = self.thousandths(catalog, ship, speed)?.saturating_mul(24);
+        let day = day.saturating_mul(u64::from(pace)) / u64::from(PERCENT);
+        let through = zone.outer.saturating_sub(zone.inner).saturating_mul(2);
+        let days = through.div_ceil(day.max(1)).max(1);
+        let recharge = rules.and_then(|rules| rules.protection.recharge_property_id);
+        Ok((days, self.thousandths(catalog, ship, recharge)?))
+    }
+
     // Every zone of the region, eased by what the ship has against it, in a mode that
     // multiplies their danger. Ordered to cross, only what lets no one through turns it aside.
     pub(super) fn met(
@@ -189,15 +209,19 @@ impl Region {
                     .saturating_mul(zone.strikes(size, most))
                     .saturating_mul(u64::from(times));
                 let mut feared = risked > u64::from(accepted) * u64::from(PERCENT);
-                // Nor is a zone feared whose shocks of a day the shield is expected to take.
+                // Nor is a zone feared whose shocks, all the way through, the shield is expected to take.
                 if feared && zone.damage > 0 {
                     let left = match shield {
                         Some(left) => left,
                         None => *shield.insert(self.shield_left(catalog, ship, now)?),
                     };
+                    let (days, back) = self.days_through(catalog, ship, &zone, pace)?;
+                    let had = left.saturating_add(back.saturating_mul(days - 1));
                     // Hundredths of a percent of a day, times points: ten are a thousandth.
-                    feared =
-                        risked.saturating_mul(u64::from(zone.damage)) > left.saturating_mul(10);
+                    let shocks = risked.saturating_mul(u64::from(zone.damage));
+                    // What a day brings must be there when it starts, whatever comes back later.
+                    feared = shocks > left.saturating_mul(10)
+                        || shocks.saturating_mul(days) > had.saturating_mul(10);
                 }
                 let blocks = pace == 0 || (!cross && feared);
                 // What neither stops nor slows the ship changes nothing of its path.

@@ -97,6 +97,9 @@ impl Region {
         self.saved = false;
         if breaks {
             self.break_down(id, now)?;
+            // Its call for help; who hears it comes with what people know.
+            let rules = catalog.rules();
+            self.note(rules.and_then(|rules| rules.trip_acts.broken), id);
         }
         Ok(through)
     }

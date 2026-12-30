@@ -16,7 +16,7 @@ const WORLD: &str = r#"
 [rules]
 speed = "speed"
 protection = { hull = "hull", shield = "shield", recharge = "recharge" }
-trip_acts = { harmed = "hurt" }
+trip_acts = { harmed = "hurt", broken = "help" }
 levels = [16, 46, 71, 89]
 resistance = 125
 reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
@@ -72,6 +72,10 @@ name = "act"
 type = "act"
 [[profile]]
 name = "hurt"
+type = "act"
+parent = "act"
+[[profile]]
+name = "help"
 type = "act"
 parent = "act"
 
@@ -137,7 +141,16 @@ impl Played {
         let damage = self.region().damage(self.id("boat"));
         let damage = damage.copied().unwrap_or_default();
         let Damage { hull, shield, .. } = damage;
-        (hull / 1_000, shield / 1_000, self.region().facts().count())
+        (hull / 1_000, shield / 1_000, self.noted("hurt").len())
+    }
+
+    // Who was noted doing an act, and when.
+    fn noted(&self, act: &str) -> Vec<(Id<Entity>, GameTime)> {
+        let facts = self.region().facts().filter(|fact| {
+            let profile = self.catalog.profile(fact.act_profile_id);
+            profile.is_some_and(|profile| profile.name == act)
+        });
+        facts.map(|fact| (fact.actor_id, fact.at)).collect()
     }
 }
 
@@ -245,8 +258,17 @@ fn harms_as_before_an_unshielded_ship_struck_by_a_rock_of_nothing() {
 
 // When the boat reaches a far port, a shower across the way that it only enters if it may.
 fn arrives(shield: u32) -> u64 {
+    arrives_with(&format!("shield = {{ base = {shield} }}"))
+}
+
+fn arrives_with(shield: &str) -> u64 {
+    arrives_in(shield, 100)
+}
+
+fn arrives_in(shield: &str, pace: u8) -> u64 {
     let text = WORLD
-        .replace("shield = { base = 15 }", &format!("shield = {{ base = {shield} }}"))
+        .replace("shield = { base = 15 }", shield)
+        .replace("pace = 100", &format!("pace = {pace}"))
         .replace("danger = 100", "danger = 60")
         .replace("outer = 10000000", "outer = 100000")
         .replace(
@@ -261,7 +283,59 @@ fn arrives(shield: u32) -> u64 {
 }
 
 #[test]
-fn crosses_what_its_shield_is_expected_to_take() {
-    // A day is worth six points of shocks.
-    assert!(arrives(6) < arrives(5));
+fn crosses_what_its_shield_is_expected_to_take_all_the_way_through() {
+    // Nine days inside, each worth six points of shocks.
+    assert!(arrives(54) < arrives(53));
+}
+
+#[test]
+fn calls_for_help_once_when_it_breaks_down() {
+    let mut played = Played::new(&WORLD.replace("hull = { base = 100 }", "hull = { base = 5 }"));
+
+    played.days(10);
+
+    let calls = played.noted("help");
+    let second_day = GameTime::from_seconds(2 * SECONDS_PER_DAY);
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, played.id("boat"));
+    assert!(calls[0].1 >= second_day, "{:?}", calls[0].1);
+}
+
+#[test]
+fn lets_a_craft_stowed_in_a_broken_ship_set_out_from_where_it_stopped() {
+    let flying = WORLD
+        .replace("hull = { base = 100 }, shield = { base = 15 }", "hull = { base = 5 }")
+        .replace(
+            "location = \"port\"",
+            "location = \"port\"\ngoing = \"far\"\ncross = true\n[[entity]]\nname = \"pod\"\nprofile = \"ship\"\nlocation = \"boat\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }",
+        );
+    let mut played = Played::new(&flying);
+    played.days(2);
+    let (boat, pod, port) = (played.id("boat"), played.id("pod"), played.id("port"));
+    let now = played.world.now();
+    let stopped = played.region().position(boat, now).expect("somewhere");
+    let catalog = played.catalog;
+
+    let region = played.world.region_mut(RegionId::default());
+    region
+        .set_out_across(&catalog, pod, port, now)
+        .expect("it flies");
+
+    let trip = region.trip(pod).expect("under way");
+    assert_eq!(trip.from, stopped);
+}
+
+#[test]
+fn does_not_count_on_what_comes_back_to_a_shield_too_small_for_one_day() {
+    // Recharged by ten a day, a shield of five never holds the six of a day.
+    let slow = arrives_with("shield = { base = 5 }, recharge = { base = 10 }");
+
+    assert_eq!(slow, arrives(5));
+}
+
+#[test]
+fn counts_the_longer_time_a_slowing_zone_holds_it() {
+    let shield = "shield = { base = 54 }";
+
+    assert!(arrives_in(shield, 50) > arrives_in(shield, 100) * 101 / 100);
 }

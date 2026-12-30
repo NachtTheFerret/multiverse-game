@@ -283,6 +283,8 @@ pub struct TripActsEntry {
     pub shut: Option<String>,
     /// Noted of a ship harmed in a dangerous zone.
     pub harmed: Option<String>,
+    /// Noted of a ship that breaks down.
+    pub broken: Option<String>,
 }
 
 /// A place inside what a profile gives birth to.
