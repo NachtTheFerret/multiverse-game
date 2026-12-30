@@ -108,7 +108,7 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
 too. A ship goes round a zone whose danger is past
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
-travel: on getting there, on finding no way or a door shut, and when a dangerous zone harms a
+travel: on getting there, on finding no way, or a door shut or too small, and when a dangerous zone harms a
 ship. A case left out notes nothing.
 
 `accepted_risk` (in `[rules]`, 5 by default; `risk` there names a number of the ship that replaces

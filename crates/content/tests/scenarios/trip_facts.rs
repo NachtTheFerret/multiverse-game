@@ -145,6 +145,17 @@ fn who_is_turned_away_leaves_a_fact_of_why() {
         "distance = 2000 }\naccess = \"closed\"",
     );
     assert_eq!(noted(&shut), ["refused"]);
+    let small = staying
+        .replace(
+            "resistance = 125",
+            "resistance = 125\ndocking = { size = \"speed\", largest = \"door\" }",
+        )
+        .replace(
+            "[[profile_type]]\nname = \"any\"\nproperties = []",
+            "[[property]]\nname = \"door\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 10\nspeed = 1\n[[profile_type]]\nname = \"any\"\nproperties = [\"door\"]",
+        )
+        .replace("distance = 2000 }", "distance = 2000 }\nvalues = { door = 1 }");
+    assert_eq!(noted(&small), ["refused"]);
     let walled = staying.replace(
         "[[effect]]",
         "[[zone]]\naround = \"port\"\nouter = 10\npace = 0\n[[effect]]",

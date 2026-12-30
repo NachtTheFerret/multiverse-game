@@ -186,7 +186,7 @@ pub struct TripActs {
     pub arrived: Option<Id<Profile>>,
     /// Whoever finds no way through the zones, and stays.
     pub no_way: Option<Id<Profile>>,
-    /// Whoever finds a door shut to them, and stays.
+    /// Whoever finds a door shut to them, or too small for them, and stays.
     pub shut: Option<Id<Profile>>,
     /// A ship harmed in a dangerous zone.
     pub harmed: Option<Id<Profile>>,

@@ -10,7 +10,7 @@ zone had harmed (issue 172).
 ## Decision
 
 `[rules] trip_acts` names one act for each of four cases: `arrived`, `no_way`, `shut` and
-`harmed`. A case without an act is not noted. The fact is an ordinary one: it is done at the
+`harmed`. A place too large a traveller is refused by counts as shut. A case without an act is not noted. The fact is an ordinary one: it is done at the
 next beat, with the effects of its act, and is kept and forgotten as any other.
 
 ```mermaid
@@ -22,4 +22,4 @@ flowchart LR
 ## Consequences
 
 A harmed ship is noted each day it is harmed. Departures and arrivals between systems are not
-noted yet. A refusal noted during a day is dated at the next beat.
+noted yet (issue 235). A refusal noted during a day is dated at the next beat.

@@ -181,7 +181,7 @@ impl Region {
             .unwrap_or_default();
         match &left {
             Err(EntityError::NoWay(_)) => self.note(acts.no_way, id),
-            Err(EntityError::Shut(_)) => self.note(acts.shut, id),
+            Err(EntityError::Shut(_) | EntityError::WrongSize(_)) => self.note(acts.shut, id),
             _ => {}
         }
         left
