@@ -106,13 +106,8 @@ impl Region {
         };
         let wider = size.saturating_mul(u64::from(ways.margin_per_size));
         let margin = (least + pick(1, most - least)).saturating_add(wider);
-        // How long it turns: drawn, and longer the larger the ship, within the bounds.
-        let [short, long] = ways.sweep.map(u64::from);
-        let long = long.max(short);
-        let heavy = size.saturating_mul(long - short) / 10;
-        let rounds = (short + pick(3, long - short))
-            .saturating_add(heavy)
-            .min(long);
+        let drawn = pick(3, u64::from(ways.sweep[1].saturating_sub(ways.sweep[0])));
+        let rounds = bends(ways.sweep, drawn, size);
         // Thousandths, to one side or the other.
         let bend = |rank: u64, most: u64| {
             let drawn = i64::try_from(pick(rank, 2 * most)).unwrap_or(0);
@@ -126,7 +121,7 @@ impl Region {
             bulge: bend(2, bulge),
             skew: bend(4, u64::from(ways.skew.min(100)) * 10),
             side: bend(5, u64::from(ways.side.min(50)) * 10),
-            rounds: u32::try_from(rounds).unwrap_or(u32::MAX),
+            rounds,
         }))
     }
 
@@ -274,6 +269,15 @@ fn liked([least, most]: [u16; 2], risk: Ordering) -> [u64; 2] {
         Ordering::Less => [half, most],
         Ordering::Equal => [least, most],
     }
+}
+
+// How many times a line is bent: what was drawn within the bounds, and a tenth of their span
+// more for each point of size, up to the most. Sizes are meant to run from 0 to 10.
+fn bends([short, long]: [u16; 2], drawn: u64, size: u64) -> u32 {
+    let [short, long] = [u64::from(short), u64::from(long.max(short))];
+    let heavy = size.saturating_mul(long - short) / 10;
+    let rounds = short.saturating_add(drawn).saturating_add(heavy);
+    u32::try_from(rounds.min(long)).unwrap_or(u32::MAX)
 }
 
 // The point that far from the first end towards the other, `length` apart.

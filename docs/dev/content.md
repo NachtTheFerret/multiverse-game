@@ -115,8 +115,8 @@ point of the docking size. `bulge` is the most a way is bowed, in percent of its
 with nothing to go round: round what is in the way it bows outwards, and where the way passes
 on both sides it does not bow, so that it never waves. `skew` moves where the bow is strongest towards one end, so that one turns early and another
 late. `side` is how much longer, in percent, a way on one side may be and still be taken.
-`sweep = [least, most]` is how long the line is bent: more for a longer, gentler turn, and more
-the larger the ship. Where no such line goes through, the single curve is tried. Without
+`sweep = [least, most]` is how long the line is bent: more for a longer, gentler turn, and a tenth
+of the span more for each point of docking size, sizes running from 0 to 10. Where no such line goes through, the single curve is tried. Without
 `ways`, a way is straight unless something bars it.
 
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
