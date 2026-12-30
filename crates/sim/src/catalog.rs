@@ -659,6 +659,13 @@ impl Catalog {
             }) {
                 return Err(CatalogError::Rules("docking compares numbers"));
             }
+            let protection = crate::region::protection_properties(rules.protection);
+            if protection.into_iter().flatten().any(|property| {
+                let found = self.properties.get(&property);
+                found.is_none_or(|row| row.kind != PropertyKind::Number)
+            }) {
+                return Err(CatalogError::Rules("protection counts in numbers"));
+            }
             if rules.risk_property_id.is_some_and(|property| {
                 let found = self.properties.get(&property);
                 found.is_none_or(|row| row.kind != PropertyKind::Number)

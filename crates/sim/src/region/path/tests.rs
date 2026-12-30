@@ -41,6 +41,7 @@ fn looks_often_enough_to_see_a_moon_that_turns_fast() {
             eased_by: None,
             rock: 0,
             crush_id: None,
+            damage: 0,
             starts: GameTime::START,
             lasts: None,
             every: None,
@@ -74,6 +75,7 @@ fn leaves_out_a_zone_that_neither_stops_nor_slows() {
         eased_by: None,
         rock: 0,
         crush_id: None,
+        damage: 0,
         starts: GameTime::START,
         lasts: None,
         every: None,
@@ -87,7 +89,9 @@ fn leaves_out_a_zone_that_neither_stops_nor_slows() {
         .expect("a star");
     let catalog = Catalog::new(crate::catalog::Rows::default()).expect("an empty catalogue");
 
-    let met = region.met(&catalog, ship, false, 1).expect("zones read");
+    let met = region
+        .met(&catalog, ship, false, 1, GameTime::START)
+        .expect("zones read");
 
     assert_eq!(met.len(), 1);
     assert_eq!(met[0].fixed, Some(Position::default()));
@@ -108,6 +112,7 @@ fn a_ship_caught_in_a_still_zone_does_not_leave_through_its_middle() {
             eased_by: None,
             rock: 0,
             crush_id: None,
+            damage: 0,
             starts: GameTime::START,
             lasts: None,
             every: None,
@@ -197,6 +202,7 @@ fn charges_a_narrow_slowing_zone_across_a_captain_s_way_for_little_more_than_its
         eased_by: None,
         rock: 0,
         crush_id: None,
+        damage: 0,
         starts: GameTime::START,
         lasts: None,
         every: None,

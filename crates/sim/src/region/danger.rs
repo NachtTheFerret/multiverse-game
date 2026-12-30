@@ -17,6 +17,13 @@ use crate::time::{GameTime, SECONDS_PER_DAY};
 const HOURS: u64 = 24;
 const HOUR: u64 = SECONDS_PER_DAY / HOURS;
 
+// A shock drawn: what it does, what it takes from shield and hull, and whether a rock did it.
+struct Shock {
+    effect: Id<Effect>,
+    amount: Option<u64>,
+    rock: bool,
+}
+
 impl Region {
     // Draws for every ship that spent part of the day gone by in a dangerous zone: the chance
     // of a day, for the hours it spent there. What stands still counts as what flies.
@@ -54,7 +61,7 @@ impl Region {
             }
         }
         // Each ship struck, with what was put on it and how many times it was struck.
-        let mut harmed: BTreeMap<Id<Entity>, (Vec<Id<Effect>>, u64)> = BTreeMap::new();
+        let mut harmed: BTreeMap<Id<Entity>, Vec<Shock>> = BTreeMap::new();
         let under_way = self.trips.iter().filter(|(_, trip)| trip.space);
         let mut ships: Vec<_> = under_way.map(|(&ship, trip)| (ship, Some(trip))).collect();
         let resting = if zones.is_empty() {
@@ -107,15 +114,39 @@ impl Region {
                     let large = u64::from(zone.rock).saturating_mul(2) + 1;
                     let rock = (drawn >> 32) % large;
                     let put = zone.crush_id.filter(|_| rock > size).unwrap_or(*effect);
-                    let (effects, times) = harmed.entry(ship).or_default();
-                    effects.push(put);
-                    *times += u64::from(zone.rock > 0);
+                    // What a rock takes grows with its size.
+                    let thousandths = u64::from(zone.damage) * 1_000;
+                    let amount = match u64::from(zone.rock) {
+                        _ if zone.damage == 0 => None,
+                        0 => Some(thousandths),
+                        mean => Some(thousandths.saturating_mul(rock) / mean),
+                    };
+                    harmed.entry(ship).or_default().push(Shock {
+                        effect: put,
+                        amount,
+                        rock: zone.rock > 0,
+                    });
                 }
             }
         }
-        if harmed.is_empty() {
+        // What the shield takes whole harms nothing.
+        let mut through: BTreeMap<Id<Entity>, (Vec<Id<Effect>>, u64)> = BTreeMap::new();
+        for (ship, shocks) in harmed {
+            for shock in shocks {
+                if let Some(amount) = shock.amount
+                    && !self.shock(catalog, ship, amount, now)?
+                {
+                    continue;
+                }
+                let (effects, times) = through.entry(ship).or_default();
+                effects.push(shock.effect);
+                *times += u64::from(shock.rock);
+            }
+        }
+        if through.is_empty() {
             return Ok(());
         }
+        let harmed = through;
         let noted = catalog.rules().and_then(|rules| rules.trip_acts.harmed);
         // Noted once a day, and as many times as rocks struck: each collision counts.
         for (&ship, &(_, times)) in &harmed {

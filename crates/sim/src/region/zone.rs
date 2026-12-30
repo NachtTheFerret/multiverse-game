@@ -31,6 +31,10 @@ pub struct Zone {
     /// The effect put instead when the rock struck is larger than the ship.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crush_id: Option<Id<Effect>>,
+    /// The points a shock here takes from the shield and hull of a ship; by a rock of the mean
+    /// size in a field. Zero wears nothing.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub damage: u32,
     /// When it first is there.
     pub starts: GameTime,
     /// How long it stays each time, in seconds; for good without it.

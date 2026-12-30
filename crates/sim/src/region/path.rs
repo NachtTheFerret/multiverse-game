@@ -169,10 +169,13 @@ impl Region {
         ship: Id<Entity>,
         cross: bool,
         times: u8,
+        now: GameTime,
     ) -> Result<Vec<Met>, EntityError> {
         let accepted = self.accepted_risk(catalog, ship)?;
         let size = self.size(catalog, ship)?;
         let most = most_strikes(catalog);
+        // Read only once a zone wears.
+        let mut shield = None;
         let mut met = Vec::new();
         for (&centre, zones) in &self.zones {
             for &zone in zones {
@@ -185,8 +188,18 @@ impl Region {
                 let risked = u64::from(eased(zone.danger, ease))
                     .saturating_mul(zone.strikes(size, most))
                     .saturating_mul(u64::from(times));
-                let blocks =
-                    pace == 0 || (!cross && risked > u64::from(accepted) * u64::from(PERCENT));
+                let mut feared = risked > u64::from(accepted) * u64::from(PERCENT);
+                // Nor is a zone feared whose shocks of a day the shield is expected to take.
+                if feared && zone.damage > 0 {
+                    let left = match shield {
+                        Some(left) => left,
+                        None => *shield.insert(self.shield_left(catalog, ship, now)?),
+                    };
+                    // Hundredths of a percent of a day, times points: ten are a thousandth.
+                    feared =
+                        risked.saturating_mul(u64::from(zone.damage)) > left.saturating_mul(10);
+                }
+                let blocks = pace == 0 || (!cross && feared);
                 // What neither stops nor slows the ship changes nothing of its path.
                 if !blocks && pace == PERCENT {
                     continue;
@@ -236,6 +249,7 @@ impl Region {
             eased_by: None,
             rock: 0,
             crush_id: None,
+            damage: 0,
             starts: GameTime::START,
             lasts: None,
             every: None,

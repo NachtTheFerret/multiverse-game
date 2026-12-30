@@ -1,0 +1,34 @@
+# 0031. Shields take shocks before the hull
+
+Date: 2026-12-30. Status: accepted by the owner (diagram approved the same day).
+
+## Context
+
+The effect of a zone is put on a ship, and the same effect put twice is one effect: a large ship
+struck many times in a field was no worse off than after one strike. The owner asked for several
+collisions to do several damages, and said most ships will have shields.
+
+## Decision
+
+```mermaid
+flowchart LR
+    shock[Shock] --> shield[Shield: takes it first, fills back with time]
+    shield -->|what is left| hull[Hull: stays worn]
+    hull -->|gone| broken[Broken down where it is, not destroyed]
+```
+
+- A zone says what a shock takes (`damage`); a ship says its hull, shield and recharge, by numbers
+  `[rules] protection` names.
+- Only struck ships keep anything: hull lost, shield spent and when. The recharge is worked out at
+  the next shock or departure, so nothing runs every day for it.
+- A captain compares the shocks expected in a day with their shield.
+
+## Choices made with it
+
+- A shock the shield takes whole puts no effect and notes no harm.
+- A broken ship stays broken until repairs exist; moving it by hand takes it from where it stopped.
+
+## Left for later
+
+Repair, rescue and towing; energy and modules; weapons using the same shocks; showing hull and
+shield on screen.

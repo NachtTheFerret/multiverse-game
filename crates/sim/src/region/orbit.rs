@@ -76,6 +76,12 @@ impl Region {
                 position.y = position.y.saturating_add(at.y);
                 break;
             }
+            // Broken down in open space, it stays there.
+            if let Some(stopped) = self.damaged.get(&current).and_then(|damage| damage.adrift) {
+                position.x = position.x.saturating_add(stopped.x);
+                position.y = position.y.saturating_add(stopped.y);
+                break;
+            }
             if let Some(orbit) = self.orbits.get(&current) {
                 let offset = offset(orbit, at);
                 position.x = position.x.saturating_add(offset.x);

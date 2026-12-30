@@ -12,6 +12,7 @@ mod past;
 mod risk;
 mod rooms;
 mod settings;
+mod shields;
 mod speed;
 mod step_1;
 mod step_2;

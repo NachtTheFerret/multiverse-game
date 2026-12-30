@@ -238,6 +238,7 @@ impl World {
         if entity.ended_at.is_some() {
             return Err(EntityError::Ended(traveller));
         }
+        here.check_sound(traveller)?;
         if here.trip(traveller).is_some() {
             return Err(EntityError::Travelling(traveller));
         }

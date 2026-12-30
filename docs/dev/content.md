@@ -16,7 +16,7 @@ Numbers are whole points.
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `here` (only with `contents`: read where the entity is, not where it lives; the groups it is part of still come first), `place` (only with `contacts`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
 | `[[trigger]]` | `name`, `when` (conditions; `share` on a value of the actor is the least percent of a group it must be true of), `chance` (percent, 100 if absent), `wait_days` |
-| `[rules]` | `bar` ([-100, 100]), `speed`, `acceleration`, `front_braking`, `turn`, `modes`, `accepted_risk` (5), `risk`, `trip_acts`, `ways`, `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `tally_days` (30), `effect_packets` (10), `sorting_days` (30), `split_share` (25), `split_segment` (1), `groups_per_place` (20), `merge_gap` (10), `most_acting` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
+| `[rules]` | `bar` ([-100, 100]), `speed`, `acceleration`, `front_braking`, `turn`, `modes`, `accepted_risk` (5), `risk`, `trip_acts`, `protection`, `ways`, `days_per_year` (364), `levels`, `resistance`, `reactions`, `max_intensity`, `max_sensitivity`, `turn_keeps` (70), `slowest` (5), `calm_days` (60), `revive` (17), `most_lasting` (300), `days_ratio` ([25, 400]), `risk_ratio` ([25, 400]), `author_days` (90), `fact_years` (10), `tally_days` (30), `effect_packets` (10), `sorting_days` (30), `split_share` (25), `split_segment` (1), `groups_per_place` (20), `merge_gap` (10), `most_acting` (10), `speed_ratio` ([25, 400]), `arrived` (1), `day_factors` |
 | `[[entity]]` | `name`, `profile`, `home`, `location`, `profiles` (`name`, `degree`), `effects`, `values` (own resting value by property), `orbit` (`around`, `distance` in kilometres, `days` for a turn, `angle` in degrees, taken within 360); for a group, `headcount`, `parent` (the group it is part of) and `spread` (by bar, how many rest in each segment, `"-1"` below the middle, `"1"` above) |
 
 - `properties` of a type names those that concern it. A profile gives one more, or takes one
@@ -116,6 +116,17 @@ drawing a rock of up to twice the mean. A rock larger than the ship puts `crush`
 `effect`. Where a mode goes round a zone that the ordinary way takes, the ship leaves the mode to cross
 it when that is quicker, also from or to a place in it; it tries all such zones on its straight line
 at once, where they are when it leaves. `most_strikes` in `[rules]` (24 by default) is the most strikes of a day. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
+
+`protection = { hull, shield, recharge }` in `[rules]` names three numbers of a ship: the hull it has when
+whole, the most its shield holds, and what the shield gets back in a day. `damage` on a `[[zone]]`
+that does harm is what one shock takes; in a field, by a rock of the mean size, a rock twice as large
+taking twice as much. The shield takes a shock first and the hull what is left, which does not come
+back. A shock the shield takes whole does nothing else; one that gets past it puts the effect of the
+zone as before. A ship whose hull is gone is broken down: it sets out no more, and under way through
+space it stops where it is. A captain also crosses a zone whose shocks of a day their shield, as it
+is when they leave, is expected to take, whatever `accepted_risk` says. A ship with none of the
+numbers, and a zone without `damage`, are as before
+([0031](../decisions/0031-shields-take-shocks-before-the-hull.md)).
 
 `ways = { margin, margin_per_size, bulge, skew, side, sweep }` in `[rules]` makes each captain draw their own way,
 a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no

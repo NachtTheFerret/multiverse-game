@@ -157,6 +157,62 @@ const NOTED: &str = "[[profile]]\nname = \"landed\"\ntype = \"act\"\nparent = \"
 // What the boat of the dock is harmed by for sure, on its way.
 const HARM: &str = "[[effect]]\nname = \"burn\"\nadd = { pace = 1 }\n[[zone]]\naround = \"district\"\nouter = 1000000\npace = 100\ndanger = 100\neffect = \"burn\"\n";
 
+// Shocks on the boat of the dock, and what takes them.
+fn shield_cases() -> Vec<Case> {
+    let near = DOCK.replace("distance = 100000", "distance = 1000");
+    let shocked = [HARM, "damage = 5\n"].concat();
+    let harmed = [DOCK, NOTED, &shocked].concat();
+    let docked = [&near, NOTED, &shocked].concat();
+    let set = |table, field, rows: &str, also, from, to| Case {
+        also,
+        ..case(table, field, rows, from, to)
+    };
+    let noted = "\naccepted_risk = 100\ntrip_acts = { harmed = \"landed\" }";
+    vec![
+        set(
+            "rules",
+            "protection",
+            &harmed,
+            noted,
+            "resistance = 125",
+            "resistance = 125\nprotection = { shield = \"will\" }",
+        ),
+        set(
+            "protection",
+            "shield",
+            &harmed,
+            "\naccepted_risk = 100\ntrip_acts = { harmed = \"landed\" }\nprotection = { shield = \"will\" }",
+            "shield = \"will\"",
+            "shield = \"pace\"",
+        ),
+        set(
+            "protection",
+            "recharge",
+            &harmed,
+            "\naccepted_risk = 100\ntrip_acts = { harmed = \"landed\" }\nprotection = { shield = \"will\", recharge = \"will\" }",
+            "recharge = \"will\"",
+            "recharge = \"pace\"",
+        ),
+        // Broken down on the way, it never arrives.
+        set(
+            "protection",
+            "hull",
+            &docked,
+            "\naccepted_risk = 100\ntrip_acts = { arrived = \"landed\" }\nprotection = { hull = \"will\" }",
+            "hull = \"will\"",
+            "",
+        ),
+        set(
+            "zone",
+            "damage",
+            &harmed,
+            "\naccepted_risk = 100\ntrip_acts = { harmed = \"landed\" }\nprotection = { shield = \"will\" }",
+            "damage = 5",
+            "damage = 20",
+        ),
+    ]
+}
+
 fn trip_cases() -> Vec<Case> {
     // There after the first day, so a world already living sees it, and within the days played.
     let near = DOCK.replace("distance = 100000", "distance = 1000");
@@ -920,6 +976,7 @@ fn changes_the_world_with_every_setting() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(shield_cases())
         .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
@@ -1003,6 +1060,7 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("entity", "values"),
     ("profiles", "name"),
     ("profiles", "degree"),
+    ("zone", "damage"),
     ("rules", "ways"),
     ("ways", "margin"),
     ("ways", "margin_per_size"),
@@ -1041,6 +1099,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(shield_cases())
         .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
@@ -1087,6 +1146,10 @@ fn has_a_case_for_every_field_of_the_files() {
         ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
         ("docking", "[rules]\ndocking = { zzz = 1 }\n".to_owned()),
         ("trip_acts", "[rules]\ntrip_acts = { zzz = 1 }\n".to_owned()),
+        (
+            "protection",
+            "[rules]\nprotection = { zzz = 1 }\n".to_owned(),
+        ),
         ("ways", "[rules]\nways = { zzz = 1 }\n".to_owned()),
         ("rooms", format!("{profile}rooms = [{{ zzz = 1 }}]\n")),
         ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
@@ -1133,6 +1196,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(wear_cases())
         .chain(risk_cases())
         .chain(trip_cases())
+        .chain(shield_cases())
         .chain(way_cases())
         .chain(habit_cases())
         .chain(aim_cases())
@@ -1152,6 +1216,7 @@ fn has_a_case_for_every_field_of_the_files() {
         "accepts",
         "docking",
         "trip_acts",
+        "protection",
         "ways",
         "rooms",
         "values",
