@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use sim::id::RegionId;
 use sim::world::World;
 
 use thiserror::Error;
@@ -83,9 +82,7 @@ async fn import(folder: &Path, remove: bool) -> Result<String, ServerError> {
     let pending = store::prepare(&pool, &file, remove, saved.as_ref()).await?;
     let is_new = saved.is_none();
     let mut world = saved.unwrap_or_else(|| World::new(WORLD_SEED));
-    let now = world.now();
-    let region = world.region_mut(RegionId::default());
-    let entities = content::world::populate(&file, pending.catalog(), region, now)?;
+    let entities = content::galaxy::populate_world(&file, pending.catalog(), &mut world)?;
     // Also when only the settings changed: a server still running on the old ones is then
     // refused at its next save. Settings and world are written together.
     let done = if is_new || entities > 0 || pending.report().is_new_version() {
@@ -94,7 +91,7 @@ async fn import(folder: &Path, remove: bool) -> Result<String, ServerError> {
         pending.commit().await?
     };
     let mut report = format!(
-        "imported: {} new profiles, {} other new rows, {entities} new entities",
+        "imported: {} new profiles, {} other new rows, {entities} additions to the world",
         done.profiles, done.others
     );
     for (what, rows) in [

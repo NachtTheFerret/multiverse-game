@@ -9,6 +9,7 @@ use thiserror::Error;
 
 pub mod compile;
 pub mod files;
+pub mod galaxy;
 pub mod world;
 
 use files::File;
@@ -42,6 +43,9 @@ pub enum ContentError {
         /// The name that was not found.
         name: String,
     },
+    /// Systems or what goes between them written wrong.
+    #[error("{0}")]
+    Galaxy(String),
     /// A number of points too large to hold.
     #[error("`{0}`: this number is too large")]
     TooLarge(String),

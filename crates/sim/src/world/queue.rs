@@ -71,6 +71,11 @@ pub struct Offer {
 }
 
 impl World {
+    /// What crossings read on a traveller.
+    pub fn transit(&self) -> Transit {
+        self.transit
+    }
+
     /// Says what crossings read on a traveller.
     pub fn set_transit(&mut self, transit: Transit) {
         self.transit = transit;

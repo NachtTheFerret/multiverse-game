@@ -135,3 +135,21 @@ local database (`docker compose down --volumes`, then `just db`).
 
 An entity of the files is added to the world if no entity has its name yet; an existing one is
 left as it is.
+
+## Several systems
+
+| Table | Keys |
+| --- | --- |
+| `[[system]]` | `name`, `x`, `y` (thousandths of a light-year). New systems go last: the order numbers them |
+| `[[passage]]` | `between` (two places), `seconds`, `access`, `pass_tag`; `starts`, `lasts`, `every` (days); `at_once` with `interval` (seconds); `smallest`, `largest`; `needs` (a number); `collapses` (kilometres); `chance` with `effect` |
+| `[[means]]` | `name`, `range` and `load` (numbers), `seconds`, `through` (a tag) |
+| `[transit]` | `size` and `patience` (numbers), `usual_patience` (hours) |
+| `[[end]]` | `place`, `owner`, `first` (a tag) |
+
+An `[[entity]]` says its `system`, or is in that of its `location` or of what it turns around, else
+in the first. Home, location and orbit stay within one system. What a gate is, a portal or a
+floating city, is content: its profile and tags.
+
+Importing adds the passages and ends that are not there and leaves the others; the places of the
+systems, the means and `[transit]` are set as written. Taking a table out of the files leaves what it
+made in the world.
