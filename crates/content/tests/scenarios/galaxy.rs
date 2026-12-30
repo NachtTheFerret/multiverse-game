@@ -236,7 +236,10 @@ fn does_not_bear_again_who_has_gone_to_another_system() {
             "",
         )
         .replace("smallest = 1\nlargest = 6\n", "")
-        .replace("collapses = 7\nchance = 8\neffect = \"shaken\"\n", "");
+        .replace("collapses = 7\nchance = 8\neffect = \"shaken\"\n", "")
+        + "\n[[entity]]\nname = \"hold\"\nprofile = \"place\"\nlocation = \"ship\"\n\
+           [[way]]\nbetween = [\"ship\", \"hold\"]\nseconds = 60\n\
+           [[zone]]\naround = \"ship\"\nouter = 5\npace = 50\n";
     let (file, catalog) = read(&text);
     let mut world = World::new(1);
     populate_world(&file, &catalog, &mut world).expect("a sound galaxy");

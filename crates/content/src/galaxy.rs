@@ -59,8 +59,16 @@ pub fn populate_world(
                 .iter()
                 .filter(|e| here(&e.name) && !gone(&e.name))
                 .collect(),
-            way: file.way.iter().filter(|w| here(&w.between[0])).collect(),
-            zone: file.zone.iter().filter(|z| here(&z.around)).collect(),
+            way: file
+                .way
+                .iter()
+                .filter(|w| here(&w.between[0]) && !w.between.iter().any(|end| gone(end)))
+                .collect(),
+            zone: file
+                .zone
+                .iter()
+                .filter(|z| here(&z.around) && !gone(&z.around))
+                .collect(),
         };
         changed += place(&rows, catalog, draft.region_mut(region), now)?;
     }

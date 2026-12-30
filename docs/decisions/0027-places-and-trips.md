@@ -261,4 +261,5 @@ ferries for who has none come later.
 ## Systems in content
 
 Content writes systems, passages, means, transit and gate owners. A system is numbered by its
-place in the list, so new ones go last. Importing adds what is missing and never takes away.
+place in the list, so new ones go last. Importing adds what is missing and takes nothing away; the places of the systems, the means and
+`[transit]` are written over. Its limits are issue #202.
