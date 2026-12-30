@@ -450,6 +450,15 @@ fn refuses_a_link_it_cannot_follow() {
         link.scope = Scope::Contacts;
     });
 
+    let here = linked(|link| {
+        link.here = true;
+        link.scope = Scope::Contacts;
+    });
+
+    assert_eq!(
+        refusal(here),
+        "link `pull`: only a link from the contents, copying nothing, reads where one is"
+    );
     assert!(matches!(
         Catalog::new(unknown),
         Err(CatalogError::Unknown { .. })
@@ -721,6 +730,15 @@ fn refuses_wear_it_cannot_follow() {
     let unknown = worn(|wear| wear.days_property_id = Some((id(9), Stretch::Shorter)));
 
     assert!(Catalog::new(worn(|_| {})).is_ok());
+    let here = linked(|link| {
+        link.here = true;
+        link.scope = Scope::Contacts;
+    });
+
+    assert_eq!(
+        refusal(here),
+        "link `pull`: only a link from the contents, copying nothing, reads where one is"
+    );
     assert!(matches!(
         Catalog::new(unknown),
         Err(CatalogError::Unknown { .. })
