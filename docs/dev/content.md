@@ -149,7 +149,7 @@ of the span more for each point of docking size, sizes running from 0 to 10. Whe
 
 `trip_acts = { arrived, no_way, shut, harmed, broken }` in `[rules]` names the acts noted of those who
 travel: on getting there, on finding no way, or a door shut or too small, and when a dangerous zone harms a
-ship, once for each collision in a field, and `broken` when one breaks down, its call for help. A case left out notes nothing.
+ship, once for each collision in a field, or when a way harms who took it, and `broken` when one breaks down, its call for help. A case left out notes nothing.
 
 ## Orbits
 

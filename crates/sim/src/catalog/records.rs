@@ -236,7 +236,7 @@ pub struct TripActs {
     pub no_way: Option<Id<Profile>>,
     /// Whoever finds a door shut to them, or too small for them, and stays.
     pub shut: Option<Id<Profile>>,
-    /// A ship harmed in a dangerous zone.
+    /// A ship harmed in a dangerous zone, or one who was harmed by a way.
     pub harmed: Option<Id<Profile>>,
     /// A ship that breaks down: its call for help.
     #[serde(default)]

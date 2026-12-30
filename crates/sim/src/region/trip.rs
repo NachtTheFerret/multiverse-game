@@ -465,6 +465,7 @@ impl Region {
             && draw([seed, id.bits(), 0, 0, trip.departs.seconds()]) % 100
                 < u64::from(hazard.chance)
         {
+            self.note(catalog.rules().and_then(|rules| rules.trip_acts.harmed), id);
             for aboard in self.aboard(id) {
                 self.add_effect(catalog, aboard, hazard.effect_id, now)?;
             }
