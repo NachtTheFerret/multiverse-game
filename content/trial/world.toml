@@ -117,6 +117,19 @@ profile = "Navette"
 location = "Station d'essai"
 going = "Planète d'essai"
 
+# Two more ships, unlike the shuttle, so that their ways differ.
+[[entity]]
+name = "Courrier d'essai"
+profile = "Courrier"
+location = "Planète d'essai"
+going = "Station d'essai"
+
+[[entity]]
+name = "Cargo d'essai"
+profile = "Cargo"
+location = "Lune d'essai"
+going = "Station d'essai"
+
 # Too close to the sun, a ship burns: one that is not ordered to cross goes round.
 [[zone]]
 around = "Soleil d'essai"
