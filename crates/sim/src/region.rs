@@ -233,6 +233,9 @@ pub struct Region {
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
+    // Aboard a voyage, while its day is computed: who travels, and so never ends in another.
+    #[serde(skip)]
+    leads: Option<Id<Entity>>,
 }
 
 // Which of the two ways one entity is inside another.
@@ -284,6 +287,7 @@ impl Region {
             ways: BTreeMap::new(),
             zones: BTreeMap::new(),
             saved: false,
+            leads: None,
         }
     }
 
@@ -481,7 +485,8 @@ impl Region {
         Ok(())
     }
 
-    /// What happened here, oldest first.
+    /// What happened here or aboard what landed here, by identifier: the oldest first among
+    /// those of one system.
     pub fn facts(&self) -> impl Iterator<Item = &Fact> {
         self.facts.values()
     }

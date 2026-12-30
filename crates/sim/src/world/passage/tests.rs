@@ -1932,3 +1932,34 @@ fn gives_who_is_born_aboard_a_name_of_its_own_and_lands_it_too() {
     let landed = there.entity(born_aboard).expect("arrived");
     assert_eq!(landed.located_in_id, Some(two.there.place));
 }
+
+#[test]
+fn never_lets_who_leads_a_voyage_end_in_a_larger_group() {
+    let mut two = two();
+    let region = two.world.region_mut(two.here.region);
+    region.make_group(two.ship, 5).expect("a group");
+    // Long enough for the day on which groups are sorted.
+    let long = Passage {
+        seconds: 60 * SECONDS_PER_DAY,
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(long))
+        .expect("two systems");
+    two.send().expect("an open passage");
+    let now = two.world.now();
+    let catalog = two.catalog.clone();
+    let crowd = |load: &mut Region| {
+        let other = load.create(&catalog, None, id(PLAIN), now)?;
+        load.make_group(other, 10)?;
+        Ok(other)
+    };
+    let other = two.world.aboard_of(two.ship, crowd).expect("aboard");
+
+    two.days(31);
+
+    let load = two.world.voyage(two.ship).expect("under way").load();
+    assert_eq!(load.entity(two.ship).expect("leads").ended_at, None);
+    assert!(load.entity(other).expect("noted").ended_at.is_some());
+    assert_eq!(load.group(two.ship).expect("a group").headcount, 15);
+}

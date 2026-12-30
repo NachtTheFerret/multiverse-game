@@ -269,7 +269,10 @@ impl Region {
         seen.members?;
         let days = u64::from(catalog.rules()?.tally_days);
         let from = seen.at.seconds() / SECONDS_PER_DAY / days * days * SECONDS_PER_DAY;
-        let recent = self.facts.values().rev();
+        // Only those of this system, whose identifiers follow their dates: one that landed here
+        // from another has its own.
+        let ours = Id::new(self.id, 0)..=Id::new(self.id, self.created + 1);
+        let recent = self.facts.range(ours).rev().map(|(_, fact)| fact);
         recent
             .take_while(|fact| fact.at.seconds() >= from)
             .find(|fact| {

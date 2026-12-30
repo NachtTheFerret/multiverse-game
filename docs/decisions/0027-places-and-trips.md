@@ -126,7 +126,7 @@ teleportation too. This part is what they share; each means arrives in its own c
 - A departure takes the traveller out of its region with all that is aboard and what is written
   of them. The world holds it until a day finds it due, then hands it over.
 - A shut door keeps it between the two; it can only be sent back the way it came.
-- Facts stay in the region where they happened.
+- Facts stay in the region where they happened, but for those of aboard, which land with it.
 - What was flying to the traveller, or from it, now flies to the gate it left by, or from it.
 - A group whose other part stays behind is a group of its own.
 - A home in another system is not read. What it gave on departure is remembered, and read while
@@ -150,6 +150,20 @@ flowchart LR
   due -->|no| held["It waits, or turns back"]
   held --> mail
 ```
+
+### Life aboard
+
+The owner saw this diagram on 2026-12-30 and answered that all ships live on the way.
+
+```mermaid
+flowchart TB
+  day["A day passes"] --> regions["Each system lives it"]
+  regions --> voyages["Each voyage lives it, cargo or fighter: all aboard, nothing outside"]
+  voyages --> arrival["On arrival, what happened aboard is kept"]
+```
+
+Who travels never ends in another group on the way: the voyage is known by them. What one does
+aboard (sleeping, eating) and what may happen to a ship on the way are not decided yet.
 
 ## Means of crossing
 

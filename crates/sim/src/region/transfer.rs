@@ -139,6 +139,20 @@ impl Region {
         }
     }
 
+    // The day of what is aboard a voyage, led by its traveller.
+    pub(crate) fn beat_aboard(
+        &mut self,
+        catalog: &Catalog,
+        traveller: Id<Entity>,
+        now: GameTime,
+        seed: u64,
+    ) -> Result<(), EntityError> {
+        self.leads = Some(traveller);
+        let done = self.beat(catalog, now, seed);
+        self.leads = None;
+        done
+    }
+
     // Puts in what another region let go, its traveller at `gate`.
     pub(crate) fn put_in(
         &mut self,
@@ -157,6 +171,7 @@ impl Region {
             facts,
             totals,
             saved: _,
+            leads: _,
             causes,
             entities,
             profiles,

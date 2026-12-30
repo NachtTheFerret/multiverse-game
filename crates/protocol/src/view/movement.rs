@@ -417,7 +417,8 @@ fn newest(
         .facts()
         .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
         .collect();
-    latest.reverse();
+    // What landed here from another system is not in the order of the identifiers.
+    latest.sort_by_key(|fact| std::cmp::Reverse((fact.at, fact.id)));
     latest
         .into_iter()
         .take(most)

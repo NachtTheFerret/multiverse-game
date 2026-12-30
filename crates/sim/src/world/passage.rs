@@ -352,7 +352,9 @@ impl World {
     ) -> Result<(), EntityError> {
         let under_way: Vec<_> = self.voyages.keys().copied().collect();
         for traveller in under_way {
-            self.aboard_of(traveller, |load| load.beat(catalog, now, seed))?;
+            self.aboard_of(traveller, |load| {
+                load.beat_aboard(catalog, traveller, now, seed)
+            })?;
         }
         Ok(())
     }

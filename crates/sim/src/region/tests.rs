@@ -550,3 +550,39 @@ fn counts_nothing_that_has_ended_in_what_a_traveller_carries() {
 
     assert_eq!(region.carried(ship), 1);
 }
+
+#[test]
+fn takes_in_what_happened_aboard_what_lands() {
+    let catalog = catalog(None);
+    let far = RegionId::new(1).expect("a small region");
+    let mut region = Region::new(far, GameTime::START);
+    let gate = region
+        .create(&catalog, None, id(ELF), GameTime::START)
+        .expect("a known profile");
+    let mut load = Region::new(RegionId::default(), GameTime::START);
+    let traveller = load
+        .create(&catalog, None, id(ELF), GameTime::START)
+        .expect("a known profile");
+    let fact = Fact {
+        id: id(9),
+        act_profile_id: id(ELF),
+        actor_id: traveller,
+        place_id: None,
+        at: GameTime::START,
+        cause_id: None,
+        aim: None,
+        members: None,
+    };
+    load.facts.insert(fact.id, fact);
+    load.causes.insert((traveller, id(PIETY)), fact.id);
+    load.totals.insert((None, id(ELF), 1), 3);
+    region.totals.insert((None, id(ELF), 1), 2);
+
+    region
+        .put_in(&catalog, load, traveller, gate)
+        .expect("a gate");
+
+    assert_eq!(region.facts().copied().collect::<Vec<_>>(), [fact]);
+    assert_eq!(region.causes.get(&(traveller, id(PIETY))), Some(&fact.id));
+    assert_eq!(region.totals().map(|total| total.times).sum::<u64>(), 5);
+}
