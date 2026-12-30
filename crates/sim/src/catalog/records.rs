@@ -410,6 +410,19 @@ pub struct Handling {
     pub turn: Option<Id<Property>>,
 }
 
+/// A further way of moving, as cruising with a special engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mode {
+    /// The number that says how fast a traveller goes in it, in kilometres an hour. Who has
+    /// none cannot.
+    pub speed: Id<Property>,
+    /// What it accelerates, brakes and turns with in it.
+    #[serde(default)]
+    pub handling: Handling,
+    /// The number of a body that says how far off it, in kilometres, this mode cannot be used.
+    pub clear_of: Option<Id<Property>>,
+}
+
 /// The settings of the whole world that values follow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
@@ -425,6 +438,9 @@ pub struct Rules {
     /// What a traveller accelerates, brakes and turns with.
     #[serde(default)]
     pub handling: Handling,
+    /// Further ways of moving through space, taken where they are quicker.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<Mode>,
     /// The chance of harm in a day, in percent, a ship takes without being ordered to: past
     /// it, it goes round the zone.
     #[serde(default = "Rules::default_accepted_risk")]

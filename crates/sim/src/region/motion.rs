@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::trip::duration;
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
-use crate::catalog::records::Property;
+use crate::catalog::records::{Handling, Property};
 use crate::id::Id;
 use crate::region::entity::Entity;
 
@@ -142,23 +142,67 @@ impl Phases {
 
 impl Region {
     pub(crate) fn motion(&self, catalog: &Catalog, id: Id<Entity>) -> Result<Motion, EntityError> {
-        let speed = self.speed(catalog, id)?;
-        let handling = catalog.rules().map(|rules| rules.handling);
-        let handling = handling.unwrap_or_default();
-        let number = |property: Option<Id<Property>>| match property
-            .map(|property| self.resolve(catalog, id, property))
-        {
-            Some(Ok(read)) => Ok(u64::try_from(read.value.thousandths()).unwrap_or(0)),
-            Some(Err(EntityError::NotItsProperty(_))) | None => Ok(0),
-            Some(Err(error)) => Err(error),
+        let rules = catalog.rules();
+        let speed = rules.and_then(|rules| rules.speed_property_id);
+        let handling = rules.map(|rules| rules.handling).unwrap_or_default();
+        let motion = match speed {
+            Some(speed) => self.motion_of(catalog, id, speed, handling)?,
+            None => None,
         };
+        motion.ok_or(EntityError::CannotTravel(id))
+    }
+
+    // None for who has no speed in that mode.
+    pub(crate) fn motion_of(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        speed: Id<Property>,
+        handling: Handling,
+    ) -> Result<Option<Motion>, EntityError> {
+        // In kilometres an hour, so its thousandths are metres an hour.
+        let speed = self.thousandths(catalog, id, Some(speed))?;
+        if speed == 0 {
+            return Ok(None);
+        }
+        let number = |property| self.thousandths(catalog, id, property);
         let some = |value: u64| Some(value).filter(|&value| value > 0);
-        Ok(Motion {
+        Ok(Some(Motion {
             speed,
             push: some(number(handling.acceleration)?),
             front: some(number(handling.front_braking)?),
             turn: number(handling.turn)? / 1_000,
-        })
+        }))
+    }
+
+    // What a number of an entity amounts to, in thousandths; zero for who does not carry it.
+    pub(crate) fn thousandths(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        property: Option<Id<Property>>,
+    ) -> Result<u64, EntityError> {
+        match property.map(|property| self.resolve(catalog, id, property)) {
+            Some(Ok(read)) => Ok(u64::try_from(read.value.thousandths()).unwrap_or(0)),
+            Some(Err(EntityError::NotItsProperty(_))) | None => Ok(0),
+            Some(Err(error)) => Err(error),
+        }
+    }
+
+    /// How long that many metres of open space take in the quickest mode it has.
+    pub(crate) fn quickest(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        metres: u64,
+    ) -> Result<u64, EntityError> {
+        let mut seconds = self.motion(catalog, id)?.plan(metres).0;
+        for mode in catalog.rules().map_or(&[][..], |rules| &rules.modes) {
+            if let Some(motion) = self.motion_of(catalog, id, mode.speed, mode.handling)? {
+                seconds = seconds.min(motion.plan(metres).0);
+            }
+        }
+        Ok(seconds)
     }
 }
 

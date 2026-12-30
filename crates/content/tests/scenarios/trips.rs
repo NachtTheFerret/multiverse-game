@@ -1166,3 +1166,170 @@ fn is_there_at_once_between_two_places_of_a_moving_planet() {
 
     assert_eq!(played.send("skiff", "inn", 0), Ok(0));
 }
+
+// The same world, where ships can also cruise at 100 000 km/h, but not within reach of the bodies
+// that say how far off they keep it.
+fn cruising(reaches: &[(&str, u64)], more: &str) -> Played {
+    cruising_with("", reaches, more)
+}
+
+// The same, the mode handling as `keys` say.
+fn cruising_with(keys: &str, reaches: &[(&str, u64)], more: &str) -> Played {
+    let mode = format!("modes = [{{ speed = \"cruise\", clear_of = \"reach\"{keys} }}]");
+    let mut world = world()
+        .replace("sorting_days = 1", &format!("sorting_days = 1\n{mode}"))
+        .replace(
+            r#"properties = ["speed", "anger"]"#,
+            r#"properties = ["speed", "anger", "cruise"]"#,
+        )
+        .replace(
+            "values = { speed = { base = 1000 } }",
+            "values = { speed = { base = 1000 }, cruise = { base = 100000 } }",
+        );
+    for (body, reach) in reaches {
+        let named = format!("name = \"{body}\"\nprofile = \"place\"");
+        let kept = format!("{named}\nvalues = {{ reach = {reach} }}");
+        world = world.replace(&named, &kept);
+    }
+    let numbers: String = ["cruise", "reach"]
+        .iter()
+        .map(|name| {
+            format!(
+                "[[property]]\nname = \"{name}\"\nkind = \"number\"\ncarried_by = \"body\"\n\
+                 min = 0\nmax = 10000000\nspeed = 10000000\n"
+            )
+        })
+        .collect();
+    // A place carries how far off it keeps the mode.
+    let world = world.replace(
+        "name = \"place\"\nproperties = []",
+        "name = \"place\"\nproperties = [\"reach\"]",
+    );
+    let file = parse(&[&world, &numbers, more].concat()).expect("well written");
+    let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    populate(&file, &catalog, &mut region, GameTime::START).expect("a sound world");
+    Played { catalog, region }
+}
+
+#[test]
+fn leaves_at_its_ordinary_speed_then_cruises_then_comes_in() {
+    let mut played = cruising(&[("west", 1_000), ("east", 2_000)], "");
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+
+    // 1 000 km out and 2 000 km in at 1 000 km/h, 237 000 km at 100 000 km/h between them.
+    assert!(lasts.abs_diff(3 * HOUR + 8_532) <= 5, "{lasts}");
+    let start = played.x("ship", 0);
+    assert!((played.x("ship", HOUR) - start - 1_000_000).abs() <= 1_000);
+    assert!(played.x("ship", 2 * HOUR) - start > 100_000_000);
+    assert_eq!(
+        played
+            .region
+            .trip(played.id("ship"))
+            .map(|t| t.stages.len()),
+        Some(3)
+    );
+}
+
+#[test]
+fn goes_round_what_it_may_not_cruise_near_on_the_way() {
+    let mut played = cruising(&[("star", 30_000)], "");
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+
+    assert!(lasts < 4 * HOUR, "{lasts}");
+    let star = played.id("star");
+    let ship = played.id("ship");
+    for second in (0..lasts).step_by(60) {
+        let now = GameTime::from_seconds(second);
+        let at = played.region.position(ship, now).expect("known");
+        let middle = played.region.position(star, now).expect("known");
+        let square = |a: i64, b: i64| u128::from(a.abs_diff(b)).pow(2);
+        let off = (square(at.x, middle.x) + square(at.y, middle.y)).isqrt();
+        assert!(off >= 29_500_000, "{off} at {second}");
+    }
+}
+
+#[test]
+fn keeps_to_its_ordinary_speed_when_cruising_is_no_quicker() {
+    // Within reach of what it leaves all the way.
+    let mut played = cruising(&[("west", 500_000)], "");
+
+    assert_eq!(played.send("ship", "east", 0), Ok(CROSSING));
+}
+
+#[test]
+fn keeps_a_chained_trip_through_a_photo() {
+    let mut played = cruising(&[("west", 1_000), ("east", 2_000)], "");
+    played.send("ship", "east", 0).expect("a free way");
+    let mut world = World::new(1);
+    *world.region_mut(RegionId::default()) = played.region.clone();
+
+    let loaded = load(&take(&world)).expect("a photo");
+
+    let ship = played.id("ship");
+    let kept = loaded.region(RegionId::default()).expect("its region");
+    assert_eq!(kept.trip(ship), played.region.trip(ship));
+}
+
+#[test]
+fn pushes_brakes_and_turns_as_the_mode_says() {
+    // Its own speed numbers serve as each: 1 000 m/s² of push, and 100 000 seconds to turn round.
+    let reaches = [("west", 1_000), ("east", 2_000)];
+    let pushing = ", acceleration = \"speed\"";
+    let slow = format!("{pushing}, turn = \"cruise\"");
+    let braking = format!("{slow}, front_braking = \"speed\"");
+    let [at_once, pushed, turned, braked] = ["", pushing, &slow, &braking].map(|keys| {
+        let mut played = cruising_with(keys, &reaches, "");
+        played.send("ship", "east", 0).expect("a free way")
+    });
+
+    // 100 000 km/h at 1 000 m/s² is reached in 28 seconds.
+    assert!(pushed.abs_diff(at_once + 28) <= 1, "{pushed} {at_once}");
+    // Too long a turn for the way; what brakes in front spares it.
+    assert!(turned > 100_000, "{turned}");
+    assert!(braked.abs_diff(pushed) <= 1, "{braked} {pushed}");
+}
+
+// A moon on the way, 1 200 km off a port, that keeps the mode 500 km off.
+#[test]
+fn cruises_though_a_neighbour_of_an_end_keeps_the_mode_off_too() {
+    for (port, angle) in [("west", 0), ("east", 180)] {
+        let moon = format!(
+            "[[entity]]\nname = \"moon\"\nprofile = \"place\"\nvalues = {{ reach = 500 }}\n\
+             orbit = {{ around = \"{port}\", distance = 1200, angle = {angle} }}\n"
+        );
+        let mut played = cruising(&[("west", 1_000), ("east", 1_000)], &moon);
+
+        let lasts = played.send("ship", "east", 0).expect("a free way");
+
+        // Some 2 700 km at the ordinary speed, the rest cruising.
+        assert!(lasts < 6 * HOUR, "{port} {lasts}");
+    }
+}
+
+// A sun beside the port it leaves holds it in its reach, and a rock on the way turns the curve
+// towards that sun.
+#[test]
+fn does_not_cruise_back_into_the_still_reach_it_left() {
+    let bodies = "[[entity]]\nname = \"sun\"\nprofile = \"place\"\nvalues = { reach = 30000 }\n\
+                  orbit = { around = \"west\", distance = 29000, angle = 90 }\n\
+                  [[entity]]\nname = \"rock\"\nprofile = \"place\"\nvalues = { reach = 20000 }\n\
+                  orbit = { around = \"west\", distance = 60000, angle = 355 }\n";
+    let mut played = cruising(&[], bodies);
+
+    let lasts = played.send("ship", "east", 0).expect("a free way");
+
+    let (ship, sun) = (played.id("ship"), played.id("sun"));
+    let stages = &played.region.trip(ship).expect("under way").stages;
+    let cruise = stages.get(1).expect("a cruise");
+    for second in (cruise.after..lasts).step_by(60) {
+        let now = GameTime::from_seconds(second);
+        let at = played.region.position(ship, now).expect("known");
+        let middle = played.region.position(sun, now).expect("known");
+        let square = |a: i64, b: i64| u128::from(a.abs_diff(b)).pow(2);
+        let off = (square(at.x, middle.x) + square(at.y, middle.y)).isqrt();
+        assert!(off >= 29_990_000, "{off} at {second}");
+    }
+}

@@ -404,6 +404,22 @@ pub struct LinkEntry {
     pub days_with: Option<Stretch>,
 }
 
+/// A further way of moving through space; its keys name numbers, as those of `[rules]` do.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModeEntry {
+    /// How fast, in kilometres an hour. A traveller without it cannot move this way.
+    pub speed: String,
+    /// How fast it speeds up this way.
+    pub acceleration: Option<String>,
+    /// What its front thrusters stop it with.
+    pub front_braking: Option<String>,
+    /// The seconds it takes to turn round.
+    pub turn: Option<String>,
+    /// The number of a body saying how far off it, in kilometres, this way cannot be used.
+    pub clear_of: Option<String>,
+}
+
 /// The settings of the whole world, in whole points.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -417,6 +433,9 @@ pub struct RulesEntry {
     pub front_braking: Option<String>,
     /// The name of the number that says how many seconds it takes to turn round.
     pub turn: Option<String>,
+    /// Further ways of moving, taken where they are quicker.
+    #[serde(default)]
+    pub modes: Vec<ModeEntry>,
     /// The chance of harm in a day, in percent, a ship takes without being ordered to.
     #[serde(default = "Rules::default_accepted_risk")]
     pub accepted_risk: u8,

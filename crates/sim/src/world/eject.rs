@@ -103,8 +103,8 @@ pub(super) fn drifting(
     traveller: Id<Entity>,
     metres: u64,
 ) -> u64 {
-    let motion = load.motion(catalog, traveller);
-    motion.map_or(LONGEST, |motion| motion.plan(metres).0.min(LONGEST))
+    let seconds = load.quickest(catalog, traveller, metres);
+    seconds.map_or(LONGEST, |seconds| seconds.min(LONGEST))
 }
 
 // The point reached after that share of the way, pushed off it by what was drawn.

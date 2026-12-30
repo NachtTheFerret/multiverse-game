@@ -3,8 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::motion::{Motion, Phases};
-use super::path::{Leg, Met, distance};
+use super::motion::Phases;
+use super::path::{Leg, distance};
+use super::route::{Stage, Travel};
 use super::{EntityError, Position, Region, Within};
 use crate::catalog::Catalog;
 use crate::id::Id;
@@ -41,50 +42,66 @@ pub struct Trip {
     /// How it pushes and brakes, when it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phases: Option<Phases>,
+    /// The stages of a trip that changes mode on the way; its legs and phases are in them then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<Stage>,
 }
 
 impl Trip {
-    // Along its legs when it has them, at a steady pace between two points.
     pub(super) fn position(&self, at: GameTime) -> Position {
-        let mut gone = at.seconds().saturating_sub(self.departs.seconds());
-        let mut whole_way = self.arrives.seconds() - self.departs.seconds();
-        // The legs are written at full speed: what pushes and brakes is behind that.
-        // Counted in thousandths of a second, so that it does not move by leaps.
-        let mut scale = 1;
-        if let Some(phases) = self.phases {
-            scale = 1_000;
-            gone = phases.at_full_speed(gone);
-            whole_way = phases.cruise().saturating_mul(scale);
+        let gone = at.seconds().saturating_sub(self.departs.seconds());
+        let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
+        if let Some(stage) = started {
+            let ends = [stage.from, stage.toward];
+            let since = gone - stage.after;
+            return along(ends, &stage.legs, stage.phases, stage.seconds, since);
         }
-        let mut last = Leg {
-            after: 0,
-            at: self.from,
-        };
-        let end = Leg {
-            after: whole_way / scale,
-            at: self.toward,
-        };
-        let next = self.legs.iter().copied().find(|leg| {
-            let ahead = leg.after.saturating_mul(scale) > gone;
-            if !ahead {
-                last = *leg;
-            }
-            ahead
-        });
-        let next = next.unwrap_or(end);
-        let after = |leg: Leg| leg.after.saturating_mul(scale);
-        let (next_after, last_after) = (after(next), after(last));
-        let whole = i128::from(next_after.saturating_sub(last_after));
-        let part = i128::from(gone.saturating_sub(last_after)).min(whole);
-        let along = |from: i64, to: i64| {
-            let gap = i128::from(to) - i128::from(from);
-            let done = (gap * part).checked_div(whole).unwrap_or(gap);
-            i64::try_from(i128::from(from) + done).expect("between two positions")
-        };
-        Position {
-            x: along(last.at.x, next.at.x),
-            y: along(last.at.y, next.at.y),
+        let whole = self.arrives.seconds() - self.departs.seconds();
+        let ends = [self.from, self.toward];
+        along(ends, &self.legs, self.phases, whole, gone)
+    }
+}
+
+// Along the legs when there are some, at a steady pace between two points.
+fn along(
+    [from, toward]: [Position; 2],
+    legs: &[Leg],
+    phases: Option<Phases>,
+    mut whole_way: u64,
+    mut gone: u64,
+) -> Position {
+    // Counted in thousandths of a second, so that it does not move by leaps.
+    let mut scale = 1;
+    // The legs are written at full speed: what pushes and brakes is behind that.
+    if let Some(phases) = phases {
+        scale = 1_000;
+        gone = phases.at_full_speed(gone);
+        whole_way = phases.cruise().saturating_mul(scale);
+    }
+    let mut last = Leg { after: 0, at: from };
+    let end = Leg {
+        after: whole_way / scale,
+        at: toward,
+    };
+    let next = legs.iter().copied().find(|leg| {
+        let ahead = leg.after.saturating_mul(scale) > gone;
+        if !ahead {
+            last = *leg;
         }
+        ahead
+    });
+    let next = next.unwrap_or(end);
+    let after = |leg: Leg| leg.after.saturating_mul(scale);
+    let whole = i128::from(after(next).saturating_sub(after(last)));
+    let part = i128::from(gone.saturating_sub(after(last))).min(whole);
+    let between = |from: i64, to: i64| {
+        let gap = i128::from(to) - i128::from(from);
+        let done = (gap * part).checked_div(whole).unwrap_or(gap);
+        i64::try_from(i128::from(from) + done).expect("between two positions")
+    };
+    Position {
+        x: between(last.at.x, next.at.x),
+        y: between(last.at.y, next.at.y),
     }
 }
 
@@ -154,31 +171,27 @@ impl Region {
         let space = way.seconds.is_none() && way.metres.is_none();
         let mut legs = Vec::new();
         let mut phases = None;
-        let lasting = match way.seconds {
-            Some(seconds) => seconds,
-            None => {
-                let motion = self.motion(catalog, id)?;
-                match way.metres {
-                    Some(metres) => {
-                        let (seconds, under) = motion.plan(metres);
-                        phases = under;
-                        seconds
-                    }
-                    None => {
-                        let met = self.met(catalog, id, cross)?;
-                        let seconds = self.lasting(&met, from, to, motion, now)?;
-                        let toward = self.position(to, now.after(seconds))?;
-                        if met.is_empty() {
-                            phases = motion.plan(distance(from, toward)).1;
-                        } else {
-                            let path = self.path(&met, [from, toward], motion.speed, now)?;
-                            let path = path.ok_or(EntityError::NoWay(id))?;
-                            phases = motion.plan_over(path.seconds).1;
-                            legs = path.legs;
-                        }
-                        seconds
-                    }
+        let mut stages = Vec::new();
+        let lasting = match (way.seconds, way.metres) {
+            (Some(seconds), _) => seconds,
+            (None, Some(metres)) => {
+                let (seconds, under) = self.motion(catalog, id)?.plan(metres);
+                phases = under;
+                seconds
+            }
+            (None, None) => {
+                let travel = self.travel(catalog, id, cross)?;
+                let seconds = self.lasting(&travel, from, to, now)?;
+                let arrives = now.after(seconds);
+                let toward = self.position(to, arrives)?;
+                let route = self.route(&travel, [from, toward], [now, arrives])?;
+                stages = route.ok_or(EntityError::NoWay(id))?.stages;
+                // One stage is the trip itself.
+                if stages.len() == 1 {
+                    let only = stages.remove(0);
+                    (legs, phases) = (only.legs, only.phases);
                 }
+                seconds
             }
         };
         let arrives = now.after(lasting.min(LONGEST));
@@ -193,6 +206,7 @@ impl Region {
             toward: self.position(to, arrives)?,
             legs,
             phases,
+            stages,
         };
         self.orbits.remove(&id);
         self.entity_mut(id)?.located_in_id = None;
@@ -201,46 +215,27 @@ impl Region {
         Ok(arrives)
     }
 
-    // In kilometres an hour, so its thousandths are metres an hour.
-    pub(crate) fn speed(&self, catalog: &Catalog, id: Id<Entity>) -> Result<u64, EntityError> {
-        let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
-        let speed = match speed.map(|speed| self.resolve(catalog, id, speed)) {
-            Some(Ok(read)) => u64::try_from(read.value.thousandths()).unwrap_or(0),
-            Some(Err(EntityError::NotItsProperty(_))) | None => 0,
-            Some(Err(error)) => return Err(error),
-        };
-        if speed == 0 {
-            return Err(EntityError::CannotTravel(id));
-        }
-        Ok(speed)
-    }
-
     // The destination moves on while one is on the way: the first second by which a straight
     // line at that speed reaches where it then is (the first one, for a slower destination), found
     // by doubling, then halving.
     fn lasting(
         &self,
-        met: &[Met],
+        travel: &Travel,
         from: Position,
         to: Id<Entity>,
-        motion: Motion,
         now: GameTime,
     ) -> Result<u64, EntityError> {
-        let speed = motion.speed;
+        let met = &travel.met;
         let reached = |seconds: u64| {
-            let toward = self.position(to, now.after(seconds))?;
-            let straight = distance(from, toward);
-            if met.is_empty() {
-                return Ok(motion.plan(straight).0 <= seconds);
-            }
-            let Some(path) = self.path(met, [from, toward], speed, now)? else {
+            let dates = [now, now.after(seconds)];
+            let toward = self.position(to, dates[1])?;
+            let Some(route) = self.route(travel, [from, toward], dates)? else {
                 return Ok(false);
             };
             // There early, it waits for its destination: no zone may come over it meanwhile.
-            // Pushing and braking come on top of the way round, as they do of a straight one.
-            let there = motion.plan_over(path.seconds).0;
-            let wait = [now.after(there.min(seconds)), now.after(seconds)];
-            Ok::<_, EntityError>(there <= seconds && self.rests(met, toward, wait)?)
+            let wait = [now.after(route.seconds.min(seconds)), dates[1]];
+            let rests = met.is_empty() || self.rests(met, toward, wait)?;
+            Ok::<_, EntityError>(route.seconds <= seconds && rests)
         };
         // Already there, as between two places of one planet: however it moves since.
         if reached(0)? {
@@ -248,7 +243,8 @@ impl Region {
         }
         // Doubled from the straight line of the day, and no farther than sixty-four times it:
         // past that, nothing gets through, and looking longer costs too much.
-        let straight = motion
+        let straight = travel
+            .normal
             .plan(distance(from, self.position(to, now)?))
             .0
             .max(1);

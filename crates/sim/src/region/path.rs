@@ -45,6 +45,7 @@ struct Crossing {
 }
 
 // A zone as one ship crosses it: the pace it keeps there is its own.
+#[derive(Clone, Copy)]
 pub(super) struct Met {
     centre: Id<Entity>,
     zone: Zone,
@@ -113,8 +114,30 @@ impl Region {
         Ok(met)
     }
 
+    // A disc nothing goes through, for who has to keep that far off what is at its middle.
+    pub(super) fn wall(&self, centre: Id<Entity>, radius: u64) -> Result<Met, EntityError> {
+        let zone = Zone {
+            inner: 0,
+            outer: radius,
+            pace: 0,
+            danger: 0,
+            effect_id: None,
+            eased_by: None,
+            starts: GameTime::START,
+            lasts: None,
+            every: None,
+        };
+        Ok(Met {
+            fixed: self.fixed(centre)?,
+            centre,
+            zone,
+            pace: 0,
+            blocks: true,
+        })
+    }
+
     // The place of an entity that stays where it is: nothing that holds it turns or travels.
-    fn fixed(&self, id: Id<Entity>) -> Result<Option<Position>, EntityError> {
+    pub(super) fn fixed(&self, id: Id<Entity>) -> Result<Option<Position>, EntityError> {
         let mut next = Some(id);
         while let Some(current) = next {
             let orbit = self.orbits.get(&current);

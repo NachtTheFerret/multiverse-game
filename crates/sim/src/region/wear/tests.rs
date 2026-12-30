@@ -15,6 +15,7 @@ fn rules() -> Rules {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,
         levels: [16, 46, 71, 89].map(points).to_vec(),
