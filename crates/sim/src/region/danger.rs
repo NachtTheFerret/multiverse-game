@@ -12,7 +12,6 @@ use crate::catalog::records::Effect;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::{GameTime, SECONDS_PER_DAY};
-use crate::value::Value;
 
 // The day gone by is looked at hour by hour.
 const HOURS: u64 = 24;
@@ -57,13 +56,14 @@ impl Region {
         let mut harmed: BTreeMap<Id<Entity>, Vec<Id<Effect>>> = BTreeMap::new();
         let under_way = self.trips.iter().filter(|(_, trip)| trip.space);
         let mut ships: Vec<_> = under_way.map(|(&ship, trip)| (ship, Some(trip))).collect();
-        let resting = self.resting(catalog)?.into_iter();
-        ships.extend(resting.map(|ship| (ship, None)));
+        let resting = if zones.is_empty() {
+            Vec::new()
+        } else {
+            self.resting(catalog)?
+        };
+        ships.extend(resting.into_iter().map(|ship| (ship, None)));
         ships.sort_unstable_by_key(|&(ship, _)| ship);
         for (ship, trip) in ships {
-            if zones.is_empty() {
-                break;
-            }
             let mut flown = Vec::with_capacity(hours.len());
             for &at in &hours {
                 // Before it left, it is not looked at: where it was is no longer known.
@@ -115,16 +115,15 @@ impl Region {
 }
 
 impl Region {
-    // What could travel and is on no trip: it has a speed of its own, and nothing that holds
+    // What could travel and is on no trip: it has a speed, even of zero, and nothing that holds
     // it has one, whose zones it then meets with it.
     fn resting(&self, catalog: &Catalog) -> Result<Vec<Id<Entity>>, EntityError> {
         let Some(speed) = catalog.rules().and_then(|rules| rules.speed_property_id) else {
             return Ok(Vec::new());
         };
+        // One broken down, with no speed left, is a ship still.
         let moves = |id| -> Result<bool, EntityError> {
-            let entity = self.entity(id)?;
-            Ok(self.model(catalog, entity, speed).is_some()
-                && self.resolve(catalog, id, speed)?.value > Value::ZERO)
+            Ok(self.model(catalog, self.entity(id)?, speed).is_some())
         };
         let mut found = Vec::new();
         for entity in self.entities() {
