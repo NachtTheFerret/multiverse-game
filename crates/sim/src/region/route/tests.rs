@@ -31,3 +31,10 @@ fn gets_clear_of_what_it_runs_into_on_its_way_out() {
 
     assert_eq!(out, 1_702);
 }
+
+#[test]
+fn a_prudent_captain_keeps_more_room_than_a_bold_one() {
+    assert_eq!(liked([10, 50], Ordering::Greater), [10, 30]);
+    assert_eq!(liked([10, 50], Ordering::Less), [30, 50]);
+    assert_eq!(liked([10, 50], Ordering::Equal), [10, 50]);
+}

@@ -98,14 +98,8 @@ impl Region {
             return Ok(None);
         };
         let pick = |rank: u64, most: u64| draw([id.bits(), now.seconds(), rank, 0, 0]) % (most + 1);
-        let [mut least, mut most] = ways.margin.map(u64::from);
-        most = most.max(least);
-        let half = least.midpoint(most);
-        match self.accepted_risk(catalog, id)?.cmp(&rules.accepted_risk) {
-            Ordering::Greater => most = half,
-            Ordering::Less => least = half,
-            Ordering::Equal => {}
-        }
+        let own = self.accepted_risk(catalog, id)?;
+        let [least, most] = liked(ways.margin, own.cmp(&rules.accepted_risk));
         let size = match rules.docking {
             Some(docking) => self.thousandths(catalog, id, Some(docking.size_property_id))? / 1_000,
             None => 0,
@@ -258,6 +252,18 @@ impl Region {
             legs,
             phases,
         }))
+    }
+}
+
+// The least and most margin a captain draws from, by how the risk they accept compares with
+// that of the world: bolder in the lower half, more prudent in the upper one.
+fn liked([least, most]: [u16; 2], risk: Ordering) -> [u64; 2] {
+    let [least, most] = [u64::from(least), u64::from(most.max(least))];
+    let half = least.midpoint(most);
+    match risk {
+        Ordering::Greater => [least, half],
+        Ordering::Less => [half, most],
+        Ordering::Equal => [least, most],
     }
 }
 
