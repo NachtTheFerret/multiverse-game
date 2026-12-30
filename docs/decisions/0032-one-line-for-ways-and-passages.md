@@ -37,4 +37,4 @@ flowchart LR
 ## Left for later
 
 Who goes first at a way needs an owner of ways (stage 5). Another way round needs routes through
-several ways (#174). The line at a passage still reads all of it at each order.
+several ways (#174).

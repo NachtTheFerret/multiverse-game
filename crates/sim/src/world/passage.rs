@@ -206,7 +206,7 @@ impl World {
         let (passage, turn) = self.quote(catalog, region, traveller, to)?;
         let (_, place) = self.ready(region, traveller)?;
         let from = Gate { region, place };
-        let held = self.waiting(from, to).any(|id| id == traveller);
+        let held = self.holds((from, to), traveller);
         if held {
             return Ok(turn.after(passage.seconds));
         }

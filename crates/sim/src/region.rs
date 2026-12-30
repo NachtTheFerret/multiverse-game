@@ -1,7 +1,7 @@
 //! A region: one star system, with its entities and what differs from their profiles.
 //! A region never reads or changes another one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -239,6 +239,10 @@ pub struct Region {
     // The line at each way that lets only so many in, by the same pair as the way.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     lines: BTreeMap<(Id<Entity>, Id<Entity>), Line>,
+    // Who has left its place since the world last looked: it may have lost its place in the line
+    // at a passage.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    departed: BTreeSet<Id<Entity>>,
     // Who waits at the door of a way, and for what.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     queued: BTreeMap<Id<Entity>, trip::Queued>,
@@ -305,6 +309,7 @@ impl Region {
             orbits: BTreeMap::new(),
             trips: BTreeMap::new(),
             lines: BTreeMap::new(),
+            departed: BTreeSet::new(),
             queued: BTreeMap::new(),
             transit: Transit::default(),
             access: BTreeMap::new(),
@@ -425,6 +430,7 @@ impl Region {
             damage.adrift = None;
         }
         self.entity_mut(id)?.located_in_id = place;
+        self.departed.insert(id);
         self.saved = false;
         Ok(())
     }

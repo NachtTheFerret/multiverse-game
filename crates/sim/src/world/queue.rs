@@ -1,6 +1,8 @@
 //! The line at the entrance of a passage, and the choice of how to cross before leaving. What a
 //! traveller knows of a passage is read in one place, here: for now, all of it.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::passage::LONGEST;
@@ -72,14 +74,19 @@ impl World {
     /// Who waits to go from a gate to another, the next one first.
     pub fn waiting(&self, from: Gate, to: Gate) -> impl Iterator<Item = Id<Entity>> {
         let line = self.queues.get(&(from, to));
-        line.into_iter()
-            .flat_map(|line| line.waiting.iter().map(|w| w.traveller))
+        line.into_iter().flat_map(Line::iter).map(|w| w.traveller)
+    }
+
+    // Whether it waits in the line from a gate to another.
+    pub(super) fn holds(&self, (from, to): (Gate, Gate), traveller: Id<Entity>) -> bool {
+        let line = self.queues.get(&(from, to));
+        line.is_some_and(|line| line.holds(traveller))
     }
 
     /// Takes a traveller out of the line it waits in.
     pub fn leave_queue(&mut self, traveller: Id<Entity>) {
         for line in self.queues.values_mut() {
-            line.waiting.retain(|w| w.traveller != traveller);
+            line.leave(traveller);
         }
     }
 
@@ -150,7 +157,7 @@ impl World {
         // would take.
         let first = self.goes_first(catalog, here, traveller, from)?;
         let ahead = line.map_or(0, |line| {
-            let held = line.waiting.iter().position(|w| w.traveller == traveller);
+            let held = line.position(traveller);
             held.unwrap_or_else(|| line.place_for(first))
         });
         let turn = turn(line, &passage, self.now, ahead).ok_or(EntityError::Shut(to.place))?;
@@ -245,17 +252,23 @@ impl World {
 
     // Lets in, each at the date of its turn, those whose turn has come by `now`. One who can no
     // longer enter, or has waited longer than it accepts, leaves the line for a means, or stays.
-    // Nothing of one traveller stops the world.
+    // Nothing of one traveller stops the world. Only the head of a line is read: what is behind
+    // costs nothing, so this may run at each order.
     pub(super) fn serve(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
-        self.drop_gone();
+        self.drop_departed();
         let entrances: Vec<_> = self.queues.keys().copied().collect();
         let mut gave_up = Vec::new();
         for (from, to) in entrances {
             while let Some(line) = self.queues.get(&(from, to))
-                && let Some(&Waiting {
+                && let Some(Waiting {
                     joined, traveller, ..
-                }) = line.waiting.first()
+                }) = line.head()
             {
+                // Who has gone from its gate since it lined up has lost its place.
+                if !self.stands(from, traveller) {
+                    self.queues.get_mut(&(from, to)).expect("just read").pop();
+                    continue;
+                }
                 let turn = self.due(catalog, (from, to), line, (joined, traveller));
                 if turn.as_ref().is_some_and(|&(_, slot)| slot > now) {
                     break;
@@ -279,11 +292,27 @@ impl World {
                     continue;
                 }
             }
+        }
+        self.take_another_way(catalog, gave_up);
+        Ok(())
+    }
+
+    // Reads every line whole, once a day: those behind the head who have gone lose their place,
+    // and those who have waited as long as they accept give up.
+    pub(super) fn sweep(&mut self, catalog: &Catalog, now: GameTime) {
+        self.drop_gone();
+        let entrances: Vec<_> = self.queues.keys().copied().collect();
+        let mut gave_up = Vec::new();
+        for (from, to) in entrances {
             for traveller in self.worn_out(catalog, (from, to), now) {
                 gave_up.push((from.region, traveller, to));
             }
         }
-        // It joins no line again: what it accepts to wait covers the whole of its wait.
+        self.take_another_way(catalog, gave_up);
+    }
+
+    // It joins no line again: what it accepts to wait covers the whole of its wait.
+    fn take_another_way(&mut self, catalog: &Catalog, gave_up: Vec<(RegionId, Id<Entity>, Gate)>) {
         for (region, traveller, to) in gave_up {
             let soonest = self.means.keys().filter_map(|name| {
                 let quote = self.quote_means(catalog, region, traveller, name, to);
@@ -297,7 +326,6 @@ impl World {
                 continue;
             }
         }
-        Ok(())
     }
 
     // Takes out of a line those behind the first who have waited as long as they accept.
@@ -311,7 +339,6 @@ impl World {
             return Vec::new();
         };
         let worn: Vec<_> = line
-            .waiting
             .iter()
             .skip(1)
             .filter(|waiting| {
@@ -322,8 +349,9 @@ impl World {
             })
             .map(|waiting| waiting.traveller)
             .collect();
+        let gone: BTreeSet<_> = worn.iter().copied().collect();
         if let Some(line) = self.queues.get_mut(&(from, to)) {
-            line.waiting.retain(|w| !worn.contains(&w.traveller));
+            line.retain(|waiting| !gone.contains(&waiting.traveller));
         }
         worn
     }
@@ -341,12 +369,35 @@ impl World {
     fn drop_gone(&mut self) {
         let mut lines = std::mem::take(&mut self.queues);
         for (&(from, _), line) in &mut lines {
-            line.waiting.retain(|waiting| {
-                let stands = self.ready(from.region, waiting.traveller);
-                stands.is_ok_and(|(_, place)| place == from.place)
-            });
+            line.retain(|waiting| self.stands(from, waiting.traveller));
         }
         self.queues = lines;
+    }
+
+    // Who has left its gate since it lined up has lost its place. Only those who have moved are
+    // looked at.
+    fn drop_departed(&mut self) {
+        let departed: Vec<_> = (self.regions.values_mut())
+            .flat_map(Region::take_departed)
+            .collect();
+        if departed.is_empty() {
+            return;
+        }
+        let mut lines = std::mem::take(&mut self.queues);
+        for (&(from, _), line) in &mut lines {
+            for &traveller in &departed {
+                if line.holds(traveller) && !self.stands(from, traveller) {
+                    line.leave(traveller);
+                }
+            }
+        }
+        self.queues = lines;
+    }
+
+    // Whether it is still at that gate, able to set out.
+    fn stands(&self, gate: Gate, traveller: Id<Entity>) -> bool {
+        let ready = self.ready(gate.region, traveller);
+        ready.is_ok_and(|(_, place)| place == gate.place)
     }
 
     // The passage and the date at which the first of a line enters; none when it cannot, or
@@ -378,6 +429,9 @@ impl World {
 fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) -> Option<GameTime> {
     let open = |at| next_open(passage, at);
     match passage.flow {
+        Some(flow) if passage.open.is_none() && flow.every > 0 => {
+            Some(line::turn_always_open(line, flow, date, ahead))
+        }
         Some(flow) => line::turn(line, flow, date, ahead, open),
         None => open(date),
     }

@@ -104,6 +104,7 @@ impl Region {
         self.ways.retain(|key, _| !gone(&key.0) && !gone(&key.1));
         // The lines of the ways that leave go with them.
         load.transit = self.transit;
+        self.departed.extend(aboard.iter().copied());
         load.lines = split(&mut self.lines, |key| gone(&key.0) && gone(&key.1));
         self.lines.retain(|key, _| !gone(&key.0) && !gone(&key.1));
         load.queued = split(&mut self.queued, |id| gone(id));
@@ -207,6 +208,7 @@ impl Region {
             trips,
             lines,
             queued,
+            departed: _,
             transit: _,
             access,
             ways,

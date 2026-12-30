@@ -1,6 +1,8 @@
 //! A line at an entrance that lets in so many at a time: those who go first, then the others,
 //! each group in the order it came. Passages have one; so can anything with a limited flow.
 
+use std::collections::{BTreeSet, VecDeque};
+
 use serde::{Deserialize, Serialize};
 
 use crate::id::Id;
@@ -11,12 +13,39 @@ use crate::world::Flow;
 /// Who waits at one entrance, each with when it joined, and how many entered in the current
 /// time.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(from = "Saved")]
 pub(crate) struct Line {
     pub(crate) since: GameTime,
     // When the entrance was last changed: no turn is dated before what it is now.
     pub(crate) changed: GameTime,
     pub(crate) used: u32,
-    pub(crate) waiting: Vec<Waiting>,
+    waiting: VecDeque<Waiting>,
+    // Who is in it, so that finding one does not read the whole line. Not saved: read back from
+    // those who wait.
+    #[serde(skip)]
+    held: BTreeSet<Id<Entity>>,
+}
+
+// A line as it is saved.
+#[derive(Deserialize)]
+struct Saved {
+    since: GameTime,
+    changed: GameTime,
+    used: u32,
+    waiting: VecDeque<Waiting>,
+}
+
+impl From<Saved> for Line {
+    fn from(saved: Saved) -> Self {
+        let held = saved.waiting.iter().map(|w| w.traveller).collect();
+        Self {
+            since: saved.since,
+            changed: saved.changed,
+            used: saved.used,
+            waiting: saved.waiting,
+            held,
+        }
+    }
 }
 
 /// One who waits in a line.
@@ -33,14 +62,15 @@ impl Line {
             since: now,
             changed: now,
             used: 0,
-            waiting: Vec::new(),
+            waiting: VecDeque::new(),
+            held: BTreeSet::new(),
         }
     }
 
     // Where one of that rank joins.
     pub(crate) fn place_for(&self, first: bool) -> usize {
         if first {
-            self.waiting.iter().take_while(|w| w.first).count()
+            self.waiting.partition_point(|w| w.first)
         } else {
             self.waiting.len()
         }
@@ -53,12 +83,60 @@ impl Line {
             first,
         };
         self.waiting.insert(self.place_for(first), entry);
+        self.held.insert(traveller);
+    }
+
+    pub(crate) fn holds(&self, traveller: Id<Entity>) -> bool {
+        self.held.contains(&traveller)
+    }
+
+    // How many are before it.
+    pub(crate) fn position(&self, traveller: Id<Entity>) -> Option<usize> {
+        if !self.holds(traveller) {
+            return None;
+        }
+        self.waiting.iter().position(|w| w.traveller == traveller)
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.waiting.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+
+    pub(crate) fn head(&self) -> Option<Waiting> {
+        self.waiting.front().copied()
+    }
+
+    // The next one first.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Waiting> {
+        self.waiting.iter()
+    }
+
+    // Takes out those it is not to keep, wherever they stand.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&Waiting) -> bool) {
+        let held = &mut self.held;
+        self.waiting.retain(|waiting| {
+            let kept = keep(waiting);
+            if !kept {
+                held.remove(&waiting.traveller);
+            }
+            kept
+        });
+    }
+
+    pub(crate) fn leave(&mut self, traveller: Id<Entity>) {
+        if self.holds(traveller) {
+            self.retain(|waiting| waiting.traveller != traveller);
+        }
     }
 
     // The first leaves the line: it enters, or gives up.
     pub(crate) fn pop(&mut self) {
-        if !self.waiting.is_empty() {
-            self.waiting.remove(0);
+        if let Some(gone) = self.waiting.pop_front() {
+            self.held.remove(&gone.traveller);
         }
     }
 
@@ -102,6 +180,24 @@ pub(crate) fn turn(
         } else {
             (since, used) = (since.after(flow.every), 0);
         }
+    }
+}
+
+// The same as `turn` at an entrance that is never shut, without reading each of those ahead.
+pub(crate) fn turn_always_open(
+    line: Option<&Line>,
+    flow: Flow,
+    date: GameTime,
+    ahead: usize,
+) -> GameTime {
+    let current = line.filter(|line| date < line.since.after(flow.every));
+    let (since, used) = current.map_or((date, 0), |line| (line.since, line.used));
+    // A time no one has entered yet starts with the first who does.
+    let since = if used == 0 { since.max(date) } else { since };
+    let taken = u64::from(used.min(flow.at_once)).saturating_add(ahead as u64);
+    match taken / u64::from(flow.at_once.max(1)) {
+        0 => since.max(date),
+        times => since.after(flow.every.saturating_mul(times)),
     }
 }
 

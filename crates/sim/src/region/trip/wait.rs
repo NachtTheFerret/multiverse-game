@@ -1,6 +1,8 @@
 //! The door of a full way: who came waits there, in its place, until its turn. It gives up past
 //! what it accepts to wait, and the way is asked again as it leaves.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::super::access::both;
@@ -22,6 +24,14 @@ pub(in crate::region) struct Queued {
     pub(in crate::region) until: Option<GameTime>,
 }
 
+// A way is never shut to its line.
+fn turn_at(line: Option<&Line>, flow: Flow, date: GameTime, ahead: usize) -> GameTime {
+    if flow.every > 0 {
+        return line::turn_always_open(line, flow, date, ahead);
+    }
+    line::turn(line, flow, date, ahead, Some).expect("a way is never gone for good")
+}
+
 impl Region {
     /// Whether an entity waits at the door of a way.
     pub fn waits_at_a_way(&self, id: Id<Entity>) -> bool {
@@ -34,9 +44,17 @@ impl Region {
             return;
         };
         if let Some(line) = self.lines.get_mut(&both(order.from, order.to)) {
-            line.waiting.retain(|waiting| waiting.traveller != id);
+            line.leave(id);
         }
         self.saved = false;
+    }
+
+    // Who has left its place since this was last asked.
+    pub(crate) fn take_departed(&mut self) -> BTreeSet<Id<Entity>> {
+        if !self.departed.is_empty() {
+            self.saved = false;
+        }
+        std::mem::take(&mut self.departed)
     }
 
     pub(crate) fn set_transit(&mut self, transit: Transit) {
@@ -61,11 +79,9 @@ impl Region {
         let held = self.queued.get(&id);
         let same = held.is_some_and(|held| (held.from, held.to) == (order.from, order.to));
         let line = self.lines.get(&key);
-        let place = line
-            .filter(|_| same)
-            .and_then(|line| line.waiting.iter().position(|w| w.traveller == id));
-        let ahead = place.unwrap_or_else(|| line.map_or(0, |line| line.waiting.len()));
-        let turn = line::turn(line, flow, now, ahead, Some).expect("a way is never gone for good");
+        let place = line.filter(|_| same).and_then(|line| line.position(id));
+        let ahead = place.unwrap_or_else(|| line.map_or(0, Line::len));
+        let turn = turn_at(line, flow, now, ahead);
         if let Some(held) = self.queued.get_mut(&id).filter(|_| place.is_some()) {
             held.cross = order.cross;
             self.saved = false;
@@ -103,7 +119,7 @@ impl Region {
             let Some(way) = self.ways.get(&key) else {
                 // A way taken away takes no one: those who waited for it stay.
                 let line = self.lines.remove(&key);
-                for waiting in line.into_iter().flat_map(|line| line.waiting) {
+                for waiting in line.iter().flat_map(Line::iter) {
                     self.queued.remove(&waiting.traveller);
                 }
                 self.saved = false;
@@ -111,16 +127,13 @@ impl Region {
             };
             let flow = way.flow;
             while let Some(line) = self.lines.get(&key)
-                && let Some(&Waiting {
+                && let Some(Waiting {
                     joined, traveller, ..
-                }) = line.waiting.first()
+                }) = line.head()
             {
                 // A way that no longer counts who enters holds nobody back, from today.
                 let from = joined.max(line.changed);
-                let turn = flow.map_or(Some(now), |flow| {
-                    line::turn(Some(line), flow, from, 0, Some)
-                });
-                let slot = turn.expect("a way is never gone for good");
+                let slot = flow.map_or(now, |flow| turn_at(Some(line), flow, from, 0));
                 if slot > now {
                     break;
                 }
@@ -144,7 +157,7 @@ impl Region {
             }
             // Whatever changes about the way from here, no turn is dated before today.
             if let Some(line) = self.lines.get_mut(&key)
-                && !line.waiting.is_empty()
+                && !line.is_empty()
             {
                 line.changed = now;
                 self.saved = false;
