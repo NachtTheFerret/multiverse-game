@@ -170,6 +170,15 @@ pub struct ProfileTag {
     pub visibility: Visibility,
 }
 
+/// The numbers that keep what is too large from setting out for a place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Docking {
+    /// How large a traveller is.
+    pub size_property_id: Id<Property>,
+    /// The largest a place takes. A place without the number, or at zero, takes any.
+    pub largest_property_id: Id<Property>,
+}
+
 /// A model that entities take their values from. A profile never changes once it is used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
@@ -450,6 +459,9 @@ pub struct Rules {
     /// The tag of a place: one is put only in what has it. Without it, in anything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place_tag_id: Option<Id<Tag>>,
+    /// How large a place takes. Without it, everything goes everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub docking: Option<Docking>,
     /// What a traveller accelerates, brakes and turns with.
     #[serde(default)]
     pub handling: Handling,

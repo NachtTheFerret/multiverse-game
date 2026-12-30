@@ -16,6 +16,7 @@ fn rules() -> Rules {
         speed_property_id: None,
         handling: Default::default(),
         place_tag_id: None,
+        docking: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,

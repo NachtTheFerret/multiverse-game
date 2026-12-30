@@ -6,6 +6,7 @@ use crate::catalog::Catalog;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
+use crate::value::Value;
 
 impl Region {
     // Gives birth to the rooms its profile writes, in their order. A room holds none: the
@@ -46,6 +47,28 @@ impl Region {
     ) -> Result<(), EntityError> {
         let place = place.map(|place| self.room(catalog, id, place));
         self.set_location(id, place.transpose()?)
+    }
+
+    // Whether what sets out is not larger than what its destination takes.
+    pub(super) fn fits(
+        &self,
+        catalog: &Catalog,
+        traveller: Id<Entity>,
+        place: Id<Entity>,
+    ) -> Result<bool, EntityError> {
+        let Some(docking) = catalog.rules().and_then(|rules| rules.docking) else {
+            return Ok(true);
+        };
+        let read = |of, property| match self.resolve(catalog, of, property) {
+            Ok(found) => Ok(Some(found.value)),
+            Err(EntityError::NotItsProperty(_)) => Ok(None),
+            Err(error) => Err(error),
+        };
+        let size = read(traveller, docking.size_property_id)?;
+        let largest = read(place, docking.largest_property_id)?;
+        // Zero is what a place that says nothing reads.
+        let limit = largest.filter(|&largest| largest != Value::ZERO);
+        Ok(size.zip(limit).is_none_or(|(size, most)| size <= most))
     }
 
     pub(super) fn room(

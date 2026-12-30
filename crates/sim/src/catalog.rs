@@ -640,6 +640,15 @@ impl Catalog {
             }) {
                 return Err(CatalogError::Rules("a traveller handles by numbers"));
             }
+            let docking = rules
+                .docking
+                .map(|it| [it.size_property_id, it.largest_property_id]);
+            if docking.into_iter().flatten().any(|property| {
+                let found = self.properties.get(&property);
+                found.is_none_or(|row| row.kind != PropertyKind::Number)
+            }) {
+                return Err(CatalogError::Rules("docking compares numbers"));
+            }
             if rules.accepted_risk > 100 {
                 return Err(CatalogError::Rules("an accepted risk is a percent"));
             }

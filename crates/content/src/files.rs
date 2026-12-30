@@ -227,6 +227,16 @@ pub struct ProfileEntry {
     pub rooms: Vec<RoomEntry>,
 }
 
+/// The numbers of `docking`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DockingEntry {
+    /// The name of the number that says how large a traveller is.
+    pub size: String,
+    /// The name of the number of a place that says the largest it takes.
+    pub largest: String,
+}
+
 /// A place inside what a profile gives birth to.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -555,6 +565,8 @@ pub struct ModeEntry {
 pub struct RulesEntry {
     /// The name of the number that says how fast something travels, in kilometres an hour.
     pub speed: Option<String>,
+    /// The numbers that keep what is too large from setting out for a place.
+    pub docking: Option<DockingEntry>,
     /// The name of the tag of a place: one is put only in what has it.
     pub place: Option<String>,
     /// The name of the number that says how fast it speeds up, in metres a second each second.

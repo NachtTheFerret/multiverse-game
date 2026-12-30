@@ -283,4 +283,6 @@ flowchart LR
 - A profile without rooms has those of its parent; a room holds no room.
 - What is itself a place may be held by anything.
 - Rooms count in the load of a means, as all that is inside does.
-- Docking limits for large ships come next (#204). A ship serving as a gate is issue #206.
+- A large ship does not set out for a place that takes less than its size; zero takes any.
+  Read on trips inside a system only (#208). A room has its own limit, not that of what holds
+  it, and one turning back is not measured again. A ship serving as a gate is issue #206.

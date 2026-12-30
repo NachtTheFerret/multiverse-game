@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use sim::catalog::records::Docking;
 use sim::catalog::records::{
     Effect, Handling, Link, Mode, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
     ProfileType, Property, PropertyRule, Room, Rules, Tag, Trigger, Wear,
@@ -278,6 +279,20 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
         accepted_risk: entry.accepted_risk,
         days_per_year: entry.days_per_year,
         speed_property_id: number(&entry.speed)?,
+        docking: entry
+            .docking
+            .as_ref()
+            .map(|docking| {
+                Ok::<_, ContentError>(Docking {
+                    size_property_id: book.properties.find("rules", "property", &docking.size)?,
+                    largest_property_id: book.properties.find(
+                        "rules",
+                        "property",
+                        &docking.largest,
+                    )?,
+                })
+            })
+            .transpose()?,
         place_tag_id: entry
             .place
             .as_ref()
