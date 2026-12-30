@@ -17,6 +17,7 @@ mod step_2;
 mod step_2_facts;
 mod step_2_living;
 mod step_3;
+mod step_3_journeys;
 mod trips;
 mod wear;
 mod world;
