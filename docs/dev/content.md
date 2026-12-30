@@ -107,13 +107,16 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 `danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
 too. A ship goes round a zone whose danger is past
-`ways = { margin, margin_per_size, bulge }` in `[rules]` makes each captain draw their own way,
+`ways = { margin, margin_per_size, bulge, skew, side, sweep }` in `[rules]` makes each captain draw their own way,
 a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no
 one through, in percent of its radius: one that accepts more risk than the world does draws in
 the lower half, one that accepts less in the upper half. `margin_per_size` adds percent for each
 point of the docking size. `bulge` is the most a way is bowed, in percent of its length, even
 with nothing to go round: round what is in the way it bows outwards, and where the way passes
-on both sides it does not bow, so that it never waves. Where no such line goes through, the single curve is tried. Without
+on both sides it does not bow, so that it never waves. `skew` moves where the bow is strongest towards one end, so that one turns early and another
+late. `side` is how much longer, in percent, a way on one side may be and still be taken.
+`sweep = [least, most]` is how long the line is bent: more for a longer, gentler turn, and a tenth
+of the span more for each point of docking size, sizes running from 0 to 10. Where no such line goes through, the single curve is tried. Without
 `ways`, a way is straight unless something bars it.
 
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who

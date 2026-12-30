@@ -38,3 +38,11 @@ fn a_prudent_captain_keeps_more_room_than_a_bold_one() {
     assert_eq!(liked([10, 50], Ordering::Less), [30, 50]);
     assert_eq!(liked([10, 50], Ordering::Equal), [10, 50]);
 }
+
+#[test]
+fn a_larger_ship_turns_longer_and_never_past_the_most() {
+    assert_eq!(bends([1_000, 3_000], 500, 0), 1_500);
+    assert_eq!(bends([1_000, 3_000], 500, 5), 2_500);
+    assert_eq!(bends([1_000, 3_000], 500, 40), 3_000);
+    assert_eq!(bends([1_000, 1_000], 0, 10), 1_000);
+}

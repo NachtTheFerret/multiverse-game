@@ -348,7 +348,7 @@ reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
 max_intensity = 4
 max_sensitivity = 2
 # Each captain keeps their own room off a zone and bows their way to their own side.
-ways = { margin = [15, 60], bulge = 6 }
+ways = { margin = [10, 70], bulge = 14, skew = 90, side = 15, sweep = [900, 4000] }
 
 # What pushes anger: the place one is in, one's own piety and the people around.
 [[link]]

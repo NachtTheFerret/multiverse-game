@@ -23,6 +23,10 @@ flowchart LR
 
 Round one zone the way is one curve: a captain bows outwards there, never against the zone.
 
+So that ships differ in shape and not only in distance, the captain also draws where the bow is
+strongest, which side of an obstacle they like and how long the line is bent (approved by the
+owner on 2026-12-30).
+
 The captain is drawn from the ship and the date of departure, so a world replays the same. Only
 whole numbers are used.
 
