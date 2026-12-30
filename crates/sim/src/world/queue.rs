@@ -216,6 +216,11 @@ impl World {
         if small || large {
             return Err(EntityError::WrongSize(traveller));
         }
+        if let Some(needed) = passage.needs
+            && here.thousandths(catalog, traveller, Some(needed))? == 0
+        {
+            return Err(EntityError::Lacks(needed));
+        }
         Ok(())
     }
 

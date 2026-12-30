@@ -253,3 +253,7 @@ Each stage goes from a standstill to a standstill. The quickest of the ordinary 
 taken. Limits: the void and the other means between systems take the quickest mode without
 looking at bodies; where the bodies of the two ends are is read at departure and at arrival; a
 way with its own length or time is gone the ordinary way.
+
+A passage may ask for a number the traveller must have some of (`needs`): the speed of a mode says
+it has that engine. It is checked with the sizes, before leaving and in the line. Towing and
+ferries for who has none come later.
