@@ -37,6 +37,7 @@ fn catalog() -> Catalog {
             author_days: Rules::default_author_days(),
             fact_years: Rules::default_fact_years(),
             tally_days: Rules::default_tally_days(),
+            most_strikes: 24,
             effect_packets: Rules::default_effect_packets(),
             sorting_days: Rules::default_sorting_days(),
             split_share: Rules::default_split_share(),

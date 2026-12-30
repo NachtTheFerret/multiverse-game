@@ -24,6 +24,13 @@ pub struct Zone {
     pub effect_id: Option<Id<Effect>>,
     /// A number of the ship that takes that much percent off the slowing and the danger.
     pub eased_by: Option<Id<Property>>,
+    /// The mean size of the rocks of a field, counted as the size of ships is. Zero for what
+    /// is no field.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rock: u32,
+    /// The effect put instead when the rock struck is larger than the ship.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crush_id: Option<Id<Effect>>,
     /// When it first is there.
     pub starts: GameTime,
     /// How long it stays each time, in seconds; for good without it.
@@ -32,7 +39,21 @@ pub struct Zone {
     pub every: Option<u64>,
 }
 
+// What is left out of a save.
+fn is_zero(rock: &u32) -> bool {
+    *rock == 0
+}
+
 impl Zone {
+    // How many times a day spent in it a ship of that size may be struck: once, and once more
+    // for each time it is as large as the rocks of the field, up to the most.
+    pub(super) fn strikes(&self, size: u64, most: u64) -> u64 {
+        match u64::from(self.rock) {
+            0 => 1,
+            rock => (1 + size / rock).min(most.max(1)),
+        }
+    }
+
     // Whether it is there at any moment from one date to another, however short it stays.
     pub(super) fn is_there_during(&self, from: GameTime, to: GameTime) -> bool {
         if self.is_there(from) {

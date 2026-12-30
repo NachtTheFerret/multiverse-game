@@ -392,6 +392,7 @@ fn sound_rules() -> Rules {
         author_days: Rules::default_author_days(),
         fact_years: Rules::default_fact_years(),
         tally_days: Rules::default_tally_days(),
+        most_strikes: 24,
         effect_packets: Rules::default_effect_packets(),
         sorting_days: Rules::default_sorting_days(),
         split_share: Rules::default_split_share(),
@@ -836,6 +837,7 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             author_days: Rules::default_author_days(),
             fact_years: Rules::default_fact_years(),
             tally_days: Rules::default_tally_days(),
+            most_strikes: 24,
             effect_packets: Rules::default_effect_packets(),
             sorting_days: Rules::default_sorting_days(),
             split_share: Rules::default_split_share(),
@@ -905,6 +907,7 @@ fn refuses_a_share_that_is_not_of_a_value_of_the_actor() {
 fn refuses_an_effect_kept_in_no_packet() {
     let mut rows = rows();
     rows.rules = Some(Rules {
+        most_strikes: 24,
         effect_packets: 0,
         sorting_days: Rules::default_sorting_days(),
         split_share: Rules::default_split_share(),

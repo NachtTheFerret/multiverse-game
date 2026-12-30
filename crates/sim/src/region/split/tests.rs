@@ -71,6 +71,7 @@ fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Cat
         author_days: 90,
         fact_years: 10,
         tally_days: 30,
+        most_strikes: 24,
         effect_packets: 10,
         sorting_days: 30,
         split_share: 25,

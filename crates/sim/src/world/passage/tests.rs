@@ -115,6 +115,7 @@ fn rules() -> Rules {
         author_days: 90,
         fact_years: 10,
         tally_days: 30,
+        most_strikes: 24,
         effect_packets: 10,
         sorting_days: 30,
         split_share: 25,
@@ -1785,6 +1786,7 @@ fn crosses_the_void_in_the_quickest_of_its_modes() {
             speed: id(FAST),
             handling: Default::default(),
             clear_of: None,
+            danger: 1,
         }],
     ]
     .map(|modes| {
@@ -1820,6 +1822,7 @@ fn drifts_in_its_quickest_mode_after_being_thrown_out() {
             speed: id(FAST),
             handling: Default::default(),
             clear_of: None,
+            danger: 1,
         }],
     ]
     .map(|modes| {

@@ -230,13 +230,21 @@ fn zones(
                 .map(|row| row.id)
                 .ok_or_else(|| unknown("effect", name))
         });
+        let crush = entry.crush.as_ref().map(|name| {
+            let found = catalog.effects().find(|row| &row.name == name);
+            found
+                .map(|row| row.id)
+                .ok_or_else(|| unknown("effect", name))
+        });
         let too_large = || ContentError::TooLarge(entry.around.clone());
         let metres = |kilometres: u64| kilometres.checked_mul(1_000).ok_or_else(too_large);
         let seconds = |days: u64| days.checked_mul(SECONDS_PER_DAY).ok_or_else(too_large);
         let harms = entry.danger > 0;
         let wrong = entry.pace > 100 || entry.danger > 100 || entry.inner > entry.outer;
         // A danger goes with what it does, and only with it.
-        if wrong || harms != entry.effect.is_some() {
+        // Only the rocks of a field that does harm crush.
+        let crushes = entry.crush.is_none() || (harms && entry.rock > 0);
+        if wrong || !crushes || harms != entry.effect.is_some() {
             return Err(ContentError::Zone(entry.around.clone()));
         }
         laid.entry(centre).or_default().push(Zone {
@@ -246,6 +254,8 @@ fn zones(
             danger: entry.danger,
             effect_id: effect.transpose()?,
             eased_by: eased_by.transpose()?,
+            rock: entry.rock,
+            crush_id: crush.transpose()?,
             starts: GameTime::from_seconds(seconds(entry.starts)?),
             lasts: entry.lasts.map(seconds).transpose()?,
             every: entry.every.map(seconds).transpose()?,

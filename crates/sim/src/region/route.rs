@@ -33,6 +33,17 @@ pub struct Stage {
     /// How it pushes and brakes, when it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phases: Option<Phases>,
+    /// What the danger of zones is multiplied by in the mode it is gone in.
+    #[serde(default = "once", skip_serializing_if = "is_once")]
+    pub danger: u8,
+}
+
+fn once() -> u8 {
+    1
+}
+
+fn is_once(times: &u8) -> bool {
+    *times == 1
 }
 
 // A further mode a traveller has, with the bodies it cannot be used near.
@@ -40,6 +51,9 @@ struct Cruise {
     motion: Motion,
     // Each with how far from it, in metres.
     near: Vec<(Id<Entity>, u64)>,
+    // What it multiplies the danger of zones by, and the zones as met in it.
+    danger: u8,
+    met: Vec<Met>,
 }
 
 /// What a traveller goes through space with, and what it meets there.
@@ -72,6 +86,7 @@ impl Region {
         now: GameTime,
     ) -> Result<Travel, EntityError> {
         let normal = self.motion(catalog, id)?;
+        let met = self.met(catalog, id, cross, 1)?;
         let mut cruises = Vec::new();
         for mode in catalog.rules().map_or(&[][..], |rules| &rules.modes) {
             let Some(motion) = self.motion_of(catalog, id, mode.speed, mode.handling)? else {
@@ -81,11 +96,20 @@ impl Region {
                 Some(clear_of) => self.bodies(catalog, id, clear_of)?,
                 None => Vec::new(),
             };
-            cruises.push(Cruise { motion, near });
+            cruises.push(Cruise {
+                motion,
+                near,
+                danger: mode.danger,
+                // A mode as risky as the ordinary way meets the same zones.
+                met: match mode.danger {
+                    1 => met.clone(),
+                    times => self.met(catalog, id, cross, times)?,
+                },
+            });
         }
         Ok(Travel {
             normal,
-            met: self.met(catalog, id, cross)?,
+            met,
             cruises,
             captain: self.captain(catalog, id, now)?,
         })
@@ -107,10 +131,7 @@ impl Region {
         let pick = |rank: u64, most: u64| draw([id.bits(), now.seconds(), rank, 0, 0]) % (most + 1);
         let own = self.accepted_risk(catalog, id)?;
         let [least, most] = liked(ways.margin, own.cmp(&rules.accepted_risk));
-        let size = match rules.docking {
-            Some(docking) => self.thousandths(catalog, id, Some(docking.size_property_id))? / 1_000,
-            None => 0,
-        };
+        let size = self.size(catalog, id)?;
         let wider = size.saturating_mul(u64::from(ways.margin_per_size));
         let margin = (least + pick(1, most - least)).saturating_add(wider);
         let drawn = pick(3, u64::from(ways.sweep[1].saturating_sub(ways.sweep[0])));
@@ -225,17 +246,17 @@ impl Region {
                 walls.push(self.wall(body, radius)?);
             }
         }
-        let met = [&travel.met[..], &walls].concat();
+        let met = [&cruise.met[..], &walls].concat();
         let parts = [
-            (&travel.met, travel.normal, [from, first]),
-            (&met, cruise.motion, [first, last]),
-            (&travel.met, travel.normal, [last, toward]),
+            (&travel.met, travel.normal, 1, [from, first]),
+            (&met, cruise.motion, cruise.danger, [first, last]),
+            (&travel.met, travel.normal, 1, [last, toward]),
         ];
         let mut route = Route {
             seconds: 0,
             stages: Vec::new(),
         };
-        for (met, motion, ends) in parts {
+        for (met, motion, danger, ends) in parts {
             if ends[0] == ends[1] {
                 continue;
             }
@@ -244,6 +265,7 @@ impl Region {
                 return Ok(None);
             };
             stage.after = route.seconds;
+            stage.danger = danger;
             route.seconds = route.seconds.saturating_add(stage.seconds);
             route.stages.push(stage);
         }
@@ -275,6 +297,7 @@ impl Region {
             toward,
             legs,
             phases,
+            danger: 1,
         }))
     }
 }

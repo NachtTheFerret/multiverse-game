@@ -153,15 +153,26 @@ impl Region {
         }
     }
 
-    // Every zone of the region, eased by what the ship has against it. Ordered to cross, only
-    // what lets no one through turns it aside.
+    // How large a ship is, in whole points; zero in a world that does not say.
+    pub(super) fn size(&self, catalog: &Catalog, ship: Id<Entity>) -> Result<u64, EntityError> {
+        let Some(docking) = catalog.rules().and_then(|rules| rules.docking) else {
+            return Ok(0);
+        };
+        Ok(self.thousandths(catalog, ship, Some(docking.size_property_id))? / 1_000)
+    }
+
+    // Every zone of the region, eased by what the ship has against it, in a mode that
+    // multiplies their danger. Ordered to cross, only what lets no one through turns it aside.
     pub(super) fn met(
         &self,
         catalog: &Catalog,
         ship: Id<Entity>,
         cross: bool,
+        times: u8,
     ) -> Result<Vec<Met>, EntityError> {
         let accepted = self.accepted_risk(catalog, ship)?;
+        let size = self.size(catalog, ship)?;
+        let most = most_strikes(catalog);
         let mut met = Vec::new();
         for (&centre, zones) in &self.zones {
             for &zone in zones {
@@ -171,9 +182,11 @@ impl Region {
                 let slowed = u8::try_from(slowed).expect("a percent");
                 // What lets no one through does so whatever the ship.
                 let pace = if zone.pace == 0 { 0 } else { PERCENT - slowed };
-                let blocks = pace == 0
-                    || (!cross
-                        && eased(zone.danger, ease) > u16::from(accepted) * u16::from(PERCENT));
+                let risked = u64::from(eased(zone.danger, ease))
+                    .saturating_mul(zone.strikes(size, most))
+                    .saturating_mul(u64::from(times));
+                let blocks =
+                    pace == 0 || (!cross && risked > u64::from(accepted) * u64::from(PERCENT));
                 // What neither stops nor slows the ship changes nothing of its path.
                 if !blocks && pace == PERCENT {
                     continue;
@@ -200,6 +213,8 @@ impl Region {
             danger: 0,
             effect_id: None,
             eased_by: None,
+            rock: 0,
+            crush_id: None,
             starts: GameTime::START,
             lasts: None,
             every: None,
@@ -520,6 +535,12 @@ impl Region {
         }
         Ok(Some(Path { seconds, legs }))
     }
+}
+
+pub(super) fn most_strikes(catalog: &Catalog) -> u64 {
+    catalog
+        .rules()
+        .map_or(1, |rules| u64::from(rules.most_strikes))
 }
 
 // What is left of a chance once eased, in ten-thousandths: a chance in percent and what is left
