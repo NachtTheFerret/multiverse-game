@@ -8,7 +8,7 @@ use sim::region::Position;
 use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 use sim::world::{
-    End, Flow, Gate, Hazard, LIGHT_YEAR, Means, Passage, Schedule, Sizes, Transit, World,
+    Accepted, End, Flow, Gate, Hazard, LIGHT_YEAR, Means, Passage, Schedule, Sizes, Transit, World,
 };
 
 use crate::ContentError;
@@ -293,7 +293,24 @@ fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage,
     {
         return Err(wrong("`smallest` is past `largest`"));
     }
-    let needs = entry.needs.as_deref();
+    let accepts = entry.accepts.iter().map(|one| {
+        let at_least = value(one.at_least.unwrap_or(0))?;
+        match (&one.property, &one.tag) {
+            (Some(name), None) => Ok(Accepted::Number {
+                property: property(catalog, by, name)?,
+                at_least,
+            }),
+            (None, Some(name)) if one.at_least.is_none() => {
+                let found = catalog.tags().find(|tag| &tag.name == name);
+                Ok(Accepted::Tag(
+                    found.ok_or_else(|| unknown(by, "tag", name))?.id,
+                ))
+            }
+            _ => Err(wrong(
+                "`accepts` takes a `property` with its `at_least`, or a `tag`",
+            )),
+        }
+    });
     let collapses = entry
         .collapses
         .map(|kilometres| kilometres.checked_mul(1_000));
@@ -307,7 +324,7 @@ fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage,
             smallest: entry.smallest.map(value).transpose()?,
             largest: entry.largest.map(value).transpose()?,
         },
-        needs: needs.map(|name| property(catalog, by, name)).transpose()?,
+        accepts: accepts.collect::<Result<_, _>>()?,
         collapses: collapses
             .map(|metres| metres.ok_or_else(too_large))
             .transpose()?,

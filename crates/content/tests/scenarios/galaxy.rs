@@ -88,7 +88,7 @@ at_once = 4
 interval = 5
 smallest = 1
 largest = 6
-needs = "speed"
+accepts = [{ property = "speed", at_least = 1 }, { tag = "pass" }]
 collapses = 7
 chance = 8
 effect = "shaken"
@@ -141,7 +141,7 @@ fn builds_the_systems_and_what_goes_between_them() {
     assert!((at.x - 1_000 * thousandth).abs() < 1_000);
     assert!((at.y + 500 * thousandth).abs() < 1_000);
     let (one, other) = (gate(&world, "dock"), gate(&world, "far dock"));
-    let passage = *world.passage(one, other).expect("a passage");
+    let passage = world.passage(one, other).expect("a passage");
     assert_eq!(passage.seconds, 3_600);
     assert!(matches!(passage.access, Some(Access::Reserved(_))));
     let open = passage.open.expect("comes and goes");
@@ -161,7 +161,7 @@ fn builds_the_systems_and_what_goes_between_them() {
     let sizes = [passage.sizes.smallest, passage.sizes.largest];
     let sizes = sizes.map(|size| size.expect("set").thousandths());
     assert_eq!(sizes, [1_000, 6_000]);
-    assert!(passage.needs.is_some());
+    assert_eq!(passage.accepts.len(), 2);
     assert_eq!(passage.collapses, Some(7_000));
     assert_eq!(passage.hazard.map(|hazard| hazard.chance), Some(8));
     let end = world.end(one).expect("an owner");

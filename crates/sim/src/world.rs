@@ -22,7 +22,7 @@ mod queue;
 
 pub use ends::End;
 pub use means::{LIGHT_YEAR, Means};
-pub use passage::{Gate, Hazard, Passage, Schedule, Voyage};
+pub use passage::{Accepted, Gate, Hazard, Passage, Schedule, Voyage};
 pub use queue::{Flow, Offer, Sizes, Transit};
 
 const PULSES: u32 = 16;

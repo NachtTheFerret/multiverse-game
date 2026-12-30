@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::World;
+use super::{Accepted, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Property, Tag};
 use crate::id::Id;
@@ -37,8 +37,13 @@ impl World {
         }
         property(self.transit.size, "crossings");
         property(self.transit.patience, "crossings");
-        for passage in self.passages.values() {
-            property(passage.needs, "a passage");
+        for accepted in self.passages.values().flat_map(|passage| &passage.accepts) {
+            if let Accepted::Number {
+                property: asked, ..
+            } = *accepted
+            {
+                property(Some(asked), "a passage");
+            }
         }
         let mut tag = |id: Option<Id<Tag>>, by: &str| {
             if let Some(id) = id.filter(|&id| after.tag(id).is_none()) {
@@ -55,6 +60,11 @@ impl World {
         for passage in self.passages.values() {
             if let Some(Access::Reserved(reserved)) = passage.access {
                 tag(Some(reserved), "a passage");
+            }
+        }
+        for accepted in self.passages.values().flat_map(|passage| &passage.accepts) {
+            if let Accepted::Tag(asked) = *accepted {
+                tag(Some(asked), "a passage");
             }
         }
         for hazard in self.passages.values().filter_map(|passage| passage.hazard) {

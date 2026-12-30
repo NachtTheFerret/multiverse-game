@@ -10,7 +10,7 @@ use crate::photo;
 use crate::region::{Orbit, Position};
 use crate::time::SECONDS_PER_DAY;
 use crate::value::Value;
-use crate::world::{End, Flow, Hazard, LIGHT_YEAR, Means, Schedule, Sizes, Transit};
+use crate::world::{Accepted, End, Flow, Hazard, LIGHT_YEAR, Means, Schedule, Sizes, Transit};
 
 const PIETY: u64 = 1;
 const PASS: u64 = 1;
@@ -217,7 +217,7 @@ fn two() -> Two {
         ..Passage::default()
     };
     world
-        .set_passage(here, there, Some(passage))
+        .set_passage(here, there, Some(passage.clone()))
         .expect("two systems");
     Two {
         world,
@@ -490,10 +490,10 @@ fn keeps_waiting_when_its_gate_has_left_and_the_world_goes_on() {
         ..two.there
     };
     two.world
-        .set_passage(two.here, inner, Some(passage))
+        .set_passage(two.here, inner, Some(passage.clone()))
         .expect("two systems");
     two.world
-        .set_passage(two.there, far, Some(passage))
+        .set_passage(two.there, far, Some(passage.clone()))
         .expect("two systems");
     two.there = inner;
     two.send().expect("an open passage");
@@ -937,7 +937,7 @@ fn may_harm_all_aboard_on_a_hazardous_passage() {
             ..Passage::default()
         };
         two.world
-            .set_passage(two.here, two.there, Some(passage))
+            .set_passage(two.here, two.there, Some(passage.clone()))
             .expect("two systems");
 
         two.send().expect("an open passage");
@@ -960,7 +960,7 @@ fn narrow(two: &mut Two) -> Passage {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     passage
 }
@@ -1048,7 +1048,7 @@ fn takes_only_the_sizes_it_is_made_for() {
             ..Passage::default()
         };
         two.world
-            .set_passage(two.here, two.there, Some(passage))
+            .set_passage(two.here, two.there, Some(passage.clone()))
             .expect("two systems");
 
         assert_eq!(
@@ -1098,7 +1098,7 @@ fn takes_another_way_when_the_passage_shuts_on_the_line() {
     send(&mut two, jumper).expect("an hour");
     passage.access = Some(Access::Closed);
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
 
     two.days(2);
@@ -1123,7 +1123,7 @@ fn leaves_the_line_on_a_new_order_and_stays_when_there_is_no_way() {
     assert_eq!(line(&two), ships[2..]);
     passage.access = Some(Access::Closed);
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
 
     two.days(1);
@@ -1210,7 +1210,7 @@ fn counts_the_opening_hours_in_the_wait_of_each_in_line() {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let ships = ships(&mut two, 2);
 
@@ -1279,7 +1279,7 @@ fn lets_in_as_many_at_once_as_it_says() {
         every: HOUR,
     });
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let ships = ships(&mut two, 2);
 
@@ -1305,7 +1305,7 @@ fn gives_up_the_line_when_the_passage_slows_past_its_patience() {
         every: 3 * SECONDS_PER_DAY,
     });
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
 
     two.days(1);
@@ -1345,14 +1345,14 @@ fn dates_no_turn_before_the_passage_was_changed() {
         every: None,
     });
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let ships = ships(&mut two, 1);
     send(&mut two, ships[0]).expect("in line");
     two.days(5);
     passage.open = None;
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
 
     send(&mut two, ships[1]).expect("in line");
@@ -1397,7 +1397,7 @@ fn leaves_a_line_for_another_passage() {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, far, Some(passage))
+        .set_passage(two.here, far, Some(passage.clone()))
         .expect("two systems");
 
     let region = two.here.region;
@@ -1421,7 +1421,7 @@ fn inside_a_wormhole(two: &mut Two) -> (Id<Entity>, Passage) {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
     inside(&mut two.world, jumper, two.here.place);
@@ -1499,7 +1499,7 @@ fn keeps_who_is_inside_when_nothing_shuts_on_it() {
     let (jumper, passage) = inside_a_wormhole(&mut two);
     let longer = Passage {
         seconds: 3 * SECONDS_PER_DAY,
-        ..passage
+        ..passage.clone().clone().clone().clone().clone().clone()
     };
     two.world
         .set_passage(two.here, two.there, Some(longer))
@@ -1525,7 +1525,7 @@ fn does_not_enter_one_that_would_shut_before_the_other_side() {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let ship = two.ship;
     assert_eq!(
@@ -1535,7 +1535,7 @@ fn does_not_enter_one_that_would_shut_before_the_other_side() {
 
     passage.collapses = None;
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
 
     assert_eq!(send(&mut two, ship), Ok(2 * SECONDS_PER_DAY));
@@ -1576,7 +1576,7 @@ fn carries_over_one_too_small_to_cross_alone() {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let ferry = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
     inside(&mut two.world, ferry, two.here.place);
@@ -1605,7 +1605,7 @@ fn daily(two: &mut Two, from: u64, lasts: u64, seconds: u64) -> Passage {
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     passage
 }
@@ -1635,7 +1635,7 @@ fn shuts_on_who_is_inside_when_closed_or_when_its_hours_end() {
             });
         }
         two.world
-            .set_passage(two.here, two.there, Some(passage))
+            .set_passage(two.here, two.there, Some(passage.clone()))
             .expect("two systems");
 
         two.days(1);
@@ -1791,16 +1791,19 @@ fn takes_only_who_has_what_the_passage_asks_for() {
     let mut two = two();
     let passage = Passage {
         seconds: SECONDS_PER_DAY,
-        needs: Some(id(FAST)),
+        accepts: vec![Accepted::Number {
+            property: id(FAST),
+            at_least: points(0),
+        }],
         ..Passage::default()
     };
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
     inside(&mut two.world, jumper, two.here.place);
 
-    assert_eq!(two.send(), Err(EntityError::Lacks(id(FAST))));
+    assert_eq!(two.send(), Err(EntityError::NotAccepted(two.ship)));
     assert!(send(&mut two, jumper).is_ok());
 }
 
@@ -1813,7 +1816,7 @@ fn lets_no_one_wait_for_ever_behind_those_served_first() {
         every: SECONDS_PER_DAY,
     });
     two.world
-        .set_passage(two.here, two.there, Some(passage))
+        .set_passage(two.here, two.there, Some(passage.clone()))
         .expect("two systems");
     let end = End {
         owner: None,
@@ -1841,4 +1844,38 @@ fn lets_no_one_wait_for_ever_behind_those_served_first() {
     assert!(!line(&two).contains(&ordinary));
     assert_eq!(two.systems(ordinary), 1);
     assert!(two.world.voyage(ordinary).is_none());
+}
+
+#[test]
+fn takes_who_has_one_of_the_things_it_accepts() {
+    let number = |at_least| Accepted::Number {
+        property: id(FAST),
+        at_least: points(at_least),
+    };
+    let tag = Accepted::Tag(id(PASS));
+    // A jumper holds 100 of the number, a bearer has the tag, a plain ship neither.
+    for (accepts, who, passes) in [
+        (vec![number(100)], JUMPER, true),
+        (vec![number(101)], JUMPER, false),
+        (vec![number(101), tag], BEARER, true),
+        (vec![number(101), tag], JUMPER, false),
+        (vec![tag], PLAIN, false),
+        (vec![], PLAIN, true),
+    ] {
+        let mut two = two();
+        let passage = Passage {
+            seconds: 1,
+            accepts: accepts.clone(),
+            ..Passage::default()
+        };
+        two.world
+            .set_passage(two.here, two.there, Some(passage))
+            .expect("two systems");
+        let ship = born(&mut two.world, &two.catalog, two.here.region, who);
+        inside(&mut two.world, ship, two.here.place);
+
+        let sent = send(&mut two, ship);
+
+        assert_eq!(sent.is_ok(), passes, "{accepts:?} {who}");
+    }
 }

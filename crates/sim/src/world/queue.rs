@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::passage::LONGEST;
-use super::{Gate, Passage, World};
+use super::{Accepted, Gate, Passage, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
 use crate::id::{Id, RegionId};
@@ -153,7 +153,8 @@ impl World {
     ) -> Result<(Passage, GameTime), EntityError> {
         let (here, place) = self.ready(region, traveller)?;
         let from = Gate { region, place };
-        let passage = *self.passage(from, to).ok_or(EntityError::NoWay(to.place))?;
+        let passage = self.passage(from, to).cloned();
+        let passage = passage.ok_or(EntityError::NoWay(to.place))?;
         self.check_gate(to)?;
         self.check_entry(catalog, here, traveller, (from, to), &passage)?;
         let line = self.queues.get(&(from, to));
@@ -221,10 +222,23 @@ impl World {
         if small || large {
             return Err(EntityError::WrongSize(traveller));
         }
-        if let Some(needed) = passage.needs
-            && here.thousandths(catalog, traveller, Some(needed))? == 0
-        {
-            return Err(EntityError::Lacks(needed));
+        let has = |accepted: &Accepted| {
+            Ok::<_, EntityError>(match *accepted {
+                Accepted::Tag(tag) => tags.iter().any(|found| found.tag == tag),
+                Accepted::Number { property, at_least } => {
+                    let held = here.thousandths(catalog, traveller, Some(property))?;
+                    // Having none of it is not having it, whatever is asked.
+                    let least = u64::try_from(at_least.thousandths()).unwrap_or(0);
+                    held >= least.max(1)
+                }
+            })
+        };
+        let mut accepted = passage.accepts.is_empty();
+        for one in &passage.accepts {
+            accepted = accepted || has(one)?;
+        }
+        if !accepted {
+            return Err(EntityError::NotAccepted(traveller));
         }
         Ok(())
     }
@@ -295,7 +309,7 @@ impl World {
                 }) = line.waiting.first()
             {
                 let turn = self.due(catalog, (from, to), line, (joined, traveller));
-                if turn.is_some_and(|(_, slot)| slot > now) {
+                if turn.as_ref().is_some_and(|&(_, slot)| slot > now) {
                     break;
                 }
                 let line = self.queues.get_mut(&(from, to)).expect("just read");
@@ -396,7 +410,7 @@ impl World {
         line: &Line,
         (joined, traveller): (GameTime, Id<Entity>),
     ) -> Option<(Passage, GameTime)> {
-        let passage = *self.passage(from, to)?;
+        let passage = self.passage(from, to)?.clone();
         let (here, _) = self.ready(from.region, traveller).ok()?;
         self.check_gate(to).ok()?;
         let entry = self.check_entry(catalog, here, traveller, (from, to), &passage);

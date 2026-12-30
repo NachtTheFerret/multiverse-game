@@ -694,7 +694,10 @@ const EXEMPT: &[(&str, &str)] = &[
     ("passage", "interval"),
     ("passage", "smallest"),
     ("passage", "largest"),
-    ("passage", "needs"),
+    ("passage", "accepts"),
+    ("accepts", "property"),
+    ("accepts", "at_least"),
+    ("accepts", "tag"),
     ("passage", "collapses"),
     ("passage", "chance"),
     ("passage", "effect"),
@@ -964,6 +967,10 @@ fn has_a_case_for_every_field_of_the_files() {
         ("zone", "[[zone]]\nzzz = 1\n".to_owned()),
         ("system", "[[system]]\nzzz = 1\n".to_owned()),
         ("passage", "[[passage]]\nzzz = 1\n".to_owned()),
+        (
+            "accepts",
+            "[[passage]]\naccepts = [{ zzz = 1 }]\n".to_owned(),
+        ),
         ("means", "[[means]]\nzzz = 1\n".to_owned()),
         ("transit", "[transit]\nzzz = 1\n".to_owned()),
         ("end", "[[end]]\nzzz = 1\n".to_owned()),
@@ -999,7 +1006,8 @@ fn has_a_case_for_every_field_of_the_files() {
 
     // A new table is noticed too: those nested in another are not listed at the top.
     let nested = [
-        "docking", "rooms", "values", "tags", "actions", "wears", "when", "orbit", "profiles",
+        "accepts", "docking", "rooms", "values", "tags", "actions", "wears", "when", "orbit",
+        "profiles",
     ];
     let top: BTreeSet<_> = tables
         .iter()
