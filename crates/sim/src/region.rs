@@ -42,6 +42,7 @@ mod swing;
 mod tags;
 mod transfer;
 pub(crate) mod trip;
+mod way;
 mod wear;
 pub(crate) mod zone;
 

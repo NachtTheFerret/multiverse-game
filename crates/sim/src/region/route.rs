@@ -1,10 +1,14 @@
 //! How a way through space is gone: all of it in the ordinary way, or out of reach of the
 //! bodies around both ends, then cruising, which goes round the other bodies on the way.
 
+use std::cmp::Ordering;
+
 use serde::{Deserialize, Serialize};
 
+use super::danger::draw;
 use super::motion::{Motion, Phases};
 use super::path::{Leg, Met, distance};
+use super::way::Captain;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
@@ -43,6 +47,7 @@ pub(super) struct Travel {
     pub(super) normal: Motion,
     pub(super) met: Vec<Met>,
     cruises: Vec<Cruise>,
+    captain: Option<Captain>,
 }
 
 /// A way gone: one stage, or several chained.
@@ -57,6 +62,7 @@ impl Region {
         catalog: &Catalog,
         id: Id<Entity>,
         cross: bool,
+        now: GameTime,
     ) -> Result<Travel, EntityError> {
         let normal = self.motion(catalog, id)?;
         let mut cruises = Vec::new();
@@ -74,7 +80,51 @@ impl Region {
             normal,
             met: self.met(catalog, id, cross)?,
             cruises,
+            captain: self.captain(catalog, id, now)?,
         })
+    }
+
+    // How this one flies this trip: drawn from who it is and when it leaves. One that accepts
+    // more risk than the world does passes closer, one that accepts less, wider; a large one
+    // keeps more room.
+    fn captain(
+        &self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        now: GameTime,
+    ) -> Result<Option<Captain>, EntityError> {
+        let Some((rules, ways)) = catalog.rules().and_then(|rules| Some((rules, rules.ways?)))
+        else {
+            return Ok(None);
+        };
+        let pick = |rank: u64, most: u64| draw([id.bits(), now.seconds(), rank, 0, 0]) % (most + 1);
+        let [mut least, mut most] = ways.margin.map(u64::from);
+        most = most.max(least);
+        let half = least.midpoint(most);
+        match self.accepted_risk(catalog, id)?.cmp(&rules.accepted_risk) {
+            Ordering::Greater => most = half,
+            Ordering::Less => least = half,
+            Ordering::Equal => {}
+        }
+        let size = match rules.docking {
+            Some(docking) => self.thousandths(catalog, id, Some(docking.size_property_id))? / 1_000,
+            None => 0,
+        };
+        let wider = size.saturating_mul(u64::from(ways.margin_per_size));
+        let margin = (least + pick(1, most - least)).saturating_add(wider);
+        // Thousandths, to one side or the other.
+        let bend = |rank: u64, most: u64| {
+            let drawn = i64::try_from(pick(rank, 2 * most)).unwrap_or(0);
+            let bend = drawn - i64::try_from(most).unwrap_or(0);
+            i16::try_from(bend).unwrap_or(0)
+        };
+        let bulge = u64::from(ways.bulge.min(100)) * 10;
+        Ok(Some(Captain {
+            seed: pick(0, u64::MAX - 1),
+            margin: u16::try_from(margin).unwrap_or(u16::MAX),
+            bulge: bend(2, bulge),
+            wiggle: bend(3, bulge / 4),
+        }))
     }
 
     // What turns, or is turned around, and says how far off it keeps a mode, in kilometres.
@@ -107,7 +157,7 @@ impl Region {
         ends: [Position; 2],
         dates: [GameTime; 2],
     ) -> Result<Option<Route>, EntityError> {
-        let plain = self.stage(&travel.met, travel.normal, ends, dates[0])?;
+        let plain = self.stage(&travel.met, travel.normal, ends, dates[0], travel.captain)?;
         let mut best = plain.map(|stage| Route {
             seconds: stage.seconds,
             stages: vec![stage],
@@ -172,7 +222,7 @@ impl Region {
                 continue;
             }
             let start = departs.after(route.seconds);
-            let Some(mut stage) = self.stage(met, motion, ends, start)? else {
+            let Some(mut stage) = self.stage(met, motion, ends, start, travel.captain)? else {
                 return Ok(None);
             };
             stage.after = route.seconds;
@@ -189,11 +239,12 @@ impl Region {
         motion: Motion,
         [from, toward]: [Position; 2],
         start: GameTime,
+        captain: Option<Captain>,
     ) -> Result<Option<Stage>, EntityError> {
-        let ((seconds, phases), legs) = if met.is_empty() {
+        let ((seconds, phases), legs) = if met.is_empty() && captain.is_none() {
             (motion.plan(distance(from, toward)), Vec::new())
         } else {
-            let Some(path) = self.path(met, [from, toward], motion.speed, start)? else {
+            let Some(path) = self.path(met, [from, toward], motion.speed, start, captain)? else {
                 return Ok(None);
             };
             // Pushing and braking come on top of the way round, as they do of a straight one.

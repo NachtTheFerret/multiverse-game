@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use sim::catalog::records::{Docking, TripActs};
+use sim::catalog::records::{Docking, TripActs, Ways};
 use sim::catalog::records::{
     Effect, Handling, Link, Mode, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
     ProfileType, Property, PropertyRule, Room, Rules, Tag, Trigger, Wear,
@@ -314,6 +314,11 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             })
             .transpose()?
             .unwrap_or_default(),
+        ways: entry.ways.as_ref().map(|ways| Ways {
+            margin: ways.margin,
+            margin_per_size: ways.margin_per_size,
+            bulge: ways.bulge,
+        }),
         place_tag_id: entry
             .place
             .as_ref()

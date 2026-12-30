@@ -237,6 +237,20 @@ pub struct DockingEntry {
     pub largest: String,
 }
 
+/// How captains draw their ways.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaysEntry {
+    /// The least and the most room kept around what lets no one through, in percent.
+    pub margin: [u16; 2],
+    /// What each point of size adds to it.
+    #[serde(default)]
+    pub margin_per_size: u16,
+    /// The most a way is bowed to a side, in percent of its length.
+    #[serde(default)]
+    pub bulge: u8,
+}
+
 /// The acts of `trip_acts`, each by the name of its profile.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -602,6 +616,8 @@ pub struct RulesEntry {
     pub docking: Option<DockingEntry>,
     /// The acts noted of those who travel.
     pub trip_acts: Option<TripActsEntry>,
+    /// How captains draw their ways, each their own.
+    pub ways: Option<WaysEntry>,
     /// The name of the tag of a place: one is put only in what has it.
     pub place: Option<String>,
     /// The name of the number that says how fast it speeds up, in metres a second each second.

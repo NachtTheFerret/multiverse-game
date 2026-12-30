@@ -18,6 +18,7 @@ fn rules() -> Rules {
         place_tag_id: None,
         docking: None,
         trip_acts: Default::default(),
+        ways: None,
         modes: Vec::new(),
         accepted_risk: 5,
         risk_property_id: None,

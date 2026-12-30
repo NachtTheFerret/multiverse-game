@@ -1,0 +1,75 @@
+use super::*;
+
+const ENDS: [Position; 2] = [Position { x: 0, y: 0 }, Position { x: 400_000, y: 0 }];
+
+fn disc(x: i64, y: i64, radius: u64) -> Disc {
+    Disc {
+        centre: Position { x, y },
+        radius,
+    }
+}
+
+fn captain(seed: u64, bulge: i16) -> Captain {
+    Captain {
+        seed,
+        margin: 30,
+        bulge,
+        wiggle: 0,
+    }
+}
+
+fn nearest_to(line: &[Position], disc: Disc) -> u64 {
+    line.windows(2)
+        .map(|w| distance(nearest([w[0], w[1]], disc.centre), disc.centre))
+        .min()
+        .expect("a line")
+}
+
+#[test]
+fn keeps_off_every_zone_with_room_to_spare() {
+    let discs = [
+        disc(120_000, 10_000, 40_000),
+        disc(280_000, -20_000, 50_000),
+    ];
+    for seed in 0..5 {
+        let line = way(ENDS, &discs, captain(seed, 0)).expect("a way");
+        assert_eq!([line[0], line[line.len() - 1]], ENDS);
+        for disc in discs {
+            assert!(nearest_to(&line, disc) > disc.radius + disc.radius / 10);
+        }
+    }
+}
+
+#[test]
+fn two_captains_do_not_draw_the_same_way() {
+    let discs = [disc(200_000, 0, 50_000)];
+    let bowed = way(ENDS, &discs, captain(1, 40)).expect("a way");
+    let other = way(ENDS, &discs, captain(2, -40)).expect("a way");
+    assert_ne!(bowed, other);
+    assert_eq!(way(ENDS, &discs, captain(1, 40)), Some(bowed));
+}
+
+#[test]
+fn goes_through_a_field_that_leaves_passages() {
+    let mut field = Vec::new();
+    for column in 0..4 {
+        for row in -2..=2 {
+            field.push(disc(
+                80_000 + column * 80_000,
+                row * 70_000 + column % 2 * 35_000,
+                18_000,
+            ));
+        }
+    }
+    let line = way(ENDS, &field, captain(3, 20)).expect("a way");
+    assert!(field.iter().all(|&d| nearest_to(&line, d) >= d.radius));
+}
+
+#[test]
+fn finds_no_way_into_a_closed_ring_of_zones() {
+    let ring: Vec<_> = CORNERS
+        .iter()
+        .map(|&(x, y)| disc(400_000 + x * 100, y * 100, 40_000))
+        .collect();
+    assert_eq!(way(ENDS, &ring, captain(1, 0)), None);
+}

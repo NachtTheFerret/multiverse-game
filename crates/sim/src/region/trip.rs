@@ -241,7 +241,7 @@ impl Region {
                 seconds
             }
             (None, None) => {
-                let travel = self.travel(catalog, id, cross)?;
+                let travel = self.travel(catalog, id, cross, now)?;
                 let seconds = self.lasting(&travel, from, to, now)?;
                 let arrives = now.after(seconds);
                 let toward = self.position(to, arrives)?;

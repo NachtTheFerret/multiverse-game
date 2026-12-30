@@ -13,3 +13,4 @@
 | E | Page and server of different versions | covered | e2e |
 | S | A page of another site cannot change the pace | covered | `socket/tests.rs` |
 | N | Trips leave the facts the world names: arrived, harmed, turned away | covered | `scenarios/trip_facts.rs` |
+| N | Each captain draws their own way: a margin off zones, bowed to a side, the same on replay | covered | `region/way/tests.rs`, `scenarios/settings.rs` |
