@@ -11,13 +11,13 @@ fn builds_a_load_that_holds_and_computes_its_days() {
 
 #[test]
 fn has_each_act_when_the_cost_of_acts_is_asked() {
-    let report = run_acts(60).expect("a sound load");
+    let (report, world) = measure(60, Load::Acts).expect("a sound load");
 
     assert!(
         report
             .starts_with("60 people, 40 properties, one act each, 3 effects, 50 triggers: median ")
     );
-    // Someone acted: the world is not the one in which nobody does.
-    let idle = run(60).expect("a sound load");
-    assert_ne!(report.lines().last(), idle.lines().last());
+    // Each of them, each day from the second on: without it the day of acts would time nothing.
+    let acts: usize = world.regions().map(|region| region.facts().count()).sum();
+    assert_eq!(acts, 60 * (DAYS - 1));
 }

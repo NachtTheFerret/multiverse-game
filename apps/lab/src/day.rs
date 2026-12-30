@@ -41,15 +41,16 @@ enum Load {
 
 /// The time of a day for that many people, and the fingerprint of the world it leaves.
 pub fn run(people: usize) -> Result<String, DayError> {
-    measure(people, Load::Links)
+    measure(people, Load::Links).map(|(report, _)| report)
 }
 
 /// The same when each does one act a day, so that the cost of acts shows.
 pub fn run_acts(people: usize) -> Result<String, DayError> {
-    measure(people, Load::Acts)
+    measure(people, Load::Acts).map(|(report, _)| report)
 }
 
-fn measure(people: usize, load_of: Load) -> Result<String, DayError> {
+// The report, and the world as the days left it.
+fn measure(people: usize, load_of: Load) -> Result<(String, World), DayError> {
     let file = content::parse(&load(people, load_of)).map_err(|e| DayError::Text(e.to_string()))?;
     let catalog = content::compile::compile(&file, &mut Default::default())?;
     let mut world = World::new(1);
@@ -65,13 +66,14 @@ fn measure(people: usize, load_of: Load) -> Result<String, DayError> {
         Load::Links => format!("{LINKS} links"),
         Load::Acts => "one act each".to_owned(),
     };
-    Ok(format!(
+    let report = format!(
         "{people} people, {PROPERTIES} properties, {links}, {EFFECTS} effects, {TRIGGERS} triggers: median {:.3} s, worst {:.3} s\n\
          world after {DAYS} days: {}",
         times[DAYS / 2],
         times[DAYS - 1],
         photo::fingerprint(&world),
-    ))
+    );
+    Ok((report, world))
 }
 
 // Districts of people who live and are there, one military, with links of every scope but the
