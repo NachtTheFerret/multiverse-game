@@ -898,7 +898,11 @@ fn takes_a_small_risk_and_goes_round_a_great_one() {
 fn takes_the_risk_the_ship_itself_accepts() {
     let daring = "[[property]]\nname = \"daring\"\nkind = \"number\"\ncarried_by = \"mind\"\n\
                   min = 0\nmax = 100\nspeed = 100\n";
-    let accepting = |accepted: u8, danger: u8| {
+    // Without `accepted`, nothing is written for the ship.
+    let accepting = |accepted: Option<u8>, danger: u8| {
+        let written = accepted.map_or_else(String::new, |accepted| {
+            format!(", daring = {{ base = {accepted} }}")
+        });
         let world = world()
             .replace("sorting_days = 1", "sorting_days = 1\nrisk = \"daring\"")
             .replace(
@@ -907,9 +911,7 @@ fn takes_the_risk_the_ship_itself_accepts() {
             )
             .replace(
                 "values = { speed = { base = 1000 } }",
-                &format!(
-                    "values = {{ speed = {{ base = 1000 }}, daring = {{ base = {accepted} }} }}"
-                ),
+                &format!("values = {{ speed = {{ base = 1000 }}{written} }}"),
             );
         let zone = format!(
             "[[effect]]\nname = \"burn\"\nadd = {{ speed = -100 }}\n[[zone]]\naround = \"star\"\n\
@@ -922,9 +924,16 @@ fn takes_the_risk_the_ship_itself_accepts() {
         Played { catalog, region }
     };
 
-    assert_eq!(accepting(60, 50).send("ship", "east", 0), Ok(CROSSING));
-    let careful = accepting(0, 5).send("ship", "east", 0).expect("round it");
+    assert_eq!(
+        accepting(Some(60), 50).send("ship", "east", 0),
+        Ok(CROSSING)
+    );
+    let careful = accepting(Some(0), 5)
+        .send("ship", "east", 0)
+        .expect("round it");
     assert!(careful > CROSSING + HOUR, "{careful}");
+    // The risk of the world, then.
+    assert_eq!(accepting(None, 5).send("ship", "east", 0), Ok(CROSSING));
 }
 
 #[test]
