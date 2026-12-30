@@ -258,8 +258,17 @@ fn harms_as_before_an_unshielded_ship_struck_by_a_rock_of_nothing() {
 
 // When the boat reaches a far port, a shower across the way that it only enters if it may.
 fn arrives(shield: u32) -> u64 {
+    arrives_with(&format!("shield = {{ base = {shield} }}"))
+}
+
+fn arrives_with(shield: &str) -> u64 {
+    arrives_in(shield, 100)
+}
+
+fn arrives_in(shield: &str, pace: u8) -> u64 {
     let text = WORLD
-        .replace("shield = { base = 15 }", &format!("shield = {{ base = {shield} }}"))
+        .replace("shield = { base = 15 }", shield)
+        .replace("pace = 100", &format!("pace = {pace}"))
         .replace("danger = 100", "danger = 60")
         .replace("outer = 10000000", "outer = 100000")
         .replace(
@@ -314,4 +323,19 @@ fn lets_a_craft_stowed_in_a_broken_ship_set_out_from_where_it_stopped() {
 
     let trip = region.trip(pod).expect("under way");
     assert_eq!(trip.from, stopped);
+}
+
+#[test]
+fn does_not_count_on_what_comes_back_to_a_shield_too_small_for_one_day() {
+    // Recharged by ten a day, a shield of five never holds the six of a day.
+    let slow = arrives_with("shield = { base = 5 }, recharge = { base = 10 }");
+
+    assert_eq!(slow, arrives(5));
+}
+
+#[test]
+fn counts_the_longer_time_a_slowing_zone_holds_it() {
+    let shield = "shield = { base = 54 }";
+
+    assert!(arrives_in(shield, 50) > arrives_in(shield, 100) * 101 / 100);
 }

@@ -21,7 +21,8 @@ flowchart LR
   `[rules] protection` names.
 - Only struck ships keep anything: hull lost, shield spent and when. The recharge is worked out at
   the next shock or departure, so nothing runs every day for it.
-- A captain compares the shocks expected in a day with their shield.
+- A captain compares the shocks expected all the way through a zone with their shield, as it is
+  when they leave and as it fills back on the way; what one day brings must be there from the start.
 
 ## Choices made with it
 
