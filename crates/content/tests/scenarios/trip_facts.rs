@@ -174,6 +174,6 @@ fn harm_on_a_way_leaves_a_fact() {
         );
 
     assert_eq!(noted(&road), ["hurt", "landed"]);
-    let safe = road.replace("chance = 100", "chance = 0");
+    let safe = road.replace("chance = 100\neffect = \"burn\"\n[[effect]]", "[[effect]]");
     assert_eq!(noted(&safe), ["landed"]);
 }
