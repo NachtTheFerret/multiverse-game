@@ -48,7 +48,8 @@ itself, a room or a planet, can be held by anything.
 
 A ship is not a place: its profile lists its `rooms` (`name`, `profile`), born with it, in order,
 and named `<ship> / <room>`, so that `location` can name one. A profile without `rooms` has those
-of its parent; a room holds no room. A ship may have none, as a drone.
+of its parent; a room holds no room. A ship may have none, as a drone. An entity of the files may
+not have ` / ` in its name.
 
 A link between contacts may name, in `place`, a number of the place they are at. That number,
 compared with its `reference`, multiplies the push: with a reference of 100, a tavern at 150

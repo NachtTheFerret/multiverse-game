@@ -1,6 +1,7 @@
 //! A ship is not a place: it holds places, and one is in one of them.
 
 use content::compile::{IdBook, compile};
+use content::galaxy::populate_world;
 use content::world::populate;
 use content::{ContentError, parse};
 use sim::catalog::Catalog;
@@ -8,7 +9,7 @@ use sim::id::{Id, RegionId};
 use sim::region::entity::Entity;
 use sim::region::{Access, EntityError, Region};
 use sim::time::GameTime;
-use sim::world::World;
+use sim::world::{Gate, World};
 
 const SHIPS: &str = r#"
 [rules]
@@ -181,4 +182,32 @@ fn refuses_two_rooms_of_one_name_and_an_entity_named_like_a_room() {
         matches!(refused, Err(ContentError::RoomName(_))),
         "{refused:?}"
     );
+}
+
+#[test]
+fn takes_into_its_first_room_who_crosses_to_a_ship() {
+    let galaxy = "[[system]]\nname = \"Sol\"\n[[system]]\nname = \"Vega\"\n\
+        [[entity]]\nname = \"queen\"\nprofile = \"cargo\"\nsystem = \"Vega\"\n\
+        [[entity]]\nname = \"mate\"\nprofile = \"thing\"\nlocation = \"dock\"\n\
+        [[passage]]\nbetween = [\"dock\", \"queen\"]\nseconds = 60\n";
+    let (file, catalog) = read(&format!("{SHIPS}{galaxy}"));
+    let mut world = World::new(1);
+    populate_world(&file, &catalog, &mut world).expect("a sound galaxy");
+    let vega = RegionId::new(1).expect("a small region");
+    let far = world.region(vega).expect("the second system");
+    let gate = Gate {
+        region: vega,
+        place: find(far, "queen"),
+    };
+    let mate = find(home(&world), "mate");
+
+    world
+        .send(&catalog, RegionId::default(), mate, gate)
+        .expect("an open passage");
+    world.pass_day(&catalog).expect("a sound world");
+
+    let far = world.region(vega).expect("the second system");
+    let cockpit = find(far, "queen / cockpit");
+    let arrived = far.entity(mate).expect("arrived").located_in_id;
+    assert_eq!(arrived, Some(cockpit));
 }

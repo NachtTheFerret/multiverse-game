@@ -280,4 +280,7 @@ flowchart LR
 - A profile writes the rooms born with what takes it; "place" is a tag that content names.
 - One is put only in a place. Who boards without saying where is in the first room.
 - Contact, effects and life aboard go room by room.
-- Docking limits for large ships come next.
+- A profile without rooms has those of its parent; a room holds no room.
+- What is itself a place may be held by anything.
+- Rooms count in the load of a means, as all that is inside does.
+- Docking limits for large ships come next (#204). A ship serving as a gate is issue #206.
