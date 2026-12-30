@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BodyView, MapView } from "#src/generated/protocol";
 
-import { MAP, placeBodies, placeTrips } from "./map-layout";
+import { MAP, placeBodies, placeTrips, placeZones } from "./map-layout";
 
 const body = (id: string, held: string | null, radius_km: number, turn: number): BodyView => ({
   id,
@@ -43,6 +43,8 @@ describe("placeTrips", () => {
       system: 0,
       systems: [0],
       bodies,
+      zones: [],
+      ships: [],
       trips: [
         {
           traveller: { id: "ship", name: "ship" },
@@ -54,6 +56,8 @@ describe("placeTrips", () => {
           arrives_day: 5,
           percent: 50,
           distance_km: 1,
+          path: [],
+          now: null,
           speed_kmh: null,
           people: 0,
           aboard: [],
@@ -66,5 +70,15 @@ describe("placeTrips", () => {
     expect(trip?.start_at.x).toBeCloseTo(900);
     expect(trip?.end_at.x).toBeCloseTo(300);
     expect(trip?.at.x).toBeCloseTo(600);
+  });
+});
+
+describe("placeZones", () => {
+  it("draws a zone in step with the circles round its body", () => {
+    const zone = { around: "sun", inner_km: 0, outer_km: 75_000_000, pace: 100, danger: 40 };
+
+    const [placed] = placeZones([zone], placeBodies(bodies));
+
+    expect(placed).toMatchObject({ x: MAP.width / 2, y: MAP.height / 2, inner: 0, outer: 100 });
   });
 });

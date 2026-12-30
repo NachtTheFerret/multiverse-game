@@ -13,7 +13,9 @@ use ts_rs::TS;
 mod map;
 mod movement;
 
-pub use map::{AboardView, BodyView, MapPoint, MapView, TripView, map_view};
+pub use map::{
+    AboardView, BodyView, MapPoint, MapView, PathPoint, ShipView, TripView, ZoneView, map_view,
+};
 pub use movement::{
     EffectStatusView, EffectView, FactView, History, MovementView, PlaceView, PointView, PushView,
     ScopeView, SensitivityView, SourceView, ThresholdView, day_of,

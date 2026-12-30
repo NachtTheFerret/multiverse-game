@@ -1,4 +1,11 @@
-import type { BodyView, MapPoint, MapView, TripView } from "#src/generated/protocol";
+import type {
+  BodyView,
+  MapPoint,
+  MapView,
+  PathPoint,
+  TripView,
+  ZoneView,
+} from "#src/generated/protocol";
 
 /** The size of the drawing, in its own units. */
 export const MAP = { width: 1400, height: 900 };
@@ -9,7 +16,16 @@ const NEAR = 40;
 
 export type Spot = { x: number; y: number };
 export type PlacedBody = BodyView & Spot & { depth: number; circle: number };
-export type PlacedTrip = TripView & { start_at: Spot; end_at: Spot; at: Spot };
+export type PlacedTrip = TripView & {
+  start_at: Spot;
+  end_at: Spot;
+  at: Spot;
+  /** The points it is drawn through, its ends included. */
+  line: Spot[];
+  /** The way it heads, in degrees of the drawing. */
+  heading: number;
+};
+export type PlacedZone = ZoneView & Spot & { inner: number; outer: number };
 
 /** A point so many thousandths of a turn round a centre. The angle zero is to the right. */
 export function around(centre: Spot, radius: number, turn: number): Spot {
@@ -51,7 +67,42 @@ export function placeBodies(bodies: BodyView[]): PlacedBody[] {
   return placed;
 }
 
-/** Each trip as a straight line, the traveller as far along it as its time has gone. */
+/**
+ * How far a distance from a body is drawn: in step with the circles of what turns around it,
+ * which are spread evenly. Without any, it is as far as a first circle.
+ */
+function scale(centre: string, km: number, bodies: PlacedBody[]): number {
+  const marks = [
+    { km: 0, at: 0 },
+    ...bodies
+      .filter((body) => body.around === centre && body.radius_km > 0)
+      .map((body) => ({ km: body.radius_km, at: body.circle }))
+      .toSorted((a, b) => a.km - b.km),
+  ];
+  const last = marks.at(-1);
+  if (!last || last.km === 0) return km === 0 ? 0 : NEAR;
+  const next = marks.findIndex((mark) => mark.km >= km);
+  // Past the farthest circle, at the pace of the whole.
+  if (next < 0) return (km / last.km) * last.at;
+  const [a, b] = [marks[next - 1], marks[next]];
+  if (!a || !b) return 0;
+  return a.at + ((km - a.km) / (b.km - a.km || 1)) * (b.at - a.at);
+}
+
+/** The zones round their bodies, at the scale of the circles. */
+export function placeZones(zones: ZoneView[], bodies: PlacedBody[]): PlacedZone[] {
+  return zones.flatMap((zone) => {
+    const centre = bodies.find((body) => body.id === zone.around);
+    if (!centre) return [];
+    const [inner, outer] = [zone.inner_km, zone.outer_km].map((km) => scale(centre.id, km, bodies));
+    return [{ ...zone, x: centre.x, y: centre.y, inner: inner ?? 0, outer: outer ?? 0 }];
+  });
+}
+
+/**
+ * Each trip along its way: a straight line, or through the points it curves by. The traveller
+ * is as far as its time has gone, or where the world says it is on a curved way.
+ */
 export function placeTrips(map: MapView, bodies: PlacedBody[]): PlacedTrip[] {
   const byId = new Map(bodies.map((body) => [body.id, body]));
   // A body as it stands at the date of the point: on its circle round where its centre is now.
@@ -61,14 +112,34 @@ export function placeTrips(map: MapView, bodies: PlacedBody[]): PlacedTrip[] {
     const centre = body.around === null ? undefined : byId.get(body.around);
     return centre ? around(centre, body.circle, point.turn) : body;
   };
+  const told = (point: PathPoint): Spot => {
+    const centre = byId.get(point.around) ?? { x: NEAR, y: NEAR };
+    return around(centre, scale(point.around, point.radius_km, bodies), point.turn);
+  };
   return map.trips.map((trip) => {
     const start_at = spot(trip.start);
     const end_at = spot(trip.end);
+    const line = [start_at, ...trip.path.map(told), end_at];
     const done = trip.percent / 100;
-    const at = {
-      x: start_at.x + (end_at.x - start_at.x) * done,
-      y: start_at.y + (end_at.y - start_at.y) * done,
-    };
-    return { ...trip, start_at, end_at, at };
+    const at = trip.now
+      ? told(trip.now)
+      : {
+          x: start_at.x + (end_at.x - start_at.x) * done,
+          y: start_at.y + (end_at.y - start_at.y) * done,
+        };
+    return { ...trip, start_at, end_at, at, line, heading: heading(line, at) };
   });
+}
+
+// The angle of the piece of the line nearest to a spot.
+function heading(line: Spot[], at: Spot): number {
+  const pieces = line.slice(1).map((to, rank) => {
+    const from = line[rank] ?? to;
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / (dx * dx + dy * dy || 1);
+    const part = Math.max(0, Math.min(1, along));
+    const off = Math.hypot(from.x + dx * part - at.x, from.y + dy * part - at.y);
+    return { off, angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+  });
+  return pieces.toSorted((a, b) => a.off - b.off)[0]?.angle ?? 0;
 }

@@ -59,7 +59,7 @@ impl Region {
         let resting = if zones.is_empty() {
             Vec::new()
         } else {
-            self.resting(catalog)?
+            self.ships_at_rest(catalog)?
         };
         ships.extend(resting.into_iter().map(|ship| (ship, None)));
         ships.sort_unstable_by_key(|&(ship, _)| ship);
@@ -115,9 +115,9 @@ impl Region {
 }
 
 impl Region {
-    // What could travel and is on no trip: it has a speed, even of zero, and nothing that holds
-    // it has one, whose zones it then meets with it.
-    fn resting(&self, catalog: &Catalog) -> Result<Vec<Id<Entity>>, EntityError> {
+    /// The ships that stand still: what has a speed, even of zero, is on no trip, and is held
+    /// by nothing that has one, whose zones it would then meet with it.
+    pub fn ships_at_rest(&self, catalog: &Catalog) -> Result<Vec<Id<Entity>>, EntityError> {
         let Some(speed) = catalog.rules().and_then(|rules| rules.speed_property_id) else {
             return Ok(Vec::new());
         };

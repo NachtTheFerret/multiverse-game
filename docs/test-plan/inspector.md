@@ -28,5 +28,5 @@
 | N | A crisis names whoever pushed the hardest from outside, or nobody | covered | `scenarios/aim.rs` |
 | N | An act done again and again is felt less, and comes back when it stops | covered | `scenarios/habit.rs`, `region/habit/tests.rs` |
 | N | Only an act that aims names a target; a place is blamed on its author for a time | covered | `scenarios/aim.rs`, settings |
-| N | See the map of a system, its trips and who is aboard, and open what is clicked | covered | e2e, `view/map/tests.rs`, `map-layout.test.ts` |
+| N | See the map of a system, its zones, trips by the way they take, ships at rest and who is aboard, and open what is clicked | covered | e2e, `view/map/tests.rs`, `map-layout.test.ts` |
 | B | A walk within one body is not drawn; a system the world lacks shows no map | covered | `view/map/tests.rs` |
