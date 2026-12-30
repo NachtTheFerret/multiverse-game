@@ -145,4 +145,5 @@ fn drops_the_shuttle_out_of_cruise_to_cross_the_rocks_and_not_the_courier() {
 
     assert!(slow("Navette d'essai") >= 8, "{}", slow("Navette d'essai"));
     assert!(slow("Courrier d'essai") < 8, "{}", slow("Courrier d'essai"));
+    assert!(slow("Cargo d'essai") < 8, "{}", slow("Cargo d'essai"));
 }

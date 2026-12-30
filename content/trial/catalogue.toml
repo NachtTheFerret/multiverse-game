@@ -524,13 +524,13 @@ worsens = "up"
 # A tavern spreads a mood more than a street does, a library less.
 place = "Contact"
 
-# What the sun does to a ship that comes too close, and to those aboard.
 # What those aboard get when a rock gets past the shield.
 [[effect]]
 name = "Secousse"
 add = { "Robustesse" = -1 }
 days = 30
 
+# What the sun does to a ship that comes too close, and to those aboard.
 [[effect]]
 name = "Brûlure solaire"
 add = { "Robustesse" = -5 }
