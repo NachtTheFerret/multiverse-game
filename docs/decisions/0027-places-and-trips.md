@@ -94,6 +94,7 @@ flowchart TB
 ```
 
 - A danger past the accepted risk curves the path as a wall does, unless the order says to cross.
+  A ship may accept its own risk, by a number the settings name (the owner, 2026-12-30).
   Each beat draws for the hours of the day gone by that a ship under way spent inside; what has a
   speed and stands still risks the same (the owner, 2026-12-30). The same seed, ship, zone and day draw the same.
 - A zone is around an entity and goes where it goes; it may come and go.

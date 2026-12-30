@@ -125,6 +125,24 @@ impl Region {
         Ok(u8::try_from(ease).expect("a percent"))
     }
 
+    // The risk of a day a ship takes without being ordered to: its own when it is written.
+    fn accepted_risk(&self, catalog: &Catalog, ship: Id<Entity>) -> Result<u8, EntityError> {
+        let Some(rules) = catalog.rules() else {
+            return Ok(0);
+        };
+        let own = rules
+            .risk_property_id
+            .map(|p| self.resolve(catalog, ship, p));
+        match own {
+            Some(Ok(read)) if !read.unwritten() => {
+                let percent = read.value.thousandths().clamp(0, 100_000) / 1_000;
+                Ok(u8::try_from(percent).expect("a percent"))
+            }
+            Some(Ok(_) | Err(EntityError::NotItsProperty(_))) | None => Ok(rules.accepted_risk),
+            Some(Err(error)) => Err(error),
+        }
+    }
+
     // Every zone of the region, eased by what the ship has against it. Ordered to cross, only
     // what lets no one through turns it aside.
     pub(super) fn met(
@@ -133,7 +151,7 @@ impl Region {
         ship: Id<Entity>,
         cross: bool,
     ) -> Result<Vec<Met>, EntityError> {
-        let accepted = catalog.rules().map_or(0, |rules| rules.accepted_risk);
+        let accepted = self.accepted_risk(catalog, ship)?;
         let mut met = Vec::new();
         for (&centre, zones) in &self.zones {
             for &zone in zones {

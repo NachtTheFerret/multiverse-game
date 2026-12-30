@@ -124,6 +124,7 @@ fn catalog() -> Catalog {
             docking: None,
             modes: Vec::new(),
             accepted_risk: 5,
+            risk_property_id: None,
             days_per_year: 364,
             levels: vec![points(16), points(46), points(71), points(89)],
             resistance: points(125),

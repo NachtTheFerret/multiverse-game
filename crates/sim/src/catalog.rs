@@ -659,6 +659,12 @@ impl Catalog {
             }) {
                 return Err(CatalogError::Rules("docking compares numbers"));
             }
+            if rules.risk_property_id.is_some_and(|property| {
+                let found = self.properties.get(&property);
+                found.is_none_or(|row| row.kind != PropertyKind::Number)
+            }) {
+                return Err(CatalogError::Rules("a risk is a number"));
+            }
             if rules.accepted_risk > 100 {
                 return Err(CatalogError::Rules("an accepted risk is a percent"));
             }

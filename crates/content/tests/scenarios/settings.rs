@@ -613,6 +613,7 @@ fn cases() -> Vec<Case> {
         case("orbit", "days", "orbit = { around = \"district\", distance = 5, days = 4 }\n", "days = 4", "days = 8"),
         case("orbit", "angle", "orbit = { around = \"district\", distance = 5, angle = 10 }\n", "angle = 10", "angle = 20"),
         case("rules", "speed", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "speed = \"will\"", "speed = \"pace\""),
+        case("rules", "risk", "[[effect]]\nname = \"burn\"\nadd = { will = 1 }\n[[zone]]\naround = \"port\"\nouter = 10\npace = 100\ndanger = 6\neffect = \"burn\"\n[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nrisk = \"will\""),
         case("rules", "acceleration", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nacceleration = \"pace\""),
         // A turn of days shows on a day-long way: it has to coast that long.
         Case {
@@ -836,6 +837,7 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("orbit", "angle"),
     // A trip under way keeps the date it arrives on.
     ("rules", "speed"),
+    ("rules", "risk"),
     ("rules", "acceleration"),
     ("rules", "front_braking"),
     ("rules", "turn"),
