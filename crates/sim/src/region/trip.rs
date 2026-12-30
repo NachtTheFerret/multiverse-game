@@ -8,6 +8,7 @@ use super::path::{Leg, distance};
 use super::route::{Stage, Travel};
 use super::{EntityError, Position, Region, Within};
 use crate::catalog::Catalog;
+use crate::catalog::records::Profile;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
@@ -156,7 +157,37 @@ impl Region {
         self.depart(catalog, id, to, now, true)
     }
 
+    // Noted now, done with the other acts of the next beat.
+    pub(super) fn note(&mut self, act: Option<Id<Profile>>, actor: Id<Entity>) {
+        if let Some(act) = act {
+            self.pending.push((act, actor, None, None));
+            self.saved = false;
+        }
+    }
+
+    // Who is turned away is noted as such, and stays.
     fn depart(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        to: Id<Entity>,
+        now: GameTime,
+        cross: bool,
+    ) -> Result<GameTime, EntityError> {
+        let left = self.leave(catalog, id, to, now, cross);
+        let acts = catalog
+            .rules()
+            .map(|rules| rules.trip_acts)
+            .unwrap_or_default();
+        match &left {
+            Err(EntityError::NoWay(_)) => self.note(acts.no_way, id),
+            Err(EntityError::Shut(_) | EntityError::WrongSize(_)) => self.note(acts.shut, id),
+            _ => {}
+        }
+        left
+    }
+
+    fn leave(
         &mut self,
         catalog: &Catalog,
         id: Id<Entity>,
@@ -329,6 +360,10 @@ impl Region {
         self.trips.remove(&id);
         self.entity_mut(id)?.located_in_id = Some(trip.to_id);
         self.saved = false;
+        self.note(
+            catalog.rules().and_then(|rules| rules.trip_acts.arrived),
+            id,
+        );
         Ok(())
     }
 

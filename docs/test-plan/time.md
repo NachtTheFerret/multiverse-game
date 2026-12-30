@@ -12,3 +12,4 @@
 | C | Two tabs that ask for different paces: the last one wins for both | by construction | |
 | E | Page and server of different versions | covered | e2e |
 | S | A page of another site cannot change the pace | covered | `socket/tests.rs` |
+| N | Trips leave the facts the world names: arrived, harmed, turned away | covered | `scenarios/trip_facts.rs` |

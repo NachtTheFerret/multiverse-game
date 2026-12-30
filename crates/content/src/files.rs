@@ -237,6 +237,20 @@ pub struct DockingEntry {
     pub largest: String,
 }
 
+/// The acts of `trip_acts`, each by the name of its profile.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TripActsEntry {
+    /// Noted of whoever gets where they set out for.
+    pub arrived: Option<String>,
+    /// Noted of whoever finds no way through the zones.
+    pub no_way: Option<String>,
+    /// Noted of whoever finds a door shut to them.
+    pub shut: Option<String>,
+    /// Noted of a ship harmed in a dangerous zone.
+    pub harmed: Option<String>,
+}
+
 /// A place inside what a profile gives birth to.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -586,6 +600,8 @@ pub struct RulesEntry {
     pub speed: Option<String>,
     /// The numbers that keep what is too large from setting out for a place.
     pub docking: Option<DockingEntry>,
+    /// The acts noted of those who travel.
+    pub trip_acts: Option<TripActsEntry>,
     /// The name of the tag of a place: one is put only in what has it.
     pub place: Option<String>,
     /// The name of the number that says how fast it speeds up, in metres a second each second.

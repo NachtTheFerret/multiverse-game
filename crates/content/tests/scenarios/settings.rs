@@ -151,6 +151,48 @@ scope = "contents"
 // A boat going to a port that says how large it takes.
 const DOCK: &str = "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\nvalues = { will = 5 }\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n";
 
+// Two acts a trip may note.
+const NOTED: &str = "[[profile]]\nname = \"landed\"\ntype = \"act\"\nparent = \"act\"\n[[profile]]\nname = \"moored\"\ntype = \"act\"\nparent = \"act\"\n";
+
+// What the boat of the dock is harmed by for sure, on its way.
+const HARM: &str = "[[effect]]\nname = \"burn\"\nadd = { pace = 1 }\n[[zone]]\naround = \"district\"\nouter = 1000000\npace = 100\ndanger = 100\neffect = \"burn\"\n";
+
+fn trip_cases() -> Vec<Case> {
+    // There after the first day, so a world already living sees it, and within the days played.
+    let near = DOCK.replace("distance = 100000", "distance = 1000");
+    let docked = [&near, NOTED].concat();
+    let harmed = [DOCK, NOTED, HARM].concat();
+    vec![
+        case(
+            "rules",
+            "trip_acts",
+            &docked,
+            "resistance = 125",
+            "resistance = 125\ntrip_acts = { arrived = \"landed\" }",
+        ),
+        Case {
+            also: "\ntrip_acts = { arrived = \"landed\" }",
+            ..case(
+                "trip_acts",
+                "arrived",
+                &docked,
+                "arrived = \"landed\"",
+                "arrived = \"moored\"",
+            )
+        },
+        Case {
+            also: "\naccepted_risk = 100\ntrip_acts = { harmed = \"landed\" }",
+            ..case(
+                "trip_acts",
+                "harmed",
+                &harmed,
+                "harmed = \"landed\"",
+                "harmed = \"moored\"",
+            )
+        },
+    ]
+}
+
 // Someone whose anger pushes against itself, so that it turns back every few days.
 const SEESAW: &str = r#"
 [[link]]
@@ -681,6 +723,9 @@ fn cases() -> Vec<Case> {
 
 // Fields that move nothing on purpose, and why.
 const EXEMPT: &[(&str, &str)] = &[
+    // No content sends anyone who is turned away: `trip_facts` plays both.
+    ("trip_acts", "no_way"),
+    ("trip_acts", "shut"),
     // What a world of several systems starts with is tried in `galaxy.rs`.
     ("entity", "system"),
     ("system", "name"),
@@ -766,6 +811,11 @@ fn look(seen: &mut String, region: &Region, catalog: &Catalog, day: u64) {
     }
     let aims: Vec<_> = region.facts().map(|fact| fact.aim).collect();
     writeln!(seen, "facts {aims:?}").expect("written");
+    let done = region
+        .facts()
+        .filter_map(|fact| catalog.profile(fact.act_profile_id));
+    let done: Vec<_> = done.map(|act| act.name.as_str()).collect();
+    writeln!(seen, "done {done:?}").expect("written");
 }
 
 // What can be seen of the world over its first days.
@@ -798,6 +848,7 @@ fn changes_the_world_with_every_setting() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(trip_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -907,6 +958,7 @@ fn takes_every_setting_into_a_living_world() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(trip_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -951,6 +1003,7 @@ fn has_a_case_for_every_field_of_the_files() {
         ),
         ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
         ("docking", "[rules]\ndocking = { zzz = 1 }\n".to_owned()),
+        ("trip_acts", "[rules]\ntrip_acts = { zzz = 1 }\n".to_owned()),
         ("rooms", format!("{profile}rooms = [{{ zzz = 1 }}]\n")),
         ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
         (
@@ -995,6 +1048,7 @@ fn has_a_case_for_every_field_of_the_files() {
         .chain(reaction_cases())
         .chain(wear_cases())
         .chain(risk_cases())
+        .chain(trip_cases())
         .chain(habit_cases())
         .chain(aim_cases())
         .chain(past_cases())
@@ -1010,7 +1064,16 @@ fn has_a_case_for_every_field_of_the_files() {
 
     // A new table is noticed too: those nested in another are not listed at the top.
     let nested = [
-        "accepts", "docking", "rooms", "values", "tags", "actions", "wears", "when", "orbit",
+        "accepts",
+        "docking",
+        "trip_acts",
+        "rooms",
+        "values",
+        "tags",
+        "actions",
+        "wears",
+        "when",
+        "orbit",
         "profiles",
     ];
     let top: BTreeSet<_> = tables
