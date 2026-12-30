@@ -26,6 +26,9 @@ answers each `watch` with a `snapshot` or a `refused`, and sends a new `snapshot
 world changes. It reads the world once, at start: stop it before an import. One left running is refused at its
 next save.
 
+A `watch` may also name a system: the snapshot then holds its map, positions read from `sim`,
+which the page places, not to scale.
+
 The curves of the inspector come from what the server noted since it started: it keeps each
 change of each value in memory, 400 at most per value. This fits a trial world, not a large one.
 

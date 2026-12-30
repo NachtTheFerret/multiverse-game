@@ -352,3 +352,99 @@ polyline {
   color: #656d76;
   font-size: 12px;
 }
+.map {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+}
+.map main {
+  background: #0d1320;
+  color: #e6edf3;
+}
+.map svg {
+  display: block;
+  width: 100%;
+}
+.map svg text {
+  fill: #e6edf3;
+  font-size: 20px;
+}
+.systems {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  color: #1f2328;
+}
+.orbit {
+  fill: none;
+  stroke: #2b3a55;
+}
+.body {
+  cursor: pointer;
+}
+.body.depth-0 circle {
+  fill: #f5c542;
+}
+.body.depth-1 circle {
+  fill: #4ea1ff;
+}
+.body.depth-2 circle {
+  fill: #b8b8b8;
+}
+.way {
+  stroke: #6ee7a8;
+  stroke-width: 2;
+  stroke-dasharray: 10 10;
+}
+.ghost {
+  fill: none;
+  stroke: #c792ff;
+  stroke-dasharray: 4 4;
+}
+.traveller {
+  cursor: pointer;
+}
+.body.holds circle {
+  fill: #c792ff;
+}
+.start {
+  fill: #6ee7a8;
+  /* The body under it keeps its click. */
+  pointer-events: none;
+}
+.map svg text.arrival {
+  fill: #9fb0cc;
+}
+.traveller path {
+  fill: #6ee7a8;
+}
+.map .traveller text {
+  fill: #6ee7a8;
+}
+.map aside h2 {
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+}
+.map .card {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.map .card span,
+.map .card small {
+  display: block;
+}
+.map aside section button {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+}
+@media (max-width: 900px) {
+  .map {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,14 +8,14 @@ use ts_rs::{Config, TS};
 pub mod view;
 
 use view::{
-    AnswerView, EffectStatusView, EffectView, EntitySummary, EntityView, FactView, GroupBarView,
-    GroupView, HomeView, Link, MovementView, PartialEffectView, PlaceView, PointView, PushView,
-    ScopeView, SensitivityView, SourceView, SplitView, StepView, TemperamentView, ThresholdView,
-    ValueView,
+    AboardView, AnswerView, BodyView, EffectStatusView, EffectView, EntitySummary, EntityView,
+    FactView, GroupBarView, GroupView, HomeView, Link, MapPoint, MapView, MovementView,
+    PartialEffectView, PlaceView, PointView, PushView, ScopeView, SensitivityView, SourceView,
+    SplitView, StepView, TemperamentView, ThresholdView, TripView, ValueView,
 };
 
 /// Raised when a message changes shape.
-pub const PROTOCOL_VERSION: u32 = 16;
+pub const PROTOCOL_VERSION: u32 = 17;
 
 /// How fast the days of the world go by.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -40,6 +40,9 @@ pub enum ClientMessage {
     Watch {
         /// The identifier of the entity.
         entity: Option<String>,
+        /// The system whose map to show too.
+        #[serde(default)]
+        map: Option<u32>,
     },
     /// Change how fast time goes.
     SetPace {
@@ -83,6 +86,8 @@ pub enum ServerMessage {
         entities: Vec<EntitySummary>,
         /// The watched entity.
         view: Option<Box<EntityView>>,
+        /// The map asked for.
+        map: Option<Box<MapView>>,
     },
     /// The last request changed nothing.
     Refused {
@@ -122,6 +127,11 @@ pub fn typescript() -> String {
         ThresholdView::decl(&config),
         FactView::decl(&config),
         PointView::decl(&config),
+        MapView::decl(&config),
+        BodyView::decl(&config),
+        MapPoint::decl(&config),
+        TripView::decl(&config),
+        AboardView::decl(&config),
     ];
     let mut file =
         String::from("// Generated from crates/protocol by `just types`: do not edit.\n\n");

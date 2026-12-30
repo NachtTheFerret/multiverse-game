@@ -7,12 +7,37 @@ import { EntityList } from "./entity-list";
 import { EntitySheet } from "./entity-sheet";
 import { Facts } from "./facts";
 import { Reasons } from "./reasons-panel";
+import { SystemMap } from "./system-map";
 import { useWorld } from "./use-world";
 import { ValueChart } from "./value-chart";
 
 /** The window on the world: its time, the list, one entity, and why a value is what it is. */
 export function Inspector() {
-  const { status, day, entities, view, pace, stopped, watch, retry, setPace, step } = useWorld();
+  const {
+    status,
+    day,
+    entities,
+    view,
+    map,
+    pace,
+    stopped,
+    watch,
+    showMap,
+    openMap,
+    retry,
+    setPace,
+    step,
+  } = useWorld();
+  const [onMap, setOnMap] = useState(false);
+  const choose = (next: boolean) => {
+    setOnMap(next);
+    if (next) openMap();
+    else showMap(null);
+  };
+  const open = (id: string) => {
+    choose(false);
+    watch(id);
+  };
   const [property, setProperty] = useState<string | null>(null);
   const value = view?.values.find((each) => each.property === property);
 
@@ -21,6 +46,14 @@ export function Inspector() {
       <header>
         <b>{labels.title}</b>
         {day !== null && <span>{labels.world(day)}</span>}
+        <div className="controls" role="group" aria-label={labels.views}>
+          <button type="button" aria-pressed={!onMap} onClick={() => choose(false)}>
+            {labels.sheets}
+          </button>
+          <button type="button" aria-pressed={onMap} onClick={() => choose(true)}>
+            {labels.map}
+          </button>
+        </div>
         <Controls pace={pace} disabled={status !== "connected"} onPace={setPace} onStep={step} />
         <span className="state">
           <span className={status === "connected" ? "dot on" : "dot"}>●</span>{" "}
@@ -41,7 +74,8 @@ export function Inspector() {
         </div>
       )}
       {status === "loading" && entities.length === 0 && <p className="loading">{labels.loading}</p>}
-      {entities.length > 0 && (
+      {onMap && map && <SystemMap map={map} onEntity={open} onSystem={showMap} />}
+      {!onMap && entities.length > 0 && (
         <div className="columns">
           <EntityList entities={entities} selected={view?.id} onSelect={watch} />
           <main>

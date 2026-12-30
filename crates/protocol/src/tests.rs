@@ -27,5 +27,11 @@ fn keeps_the_typescript_types_up_to_date() {
 fn reads_a_watch_request() {
     let read = serde_json::from_str::<ClientMessage>(r#"{"type":"watch","entity":null}"#);
 
-    assert_eq!(read.ok(), Some(ClientMessage::Watch { entity: None }));
+    assert_eq!(
+        read.ok(),
+        Some(ClientMessage::Watch {
+            entity: None,
+            map: None
+        })
+    );
 }

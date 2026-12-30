@@ -10,8 +10,10 @@ use sim::value::Value;
 use sim::world::World;
 use ts_rs::TS;
 
+mod map;
 mod movement;
 
+pub use map::{AboardView, BodyView, MapPoint, MapView, TripView, map_view};
 pub use movement::{
     EffectStatusView, EffectView, FactView, History, MovementView, PlaceView, PointView, PushView,
     ScopeView, SensitivityView, SourceView, ThresholdView, day_of,
