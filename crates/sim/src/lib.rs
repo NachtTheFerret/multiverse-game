@@ -15,6 +15,7 @@
 
 pub mod catalog;
 pub mod id;
+mod line;
 pub mod photo;
 pub mod queue;
 pub mod random;
