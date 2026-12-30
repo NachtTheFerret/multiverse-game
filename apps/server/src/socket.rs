@@ -11,7 +11,7 @@ use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use protocol::view::{day_of, entity_view, summaries};
+use protocol::view::{day_of, entity_view, map_view, summaries};
 use protocol::{ClientMessage, PROTOCOL_VERSION, RefusalCode, ServerMessage};
 
 // A request is a few dozen bytes.
@@ -55,7 +55,7 @@ fn refused(code: RefusalCode) -> ServerMessage {
 }
 
 // The world as it is now, with the entity the browser watches.
-async fn snapshot(live: &Live, entity: Option<&str>) -> ServerMessage {
+async fn snapshot(live: &Live, (entity, map): (Option<&str>, Option<u32>)) -> ServerMessage {
     let state = live.read().await;
     let view = match entity {
         Some(id) => match entity_view(&state.world, &live.catalog, &state.history, id) {
@@ -69,6 +69,10 @@ async fn snapshot(live: &Live, entity: Option<&str>) -> ServerMessage {
         pace: live.pace(),
         entities: summaries(&state.world, &live.catalog),
         view,
+        // A system the world does not have shows nothing: the page asks among those listed.
+        map: map
+            .and_then(|system| map_view(&state.world, &live.catalog, system))
+            .map(Box::new),
     }
 }
 
@@ -91,7 +95,7 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
         return;
     }
     // What the browser watches: nothing until it asks.
-    let mut watched: Option<Option<String>> = None;
+    let mut watched: Option<(Option<String>, Option<u32>)> = None;
     loop {
         let message = tokio::select! {
             // In this order: a failure is said before the world it left is shown, and a request
@@ -102,9 +106,9 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
                 let Some(Ok(message)) = received else { return };
                 let Message::Text(request) = message else { continue };
                 match serde_json::from_str(&request) {
-                    Ok(ClientMessage::Watch { entity }) => {
-                        let shown = snapshot(&live, entity.as_deref()).await;
-                        watched = Some(entity);
+                    Ok(ClientMessage::Watch { entity, map }) => {
+                        let shown = snapshot(&live, (entity.as_deref(), map)).await;
+                        watched = Some((entity, map));
                         shown
                     }
                     Ok(ClientMessage::SetPace { pace }) => {
@@ -119,7 +123,7 @@ async fn watch(mut socket: WebSocket, live: Arc<Live>) {
                 }
             }
             Ok(()) = changes.changed() => match &watched {
-                Some(entity) => snapshot(&live, entity.as_deref()).await,
+                Some((entity, map)) => snapshot(&live, (entity.as_deref(), *map)).await,
                 None => continue,
             },
         };

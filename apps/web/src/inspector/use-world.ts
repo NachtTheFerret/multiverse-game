@@ -5,6 +5,7 @@ import type {
   ClientMessage,
   EntitySummary,
   EntityView,
+  MapView,
   Pace,
   ServerMessage,
 } from "#src/generated/protocol";
@@ -15,6 +16,8 @@ export type WorldState = {
   day: number | null;
   entities: EntitySummary[];
   view: EntityView | null;
+  /** The map, while it is asked for. */
+  map: MapView | null;
   pace: Pace;
   /** A day failed: time is stopped until it is asked to go again. */
   stopped: boolean;
@@ -25,6 +28,7 @@ const EMPTY: WorldState = {
   day: null,
   entities: [],
   view: null,
+  map: null,
   pace: "paused",
   stopped: false,
 };
@@ -47,12 +51,23 @@ export function useWorld() {
     }
   }, []);
 
+  const shown = useRef<number | null>(null);
+
   const watch = useCallback(
     (entity: string | null) => {
       watched.current = entity;
-      send({ type: "watch", entity });
+      send({ type: "watch", entity, map: shown.current });
     },
     [send],
+  );
+
+  const showMap = useCallback(
+    (system: number | null) => {
+      shown.current = system;
+      if (system === null) setState((old) => ({ ...old, map: null }));
+      watch(watched.current);
+    },
+    [watch],
   );
 
   const setPace = useCallback(
@@ -84,8 +99,16 @@ export function useWorld() {
         setState((old) => ({ ...old, status, day: message.day, stopped: false }));
         if (!outdated) watch(watched.current);
       } else if (message.type === "snapshot") {
-        const { day, pace, entities, view } = message;
-        setState((old) => ({ ...old, day, pace, entities, view: view ?? old.view }));
+        const { day, pace, entities, view, map } = message;
+        setState((old) => ({
+          ...old,
+          day,
+          pace,
+          entities,
+          view: view ?? old.view,
+          // A map no longer asked for may still be on its way.
+          map: shown.current === null ? null : (map ?? old.map),
+        }));
         const first = entities.toSorted((a, b) => a.name.localeCompare(b.name))[0];
         if (!view && first) watch(first.id);
       } else if (message.code === "day_failed") {
@@ -110,5 +133,5 @@ export function useWorld() {
     setAttempt((old) => old + 1);
   }, []);
 
-  return { ...state, watch, retry, setPace, step };
+  return { ...state, watch, showMap, retry, setPace, step };
 }

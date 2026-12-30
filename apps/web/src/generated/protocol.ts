@@ -1,12 +1,16 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 export type ClientMessage = { "type": "watch", 
 /**
  * The identifier of the entity.
  */
-entity: string | null, } | { "type": "set_pace", 
+entity: string | null, 
+/**
+ * The system whose map to show too.
+ */
+map: number | null, } | { "type": "set_pace", 
 /**
  * The pace.
  */
@@ -40,7 +44,11 @@ entities: Array<EntitySummary>,
 /**
  * The watched entity.
  */
-view: EntityView | null, } | { "type": "refused", 
+view: EntityView | null, 
+/**
+ * The map asked for.
+ */
+map: MapView | null, } | { "type": "refused", 
 /**
  * Why.
  */
@@ -527,3 +535,109 @@ day: number,
  * The value from that day on.
  */
 value: string, };
+
+export type MapView = { 
+/**
+ * The system shown.
+ */
+system: number, 
+/**
+ * Every system of the world.
+ */
+systems: Array<number>, 
+/**
+ * What stays on the map: centres, what turns around them, and the ends of the trips.
+ */
+bodies: Array<BodyView>, 
+/**
+ * Who is on the way through the system.
+ */
+trips: Array<TripView>, };
+
+export type BodyView = { 
+/**
+ * Its identifier.
+ */
+id: string, 
+/**
+ * Its name.
+ */
+name: string, 
+/**
+ * What it turns around.
+ */
+around: string | null, 
+/**
+ * How far from it, in kilometres.
+ */
+radius_km: number, 
+/**
+ * Where it is on its way round, in thousandths of a turn.
+ */
+turn: number, };
+
+export type MapPoint = { 
+/**
+ * The body, if the point is on or in one.
+ */
+body: string | null, 
+/**
+ * Where that body is on its way round at that date, in thousandths of a turn.
+ */
+turn: number, };
+
+export type TripView = { 
+/**
+ * Who.
+ */
+traveller: Link, 
+/**
+ * The place left.
+ */
+from: Link | null, 
+/**
+ * The place headed to.
+ */
+to: Link, 
+/**
+ * Where it left from, on the map.
+ */
+start: MapPoint, 
+/**
+ * Where it will get to, on the map.
+ */
+end: MapPoint, 
+/**
+ * The day it left, counted from 1.
+ */
+departs_day: number, 
+/**
+ * The day it gets there.
+ */
+arrives_day: number, 
+/**
+ * How much of its time has gone by, in percent.
+ */
+percent: number, 
+/**
+ * The straight distance of its way, in kilometres.
+ */
+distance_km: number, 
+/**
+ * How many are aboard, each member of a group counted.
+ */
+people: number, 
+/**
+ * Who is aboard.
+ */
+aboard: Array<AboardView>, };
+
+export type AboardView = { 
+/**
+ * Who.
+ */
+entity: Link, 
+/**
+ * How many it stands for, if it is a group.
+ */
+headcount: number | null, };

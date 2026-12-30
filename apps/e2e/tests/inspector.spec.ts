@@ -111,3 +111,12 @@ test("shows how the members of a group differ on a bar", async ({ page }) => {
   await expect(why.getByRole("heading", { name: "Scission" })).toBeVisible();
   await expect(why.getByText("Non : cette barre ne coupe pas les groupes.")).toBeVisible();
 });
+
+test("shows the map of the system and opens what is clicked", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Carte" }).click();
+  await page.getByRole("button", { name: "Planète d'essai", exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Planète d'essai");
+});
