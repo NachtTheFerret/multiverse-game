@@ -294,3 +294,14 @@ flowchart LR
 - A large ship does not set out for a place that takes less than its size; zero takes any.
   Read on trips inside a system only (#208). A room has its own limit, not that of what holds
   it, and one turning back is not measured again. A ship serving as a gate is issue #206.
+
+## Effects of places
+
+Each effect says whom it reaches: what has it (the default), those in it, or those who live in it.
+Its tags, which it already had, pick a part of them: no second tag setting was added. It is
+worked out when a value is read, with nothing kept for each inhabitant, and skipped altogether in
+a world where no effect reaches anyone else. A group is reached whole. Whoever
+lives in a ship or in a group is not a resident of where it stands: a crew living aboard a docked
+ship is present at the station, not one of its residents (our choice, not yet confirmed by the
+owner). What only a part of a group has does not reach others. An effect held by a place
+for others is listed on the place as acting on others.

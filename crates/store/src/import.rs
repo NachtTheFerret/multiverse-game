@@ -434,7 +434,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.effects {
-        sqlx::query("INSERT INTO effect VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
+        sqlx::query("INSERT INTO effect VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(&row.exclusive_family)
@@ -444,6 +444,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .bind(word(&row.tag_mode))
             .bind(Json(&row.modifiers))
             .bind(Json(&row.actions))
+            .bind(word(&row.reach))
             .execute(&mut *connection)
             .await?;
         for &tag in &row.tags {

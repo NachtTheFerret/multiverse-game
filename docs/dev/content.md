@@ -12,7 +12,7 @@ Numbers are whole points.
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
 | `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act), `aims` (an act aimed at someone, `false`), `kept` (an act whose facts are never only counted, `false`), `rooms` (places born inside) |
-| `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
+| `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions`, `reaches` (`self`, `present` or `residents`) |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `place` (only with `contacts`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
 | `[[trigger]]` | `name`, `when` (conditions; `share` on a value of the actor is the least percent of a group it must be true of), `chance` (percent, 100 if absent), `wait_days` |
@@ -61,6 +61,15 @@ compared with its `reference`, multiplies the push: with a reference of 100, a t
 spreads it half as much again and a library at 50 by half. Each type of place gives its own on its
 profile, an effect can change it for a time, and `max_intensity` references is the most counted.
 A place without the number, or a link that names none, lets the push through in full.
+
+## Effects of places
+
+An effect says whom it reaches with `reaches`: `self` (the default) is what has it; `present`
+those in it, at any depth; `residents` those who live in it or in a place inside it. What has an
+effect for others is not changed by it. `tags` and `needs` then say which of those reached it
+counts for, so a part of them by tag needs no setting of its own. A group is reached whole.
+Its `actions` still happen once, to what it is put on.
+Someone on the way is in no place. A home in another system gives no effect while one is away.
 
 ## Trips
 

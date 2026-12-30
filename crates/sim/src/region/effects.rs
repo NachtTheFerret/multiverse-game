@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::entity::Entity;
 use super::gained::brought;
 use super::{EntityError, Region};
-use crate::catalog::records::{Effect, Modifier, Profile, Property, PropertyKind, Tag, TagMode};
+use crate::catalog::records::{
+    Effect, Modifier, Profile, Property, PropertyKind, Reach, Tag, TagMode,
+};
 use crate::catalog::{Catalog, Limits};
 use crate::id::Id;
 use crate::time::GameTime;
@@ -26,6 +28,8 @@ pub enum EffectSource {
     Profile(Id<Profile>),
     /// Put on the entity itself.
     Own,
+    /// Given by a place the entity is in, or lives in.
+    From(Id<Entity>),
 }
 
 /// Whether an effect counts.
@@ -39,6 +43,15 @@ pub enum EffectStatus {
     Weaker,
     /// The entity lacks the tags it needs.
     TagsMissing,
+    /// It reaches others than the one that has it.
+    Elsewhere,
+}
+
+impl EffectStatus {
+    // Whether the other effects may still decide on it: not one that is not for this entity.
+    fn may_count(self) -> bool {
+        !matches!(self, Self::TagsMissing | Self::Elsewhere)
+    }
 }
 
 /// An effect an entity has. The same effect from two sources counts once.
@@ -129,6 +142,51 @@ impl Region {
                 had.sources.push(source);
             }
         };
+        let reach_of = |effect| catalog.effect(effect).map(|row| row.reach);
+        // What it has for others is set aside: it must not mix with what reaches it from above.
+        let mut for_others = Vec::new();
+        self.borne(catalog, entity, |effect, source, degree, since, held| {
+            if reach_of(effect).is_some_and(|reach| reach != Reach::Itself) {
+                for_others.push((effect, source, degree, since, held));
+            } else {
+                gain(effect, source, degree, since, held);
+            }
+        });
+        let mut reached = BTreeSet::new();
+        if catalog.reaches_others() {
+            for (holder, reach) in self.reaching_from(catalog, entity) {
+                let from = EffectSource::From(holder.id);
+                self.borne(catalog, holder, |effect, _, degree, since, held| {
+                    // What only a part of a group has stays with that part.
+                    if reach_of(effect) == Some(reach) && held == ALL_MEMBERS {
+                        reached.insert(effect);
+                        gain(effect, from, degree, since, held);
+                    }
+                });
+            }
+        }
+        for (effect, source, degree, since, held) in for_others {
+            if !reached.contains(&effect) {
+                gain(effect, source, degree, since, held);
+            }
+        }
+        if found.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut found: Vec<_> = found.into_values().collect();
+        let tags = self.tags(catalog, entity.id)?;
+        let tags: BTreeSet<_> = tags.iter().map(|tag| tag.tag).collect();
+        settle(catalog, &tags, &mut found);
+        Ok(found)
+    }
+
+    // What an entity has of its own, from its profiles or put on it.
+    fn borne(
+        &self,
+        catalog: &Catalog,
+        entity: &Entity,
+        mut gain: impl FnMut(Id<Effect>, EffectSource, u8, GameTime, u32),
+    ) {
         for profile in catalog.lineage(entity.birth_profile_id) {
             for &effect in &profile.effects {
                 let source = EffectSource::Profile(profile.id);
@@ -152,14 +210,37 @@ impl Region {
             let held = self.held_share(entity.id, put, None);
             gain(effect, EffectSource::Own, FULL_DEGREE, put.since, held);
         }
-        if found.is_empty() {
-            return Ok(Vec::new());
+    }
+
+    // Everything an entity is in or lives in, with what reaches it from there.
+    fn reaching_from(&self, catalog: &Catalog, entity: &Entity) -> Vec<(&Entity, Reach)> {
+        let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
+        // Living in a group or in what travels is not living wherever it happens to be.
+        let moves = |holder: &Entity| {
+            self.groups.contains_key(&holder.id)
+                || speed.is_some_and(|speed| self.model(catalog, holder, speed).is_some())
+        };
+        let above = |id: Option<Id<Entity>>| id.and_then(|id| self.entities.get(&id));
+        let mut found = Vec::new();
+        let mut place = above(entity.located_in_id);
+        while let Some(holder) = place {
+            found.push((holder, Reach::Present));
+            place = above(holder.located_in_id);
         }
-        let mut found: Vec<_> = found.into_values().collect();
-        let tags = self.tags(catalog, entity.id)?;
-        let tags: BTreeSet<_> = tags.iter().map(|tag| tag.tag).collect();
-        settle(catalog, &tags, &mut found);
-        Ok(found)
+        // One lives in a home, in what it lives in, and in every place around them.
+        let mut homes = BTreeSet::new();
+        let mut home = above(entity.lives_in_id);
+        while let Some(holder) = home {
+            let mut place = Some(holder);
+            while let Some(at) = place {
+                if homes.insert(at.id) {
+                    found.push((at, Reach::Residents));
+                }
+                place = above(at.located_in_id).filter(|_| !moves(at));
+            }
+            home = above(holder.lives_in_id);
+        }
+        found
     }
 }
 
@@ -167,6 +248,16 @@ impl Region {
 fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect]) {
     let row = |active: &ActiveEffect| catalog.effect(active.effect);
     for active in found.iter_mut() {
+        // What it has for others does nothing to it. The same reaching it from above has no
+        // source of its own.
+        let from_above = active
+            .sources
+            .iter()
+            .any(|source| matches!(source, EffectSource::From(_)));
+        if !from_above && row(active).is_some_and(|effect| effect.reach != Reach::Itself) {
+            active.status = EffectStatus::Elsewhere;
+            continue;
+        }
         let fits = row(active).is_some_and(|effect| {
             let mut needed = effect.tags.iter();
             match effect.tag_mode {
@@ -185,7 +276,7 @@ fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect
     // Some effects are held by a part only: what counts is found for each mix of them, and
     // each effect counts on the share of the members it counts for.
     for active in found.iter_mut() {
-        if active.status == EffectStatus::TagsMissing {
+        if !active.status.may_count() {
             continue;
         }
         let in_mixes = || {
@@ -216,7 +307,7 @@ pub(super) fn mixes(
 ) -> Option<Vec<(u32, Vec<ActiveEffect>)>> {
     let mut partial: Vec<_> = found
         .iter()
-        .filter(|active| active.held < ALL_MEMBERS && active.status != EffectStatus::TagsMissing)
+        .filter(|active| active.held < ALL_MEMBERS && active.status.may_count())
         .map(|active| (active.held, active.effect))
         .collect();
     if partial.is_empty() {
@@ -252,7 +343,7 @@ pub(super) fn mixes(
             }
             // What was counted for the group as a whole is counted again for this mix.
             active.share = active.held;
-            if active.status != EffectStatus::TagsMissing {
+            if active.status.may_count() {
                 active.status = EffectStatus::Counted;
                 active.cut_by.clear();
             }
@@ -268,7 +359,7 @@ pub(super) fn mixes(
 pub(super) fn rank_as_held(catalog: &Catalog, found: &mut [ActiveEffect]) {
     for active in found.iter_mut() {
         active.share = active.held;
-        if active.status != EffectStatus::TagsMissing {
+        if active.status.may_count() {
             active.status = EffectStatus::Counted;
             active.cut_by.clear();
         }

@@ -193,6 +193,7 @@ fn effect(entry: &EffectEntry, book: &mut IdBook) -> Result<Effect, ContentError
             .map(|tag| book.tags.find(name, "tag", tag))
             .collect::<Result<_, _>>()?,
         modifiers,
+        reach: entry.reaches,
     })
 }
 

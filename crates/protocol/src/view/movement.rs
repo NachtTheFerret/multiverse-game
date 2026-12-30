@@ -13,7 +13,7 @@ use sim::value::Value;
 use sim::world::World;
 use ts_rs::TS;
 
-use super::{Link, link, profile_name};
+use super::{Link, link, name_of, profile_name};
 
 // Changes of one value that the curve keeps, the oldest forgotten first.
 const POINTS: usize = 400;
@@ -157,6 +157,8 @@ pub enum EffectStatusView {
     Weaker,
     /// The entity lacks the tags it needs.
     TagsMissing,
+    /// It reaches others than the one that has it.
+    Elsewhere,
 }
 
 /// What one effect does to a value.
@@ -168,6 +170,8 @@ pub struct EffectView {
     pub profiles: Vec<String>,
     /// Whether it is also put on the entity itself.
     pub own: bool,
+    /// The places it comes from, for one that reaches those there or living there.
+    pub places: Vec<String>,
     /// The points added.
     pub add: String,
     /// The percentage added.
@@ -259,7 +263,7 @@ pub(super) fn movement(
         pushes: pushes.collect(),
         total: total.to_string(),
         effects: effects
-            .filter_map(|applied| effect_view(catalog, applied))
+            .filter_map(|applied| effect_view(region, catalog, applied))
             .collect(),
         thresholds: thresholds(catalog)
             .filter(|(id, _)| *id == property)
@@ -360,15 +364,20 @@ fn push_view(
     })
 }
 
-fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
+fn effect_view(region: &Region, catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
     let profiles = applied.sources.iter().filter_map(|source| match source {
         EffectSource::Profile(id) => Some(profile_name(catalog, *id)),
-        EffectSource::Own => None,
+        EffectSource::Own | EffectSource::From(_) => None,
+    });
+    let places = applied.sources.iter().filter_map(|source| match source {
+        EffectSource::From(place) => region.entity(*place).ok().map(name_of),
+        EffectSource::Profile(_) | EffectSource::Own => None,
     });
     Some(EffectView {
         name: catalog.effect(applied.effect)?.name.clone(),
         profiles: profiles.collect(),
         own: applied.sources.contains(&EffectSource::Own),
+        places: places.collect(),
         add: applied.add.to_string(),
         // Ten-thousandths of the whole are hundredths of a percent.
         percent: Value::from_thousandths(applied.percent.saturating_mul(10)).to_string(),
@@ -377,6 +386,7 @@ fn effect_view(catalog: &Catalog, applied: &Applied) -> Option<EffectView> {
             EffectStatus::Cut => EffectStatusView::Cut,
             EffectStatus::Weaker => EffectStatusView::Weaker,
             EffectStatus::TagsMissing => EffectStatusView::TagsMissing,
+            EffectStatus::Elsewhere => EffectStatusView::Elsewhere,
         },
         cut_by: applied
             .cut_by

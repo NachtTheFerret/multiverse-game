@@ -382,6 +382,7 @@ fn reads_each_part_with_the_effects_on_the_group() {
             amount: points(20),
         }],
         actions: Vec::new(),
+        reach: Default::default(),
     };
     let (mut region, _, group) = group(10);
     let catalog = catalog_with(vec![effect]);
@@ -448,6 +449,7 @@ fn does_to_a_group_what_an_act_does_to_those_present() {
             },
             wears: None,
         }],
+        reach: Default::default(),
     };
     let (mut region, _, group) = group(100);
     let catalog = catalog_with(vec![soothing]);

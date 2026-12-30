@@ -87,6 +87,7 @@ export function effectLine(effect: EffectView): string {
   const from = [
     ...effect.profiles.map((profile) => labels.fromProfile(profile)),
     ...(effect.own ? [labels.putOn] : []),
+    ...effect.places.map((place) => labels.fromPlace(place)),
   ];
   const why =
     effect.cut_by.length > 0

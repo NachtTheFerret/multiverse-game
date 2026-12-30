@@ -1,6 +1,6 @@
 // Generated from crates/protocol by `just types`: do not edit.
 
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 export type ClientMessage = { "type": "watch", 
 /**
@@ -448,6 +448,10 @@ profiles: Array<string>,
  */
 own: boolean, 
 /**
+ * The places it comes from, for one that reaches those there or living there.
+ */
+places: Array<string>, 
+/**
  * The points added.
  */
 add: string, 
@@ -464,7 +468,7 @@ status: EffectStatusView,
  */
 cut_by: Array<string>, };
 
-export type EffectStatusView = "counted" | "cut" | "weaker" | "tags_missing";
+export type EffectStatusView = "counted" | "cut" | "weaker" | "tags_missing" | "elsewhere";
 
 export type ThresholdView = { 
 /**

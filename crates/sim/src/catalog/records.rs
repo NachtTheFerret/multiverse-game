@@ -297,6 +297,20 @@ impl Modifier {
     }
 }
 
+/// Whom an effect reaches, seen from what has it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    /// What has it, and nothing else.
+    #[default]
+    #[serde(rename = "self")]
+    Itself,
+    /// Those in it, at any depth.
+    Present,
+    /// Those who live in it, or in a place inside it.
+    Residents,
+}
+
 /// Something that changes what an entity is for a while. It never changes what is stored:
 /// it is counted each time a value is read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +333,8 @@ pub struct Effect {
     pub modifiers: Vec<Modifier>,
     /// What it does once, when it happens: all of it, or nothing.
     pub actions: Vec<Action>,
+    /// Whom it reaches. Its tags then say which of them it counts for.
+    pub reach: Reach,
 }
 
 /// Where a link reads its intensity, seen from the entity it pushes.

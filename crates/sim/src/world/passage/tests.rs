@@ -161,6 +161,7 @@ fn catalog_with(rules: Rules) -> Catalog {
                 amount: points(10),
             }],
             actions: Vec::new(),
+            reach: Default::default(),
         }],
         rules: Some(rules),
         tags: vec![Tag {
