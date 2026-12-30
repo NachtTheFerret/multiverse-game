@@ -9,6 +9,7 @@ use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Effect, Property, Tag};
 use crate::id::{Id, RegionId};
+use crate::region::EffectiveTag;
 use crate::region::Position;
 use crate::region::danger::draw;
 use crate::region::entity::Entity;
@@ -283,7 +284,8 @@ impl World {
         Ok(arrives)
     }
 
-    /// Sends a traveller held at a shut door back the way it came.
+    /// Sends a traveller held at a shut door back the way it came; or, when the gate it left by
+    /// has gone, to another one of that system, and without one through the void.
     pub fn turn_back(
         &mut self,
         catalog: &Catalog,
@@ -292,11 +294,18 @@ impl World {
         let now = self.now;
         let voyage = self
             .voyages
-            .get_mut(&traveller)
+            .get(&traveller)
             .ok_or(EntityError::UnknownEntity(traveller))?;
         if now < voyage.arrives {
             return Err(EntityError::Travelling(traveller));
         }
+        if self.check_gate(voyage.from).is_err() {
+            return self.go_elsewhere(catalog, traveller);
+        }
+        let voyage = self
+            .voyages
+            .get_mut(&traveller)
+            .ok_or(EntityError::UnknownEntity(traveller))?;
         let mut lasting = voyage.arrives.seconds() - voyage.departs.seconds();
         // What was thrown out goes back the whole way through the void.
         if voyage.adrift.take().is_some() {
@@ -423,10 +432,7 @@ impl World {
             }
         }
         let tags = voyage.load.tags(catalog, traveller)?;
-        let passes = |access: &Access| match access {
-            Access::Closed => false,
-            Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
-        };
+        let passes = |access: &Access| carries(&tags, access);
         // A passage taken away since does not stop who was already in it.
         let through = self
             .passage(voyage.from, voyage.to)
@@ -453,6 +459,14 @@ impl World {
             return Err(EntityError::NoWay(gate.place));
         }
         Ok(())
+    }
+}
+
+// Whether who carries these tags may use what that access holds.
+pub(super) fn carries(tags: &[EffectiveTag], access: &Access) -> bool {
+    match access {
+        Access::Closed => false,
+        Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
     }
 }
 

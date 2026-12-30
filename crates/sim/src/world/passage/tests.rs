@@ -361,6 +361,150 @@ fn waits_at_a_shut_door_and_goes_back_the_way_it_came() {
     assert_eq!(ship.located_in_id, Some(two.here.place));
 }
 
+// The ship held at the far door, and the gate it left by gone to a third system, as a
+// vehicle does.
+fn stranded(profile: u64) -> Two {
+    let mut two = two();
+    let third = RegionId::new(2).expect("a small region");
+    let far = Gate {
+        region: third,
+        place: born(&mut two.world, &two.catalog, third, PLAIN),
+    };
+    let outer = two.here;
+    let gate = born(&mut two.world, &two.catalog, outer.region, PLAIN);
+    inside(&mut two.world, gate, outer.place);
+    two.ship = born(&mut two.world, &two.catalog, outer.region, profile);
+    inside(&mut two.world, two.ship, gate);
+    let passage = Passage {
+        seconds: SECONDS_PER_DAY,
+        ..Passage::default()
+    };
+    two.here = Gate {
+        place: gate,
+        ..outer
+    };
+    for (one, other) in [(two.here, two.there), (outer, far)] {
+        let set = two.world.set_passage(one, other, Some(passage.clone()));
+        set.expect("two systems");
+    }
+    two.send().expect("an open passage");
+    let region = two.world.region_mut(two.there.region);
+    region
+        .set_access(two.there.place, Some(Access::Closed))
+        .expect("a place");
+    two.world
+        .send(&two.catalog, outer.region, gate, far)
+        .expect("the gate leaves");
+    two.days(3);
+    two.here = outer;
+    two
+}
+
+#[test]
+fn goes_to_another_gate_of_its_system_when_the_one_it_left_has_gone() {
+    // The place the gate was in still has a passage of its own.
+    let mut two = stranded(PLAIN);
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("another gate");
+    two.days(2);
+
+    let region = two.world.region(two.here.region).expect("a system");
+    let ship = region.entity(two.ship).expect("back");
+    assert_eq!(ship.located_in_id, Some(two.here.place));
+}
+
+// The same, with no passage left in its system, and the systems a thousand kilometres apart.
+fn cut_off(profile: u64) -> Two {
+    let mut two = stranded(profile);
+    let third = RegionId::new(2).expect("a small region");
+    let region = two.world.region(third).expect("a system");
+    let others: Vec<_> = region.entities().map(|entity| entity.id).collect();
+    let others = others.into_iter().map(|place| Gate {
+        region: third,
+        place,
+    });
+    for other in others.chain([two.there]) {
+        let taken = two.world.set_passage(two.here, other, None);
+        taken.expect("taken away");
+    }
+    two.world.set_star(two.here.region, Position::default());
+    two.world
+        .set_star(two.there.region, Position { x: 1_000_000, y: 0 });
+    two
+}
+
+#[test]
+fn crosses_the_void_back_when_its_system_has_no_gate_left() {
+    let mut two = cut_off(JUMPER);
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("through the void");
+    let voyage = two.world.voyage(two.ship).expect("in the void");
+    assert!(voyage.adrift.is_some());
+    // A hundred hours at ten kilometres an hour.
+    two.days(5);
+
+    let region = two.world.region(two.here.region).expect("a system");
+    let ship = region.entity(two.ship).expect("back");
+    assert!(ship.located_in_id.is_some());
+}
+
+#[test]
+fn lands_from_the_void_on_a_place_not_on_what_lies_there() {
+    let mut two = cut_off(JUMPER);
+    let region = two.here.region;
+    let town = born(&mut two.world, &two.catalog, region, BEARER);
+    two.catalog = catalog_with(Rules {
+        place_tag_id: Some(id(PASS)),
+        ..rules()
+    });
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("through the void");
+    let voyage = two.world.voyage(two.ship).expect("in the void");
+
+    assert_eq!(voyage.to.place, town);
+}
+
+#[test]
+fn passes_over_a_gate_whose_passage_would_refuse_it() {
+    let mut two = stranded(PLAIN);
+    let region = two.here.region;
+    let gate = Gate {
+        region,
+        place: born(&mut two.world, &two.catalog, region, PLAIN),
+    };
+    let shut = Passage {
+        access: Some(Access::Closed),
+        ..Passage::default()
+    };
+    // The place the gate was in comes first, but its passage from here is closed.
+    for (one, passage) in [(two.here, shut), (gate, Passage::default())] {
+        let set = two.world.set_passage(one, two.there, Some(passage));
+        set.expect("two systems");
+    }
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("another gate");
+    let voyage = two.world.voyage(two.ship).expect("on the way");
+
+    assert_eq!(voyage.to, gate);
+}
+
+#[test]
+fn stays_at_the_door_when_there_is_no_gate_left_and_it_cannot_move() {
+    let mut two = cut_off(PLAIN);
+
+    let back = two.world.turn_back(&two.catalog, two.ship);
+
+    assert_eq!(back, Err(EntityError::CannotTravel(two.ship)));
+}
+
 #[test]
 fn lets_who_has_the_tag_through_a_reserved_passage() {
     let mut two = two();

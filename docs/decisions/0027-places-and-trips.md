@@ -74,8 +74,18 @@ flowchart TB
 - Leaving checks the closed places left and every shut place entered; arriving checks those
   entered. A reserved place keeps no one in. Turned away at the door, a traveller waits, tried
   again at each beat, or turns back the way it came.
+- Between two systems, when the gate left by has gone (a vehicle that moved on, a gate ended),
+  turning back goes to another gate of that system, and without one to that system through the
+  void, slowly (diagram approved by the owner, 2026-12-30). The first that lets it in, by
+  identifier, is taken; without a gate, the first such place that nothing holds.
 - The tags of the traveller alone are checked, not those of who is aboard: fraud and controls
   are stage 11.
+
+```mermaid
+flowchart LR
+    shut[Gate aimed at is shut, gate left by has gone] --> other[Another gate of the system it came from]
+    other -->|none| void[Through the void, slowly]
+```
 
 ## Zones
 
