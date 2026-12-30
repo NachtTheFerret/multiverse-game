@@ -60,6 +60,10 @@ impl Region {
                 self.orbits.remove(&id);
             }
         }
+        // Moved by hand, it is no longer where it stopped.
+        if let Some(damage) = self.damaged.get_mut(&id) {
+            damage.adrift = None;
+        }
         self.saved = false;
         Ok(())
     }
@@ -74,6 +78,12 @@ impl Region {
                 let at = trip.position(at);
                 position.x = position.x.saturating_add(at.x);
                 position.y = position.y.saturating_add(at.y);
+                break;
+            }
+            // Broken down in open space, it stays there.
+            if let Some(stopped) = self.damaged.get(&current).and_then(|damage| damage.adrift) {
+                position.x = position.x.saturating_add(stopped.x);
+                position.y = position.y.saturating_add(stopped.y);
                 break;
             }
             if let Some(orbit) = self.orbits.get(&current) {

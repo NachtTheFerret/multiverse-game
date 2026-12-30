@@ -51,6 +51,7 @@ fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Cat
         place_tag_id: None,
         docking: None,
         trip_acts: Default::default(),
+        protection: Default::default(),
         ways: None,
         modes: Vec::new(),
         accepted_risk: 5,

@@ -215,6 +215,10 @@ impl Region {
         }
 
         self.copy_to(id, new);
+        // What shocks have left of it goes with both halves, and where it stopped.
+        if let Some(damage) = self.damaged.get(&id).copied() {
+            self.damaged.insert(new, damage);
+        }
         let effects: Vec<_> = self
             .effects
             .range((id, Id::from_bits(0))..=(id, Id::from_bits(u64::MAX)))

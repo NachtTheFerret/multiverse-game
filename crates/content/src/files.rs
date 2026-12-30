@@ -237,6 +237,18 @@ pub struct DockingEntry {
     pub largest: String,
 }
 
+/// The numbers of `protection`, each by the name of its property.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProtectionEntry {
+    /// The hull a ship has when whole.
+    pub hull: Option<String>,
+    /// The most its shield holds.
+    pub shield: Option<String>,
+    /// The points its shield gets back in a day.
+    pub recharge: Option<String>,
+}
+
 /// How captains draw their ways.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -413,6 +425,9 @@ pub struct ZoneEntry {
     pub rock: u32,
     /// What it does instead to a ship smaller than the rock that strikes it.
     pub crush: Option<String>,
+    /// The points a shock takes from a shield and hull, by a rock of the mean size in a field.
+    #[serde(default)]
+    pub damage: u32,
     /// Days after the birth of the world when it first is there.
     #[serde(default)]
     pub starts: u64,
@@ -629,6 +644,8 @@ pub struct RulesEntry {
     pub speed: Option<String>,
     /// The numbers that keep what is too large from setting out for a place.
     pub docking: Option<DockingEntry>,
+    /// The numbers of a ship that shocks are taken on.
+    pub protection: Option<ProtectionEntry>,
     /// The acts noted of those who travel.
     pub trip_acts: Option<TripActsEntry>,
     /// How captains draw their ways, each their own.

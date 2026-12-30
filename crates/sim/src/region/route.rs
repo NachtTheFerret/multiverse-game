@@ -90,7 +90,7 @@ impl Region {
         now: GameTime,
     ) -> Result<Travel, EntityError> {
         let normal = self.motion(catalog, id)?;
-        let met = self.met(catalog, id, cross, 1)?;
+        let met = self.met(catalog, id, cross, 1, now)?;
         let mut cruises = Vec::new();
         for mode in catalog.rules().map_or(&[][..], |rules| &rules.modes) {
             let Some(motion) = self.motion_of(catalog, id, mode.speed, mode.handling)? else {
@@ -107,7 +107,7 @@ impl Region {
                 // A mode as risky as the ordinary way meets the same zones.
                 met: match mode.danger {
                     1 => met.clone(),
-                    times => self.met(catalog, id, cross, times)?,
+                    times => self.met(catalog, id, cross, times, now)?,
                 },
             });
         }

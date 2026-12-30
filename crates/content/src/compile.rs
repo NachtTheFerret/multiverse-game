@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use sim::catalog::records::{Docking, TripActs, Ways};
+use sim::catalog::records::{Docking, Protection, TripActs, Ways};
 use sim::catalog::records::{
     Effect, Handling, Link, Mode, Modifier, PaceOf, Pacing, Profile, ProfileFamily, ProfileTag,
     ProfileType, Property, PropertyRule, Room, Rules, Tag, Trigger, Wear,
@@ -283,6 +283,18 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
         risk_property_id: number(&entry.risk)?,
         days_per_year: entry.days_per_year,
         speed_property_id: number(&entry.speed)?,
+        protection: entry
+            .protection
+            .as_ref()
+            .map(|it| {
+                Ok::<_, ContentError>(Protection {
+                    hull_property_id: number(&it.hull)?,
+                    shield_property_id: number(&it.shield)?,
+                    recharge_property_id: number(&it.recharge)?,
+                })
+            })
+            .transpose()?
+            .unwrap_or_default(),
         docking: entry
             .docking
             .as_ref()

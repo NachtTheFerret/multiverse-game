@@ -210,6 +210,17 @@ impl Ways {
     }
 }
 
+/// The numbers of a ship that shocks are taken on; one left out protects nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Protection {
+    /// The hull it has when whole.
+    pub hull_property_id: Option<Id<Property>>,
+    /// The most its shield holds.
+    pub shield_property_id: Option<Id<Property>>,
+    /// The points its shield gets back in a day.
+    pub recharge_property_id: Option<Id<Property>>,
+}
+
 /// The acts noted of those who travel; one left out notes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TripActs {
@@ -535,6 +546,9 @@ pub struct Rules {
     /// How large a place takes. Without it, everything goes everywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub docking: Option<Docking>,
+    /// What shocks are taken on.
+    #[serde(default)]
+    pub protection: Protection,
     /// How captains draw their ways. Without it, a way is straight unless something bars it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ways: Option<Ways>,

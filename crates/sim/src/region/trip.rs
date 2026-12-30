@@ -208,6 +208,7 @@ impl Region {
         if entity.ended_at.is_some() {
             return Err(EntityError::Ended(id));
         }
+        self.check_sound(id)?;
         let located = entity.located_in_id;
         // Set out for what is no place, one heads for its first room, and its access counts.
         let asked = to;

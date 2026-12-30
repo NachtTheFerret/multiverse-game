@@ -32,6 +32,7 @@ mod pace;
 mod packet;
 mod past;
 pub(crate) mod path;
+mod protection;
 mod push;
 mod reading;
 mod resolve;
@@ -64,6 +65,8 @@ pub use orbit::{Orbit, Position};
 pub use outlook::{Outlook, ValueRead};
 pub use past::Total;
 pub use path::Leg;
+pub use protection::Damage;
+pub(crate) use protection::properties as protection_properties;
 pub use push::{Push, Source};
 pub use resolve::{Answer, Resolution, Step};
 pub use route::Stage;
@@ -146,6 +149,9 @@ pub enum EntityError {
     /// It is too large or too small for the passage.
     #[error("{0:?} is not of a size this passage takes")]
     WrongSize(Id<Entity>),
+    /// The hull of a ship is gone.
+    #[error("entity {0:?} is broken down")]
+    Broken(Id<Entity>),
     /// The traveller has nothing of what the passage accepts.
     #[error("this passage accepts nothing that {0:?} has")]
     NotAccepted(Id<Entity>),
@@ -231,6 +237,9 @@ pub struct Region {
     // The zones of space around an entity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     zones: BTreeMap<Id<Entity>, Vec<zone::Zone>>,
+    // Only the ships a shock has struck.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    damaged: BTreeMap<Id<Entity>, protection::Damage>,
     // Whether the last save holds the region as it is. Not part of the world.
     #[serde(skip)]
     saved: bool,
@@ -287,6 +296,7 @@ impl Region {
             access: BTreeMap::new(),
             ways: BTreeMap::new(),
             zones: BTreeMap::new(),
+            damaged: BTreeMap::new(),
             saved: false,
             leads: None,
         }
@@ -395,6 +405,10 @@ impl Region {
             && self.orbit(id).is_none()
         {
             self.check_anchor(id, place)?;
+        }
+        // Moved by hand, it is no longer where it stopped.
+        if let Some(damage) = self.damaged.get_mut(&id) {
+            damage.adrift = None;
         }
         self.entity_mut(id)?.located_in_id = place;
         self.saved = false;

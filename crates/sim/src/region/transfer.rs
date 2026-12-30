@@ -89,6 +89,7 @@ impl Region {
         load.trips = split(&mut self.trips, |id| gone(id));
         load.access = split(&mut self.access, |id| gone(id));
         load.zones = split(&mut self.zones, |id| gone(id));
+        load.damaged = split(&mut self.damaged, |id| gone(id));
         // A way to what has left leads nowhere any more.
         load.ways = split(&mut self.ways, |key| gone(&key.0) && gone(&key.1));
         self.ways.retain(|key, _| !gone(&key.0) && !gone(&key.1));
@@ -193,6 +194,7 @@ impl Region {
             access,
             ways,
             zones,
+            damaged,
         } = load;
         // Nowhere and turning around nothing: the traveller, and what split from it on the way.
         let adrift: Vec<_> = entities
@@ -200,6 +202,8 @@ impl Region {
             .filter(|entity| entity.located_in_id.is_none() && entity.ended_at.is_none())
             .map(|entity| entity.id)
             .filter(|id| !orbits.contains_key(id) && !trips.contains_key(id))
+            // Broken down in open space, it is somewhere already.
+            .filter(|id| damaged.get(id).is_none_or(|damage| damage.adrift.is_none()))
             .collect();
         self.entities.extend(entities);
         self.facts.extend(facts);
@@ -226,6 +230,7 @@ impl Region {
         self.access.extend(access);
         self.ways.extend(ways);
         self.zones.extend(zones);
+        self.damaged.extend(damaged);
         // A gate that is a ship takes who arrives into its first room. With none, it takes it in
         // all the same: it has crossed, and is nowhere else.
         let at = self.room(catalog, traveller, gate).unwrap_or(gate);

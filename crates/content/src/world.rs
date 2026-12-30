@@ -244,7 +244,9 @@ fn zones(
         // A danger goes with what it does, and only with it.
         // Only the rocks of a field that does harm crush.
         let crushes = entry.crush.is_none() || (harms && entry.rock > 0);
-        if wrong || !crushes || harms != entry.effect.is_some() {
+        // Only what does harm wears.
+        let wears = entry.damage == 0 || harms;
+        if wrong || !crushes || !wears || harms != entry.effect.is_some() {
             return Err(ContentError::Zone(entry.around.clone()));
         }
         laid.entry(centre).or_default().push(Zone {
@@ -255,6 +257,7 @@ fn zones(
             effect_id: effect.transpose()?,
             eased_by: eased_by.transpose()?,
             rock: entry.rock,
+            damage: entry.damage,
             crush_id: crush.transpose()?,
             starts: GameTime::from_seconds(seconds(entry.starts)?),
             lasts: entry.lasts.map(seconds).transpose()?,
