@@ -98,14 +98,23 @@ fn catalog() -> Catalog {
         row.values.insert(id(4), fifteen);
         row
     };
+    // The root of a type of its own.
+    let mut silent = profile(5);
+    silent.name = "silent".into();
+    silent.values.remove(&id(4));
     Catalog::new(Rows {
         properties: (1..=3).map(property).chain([counted]).collect(),
         types: vec![
             kind(1, &[1, 2, 3, 4]),
             kind(2, &[1, 2, 4]),
             kind(3, &[2, 4]),
+            ProfileType {
+                id: id(5),
+                name: "silent".into(),
+                ..kind(1, &[1, 2, 3, 4])
+            },
         ],
-        profiles: (1..=3).map(profile).chain([numbed]).collect(),
+        profiles: (1..=3).map(profile).chain([numbed, silent]).collect(),
         links: links.collect(),
         rules: Some(Rules {
             bar: Rules::default_bar(),
@@ -217,6 +226,34 @@ fn adds_up_a_crowd_once_as_naming_every_source_does() {
         "the world is too quiet to prove anything: {pushed}"
     );
     assert!(scaled > 0, "no place scaled any push");
+}
+
+#[test]
+fn pushes_in_full_in_a_place_whose_number_was_never_written() {
+    let catalog = catalog();
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let mut born = |profile| {
+        region
+            .create(&catalog, None, id(profile), GameTime::START)
+            .expect("a known profile")
+    };
+    let (room, one, other) = (born(5), born(1), born(1));
+    for person in [one, other] {
+        region.set_location(person, Some(room)).expect("a place");
+        let own = OwnValue {
+            base: Some(points(50)),
+            value: points(50),
+        };
+        region.values.insert((person, id(1)), own);
+    }
+    let row = region.entity(one).expect("born");
+
+    let pushes = region
+        .pushes(&catalog, row.id, id(2))
+        .expect("a sound region");
+
+    assert!(!pushes.is_empty());
+    assert!(pushes.iter().all(|push| push.place == 1_000), "{pushes:?}");
 }
 
 #[test]

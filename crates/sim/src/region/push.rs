@@ -319,7 +319,12 @@ impl<'a> Reading<'a> {
         let (Some(property), Some(place)) = (link.place_property_id, entity.located_in_id) else {
             return Ok(ONE);
         };
-        if !self.has(place, property)? {
+        if !self.has(place, property)?
+            || self
+                .region
+                .resolve(self.catalog, place, property)?
+                .unwritten()
+        {
             return Ok(ONE);
         }
         // A number, so its weight is how many times its reference it is.
