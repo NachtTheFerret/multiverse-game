@@ -107,7 +107,7 @@ impl Region {
                 Some(clear_of) => self.bodies(catalog, id, clear_of)?,
                 None => Vec::new(),
             };
-            let down = mode.lowers_shields && !self.keeps_shield(catalog, id)?;
+            let down = mode.lowers_shields && self.drops_shield(catalog, id)?;
             cruises.push(Cruise {
                 down,
                 motion,
@@ -243,6 +243,25 @@ impl Region {
             left.push((self.position(body, departs)?, radius));
             reached.push((self.position(body, arrives)?, radius));
         }
+        // With its shield down in the mode, it leaves early enough to have it up on the way in.
+        let lead = match (cruise.down, travel.raise) {
+            (true, raise) if raise > 0 => {
+                let metres = u128::from(travel.normal.speed) * u128::from(raise) / 3_600;
+                u64::try_from(metres).unwrap_or(u64::MAX)
+            }
+            _ => 0,
+        };
+        // An end inside such a zone is one more thing to be that far from.
+        if lead > 0 {
+            for (end, at, keep_off) in [(from, departs, &mut left), (toward, arrives, &mut reached)]
+            {
+                for (centre, [_, outer]) in self.crossable(&travel.met, &cruise.met, (at, lead))? {
+                    if distance(end, centre) < outer.saturating_sub(lead) {
+                        keep_off.push((centre, outer.saturating_add(outer / 100)));
+                    }
+                }
+            }
+        }
         let out = clear([from, toward], &left);
         let into = clear([toward, from], &reached);
         if out.saturating_add(into) >= length {
@@ -270,14 +289,6 @@ impl Region {
         ];
         let mut best = self.chain(travel.captain, &round, departs)?;
         // Or out of cruise on the way, across what the ordinary way takes and cruise does not.
-        // With its shield down in the mode, it leaves early enough to have it up on the way in.
-        let lead = match (cruise.down, travel.raise) {
-            (true, raise) if raise > 0 => {
-                let metres = u128::from(travel.normal.speed) * u128::from(raise) / 3_600;
-                u64::try_from(metres).unwrap_or(u64::MAX)
-            }
-            _ => 0,
-        };
         let discs = self.crossable(&travel.met, &cruise.met, (departs, lead))?;
         let across = stretches([first, last], &discs);
         if across.is_empty() {

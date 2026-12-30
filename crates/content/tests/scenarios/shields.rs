@@ -342,7 +342,11 @@ fn counts_the_longer_time_a_slowing_zone_holds_it() {
 
 // The same shower, across the way of a ship that can cruise, where shields are down.
 fn cruising(ship: &str, accepted: u8) -> Played {
-    let text = WORLD
+    Played::new(&cruising_text(ship, accepted))
+}
+
+fn cruising_text(ship: &str, accepted: u8) -> String {
+    WORLD
         .replace(
             "speed = \"speed\"\nprotection",
             &format!("speed = \"speed\"\naccepted_risk = {accepted}\nmodes = [{{ speed = \"cruise\", lowers_shields = true }}]\nprotection"),
@@ -360,8 +364,7 @@ fn cruising(ship: &str, accepted: u8) -> Played {
             "location = \"port\"",
             "location = \"port\"\ngoing = \"far\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }\n[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }",
         )
-        .replace("around = \"sun\"\nouter", "around = \"cloud\"\nouter");
-    Played::new(&text)
+        .replace("around = \"sun\"\nouter", "around = \"cloud\"\nouter")
 }
 
 // The kilometres from its destination at which a ship is last at cruise speed.
@@ -399,4 +402,47 @@ fn takes_on_the_hull_the_shocks_that_come_while_the_shield_is_down() {
 
     assert!(lowered.worn().0 > 0);
     assert_eq!(kept.worn().0, 0);
+}
+
+#[test]
+fn leaves_cruise_early_enough_when_bound_for_a_place_among_the_rocks() {
+    // The far place keeps cruise two hundred thousand kilometres off: the edge of the rocks.
+    let bound = |ship: &str| {
+        let text = cruising_text(ship, 5)
+            .replace(
+                "name = \"any\"\nproperties = []",
+                "name = \"any\"\nproperties = [\"cruise\"]",
+            )
+            .replace(
+                "lowers_shields = true",
+                "lowers_shields = true, clear_of = \"cruise\"",
+            )
+            .replacen(
+                "name = \"far\"\n",
+                "name = \"far\"\nvalues = { cruise = 200000 }\n",
+                1,
+            );
+        drops_out(&Played::new(&text))
+    };
+
+    let at_once = bound("shield = { base = 1000 }");
+    let slow = bound("shield = { base = 1000 }, raise = { base = 36000 }");
+
+    assert!(
+        (10_000..=13_000).contains(&(slow - at_once)),
+        "{at_once} {slow}"
+    );
+}
+
+#[test]
+fn drops_out_of_cruise_to_cross_as_ordered_with_its_shield_up() {
+    let text = cruising_text("shield = { base = 1000 }", 5)
+        .replace("going = \"far\"", "going = \"far\"\ncross = true");
+    let mut played = Played::new(&text);
+
+    played.days(30);
+
+    let (hull, shield, _) = played.worn();
+    assert_eq!(hull, 0);
+    assert!(shield > 0);
 }

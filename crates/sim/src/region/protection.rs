@@ -65,14 +65,15 @@ impl Region {
         Ok(most.saturating_sub(damage.spent(recharge, at)))
     }
 
-    // Whether its shield stays up in the modes that lower shields.
-    pub(super) fn keeps_shield(
+    // Whether it has a shield that the modes lowering shields do lower.
+    pub(super) fn drops_shield(
         &self,
         catalog: &Catalog,
         id: Id<Entity>,
     ) -> Result<bool, EntityError> {
-        let kept = protection(catalog).kept_property_id;
-        Ok(self.thousandths(catalog, id, kept)? > 0)
+        let protection = protection(catalog);
+        let most = self.thousandths(catalog, id, protection.shield_property_id)?;
+        Ok(most > 0 && self.thousandths(catalog, id, protection.kept_property_id)? == 0)
     }
 
     // The seconds its shield takes to come up.
