@@ -43,7 +43,7 @@ pub enum CatalogError {
         table: &'static str,
     },
     /// A profile writes a room that is no place, or that holds rooms itself.
-    #[error("a room of profile `{0}` must be a place, with no room of its own")]
+    #[error("a room of profile `{0}` must be a place, named once, with no room of its own")]
     Room(String),
     /// The parents of a profile lead back to it.
     #[error("profile `{0}` is its own ancestor")]
@@ -340,7 +340,11 @@ impl Catalog {
             return Err(CatalogError::Rules("the tag of a place is a tag"));
         }
         for profile in self.profiles.values() {
+            let mut names = BTreeSet::new();
             for room in &profile.rooms {
+                if !names.insert(&room.name) {
+                    return Err(CatalogError::Room(profile.name.clone()));
+                }
                 let mut lineage = self.lineage(room.profile_id).peekable();
                 if lineage.peek().is_none() {
                     return Err(CatalogError::Unknown {

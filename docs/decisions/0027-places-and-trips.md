@@ -13,7 +13,7 @@ place one is in: who is around, how much is caught from them, and what the place
 The record covers the whole step; its parts arrive one by one (issue 158). Nesting and contact
 come first.
 
-- A place is an entity; places nest through where each one is. A vehicle is a place too.
+- A place is an entity; places nest through where each one is. A vehicle holds places (see below).
 - Contacts are those at the same place, the smallest one. A link between contacts may name a
   number of that place which multiplies its push, so each type of place says how much people
   influence each other there, link by link.
@@ -29,7 +29,7 @@ come first.
 flowchart TB
   subgraph places["Places are nested entities"]
     system["System"] --> planet["Planet (orbits)"] --> city["City"] --> district["District"] --> room["Building, room"]
-    system --> ship["Ship: a vehicle is a place"]
+    system --> ship["Ship: holds places"]
     system --> station["Station: orbits or stays"]
   end
   access["Access of each way and place: open, closed or reserved"] --> leave{"On leaving: may it pass?"}

@@ -276,3 +276,17 @@ fn says_what_a_new_catalogue_would_take_from_under_the_galaxy() {
 
     assert_eq!(problems.len(), 3, "{problems:?}");
 }
+
+#[test]
+fn joins_the_rooms_of_a_ship_of_another_system() {
+    let ship = "\n[[profile]]\nname = \"liner\"\ntype = \"any\"\nparent = \"place\"\n\
+                rooms = [{ name = \"deck\", profile = \"place\" }, { name = \"bay\", profile = \"place\" }]\n\
+                [[entity]]\nname = \"queen\"\nprofile = \"liner\"\nlocation = \"far dock\"\n\
+                [[way]]\nbetween = [\"queen / deck\", \"queen / bay\"]\nseconds = 60\n";
+    let (file, catalog) = read(&format!("{GALAXY}{ship}"));
+    let mut world = World::new(1);
+
+    populate_world(&file, &catalog, &mut world).expect("a sound galaxy");
+
+    assert_eq!(find(&world, "queen / deck").0, find(&world, "far dock").0);
+}

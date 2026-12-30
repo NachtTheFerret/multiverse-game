@@ -64,7 +64,11 @@ impl Region {
         if is_place(place)? || is_place(id)? {
             return Ok(place);
         }
-        for inside in self.entities.values() {
+        // The rooms are born right after their holder, in the order of the model: what was
+        // there before it and has been put inside since comes after them.
+        let after = self.entities.range(place..);
+        let before = self.entities.range(..place);
+        for (_, inside) in after.chain(before) {
             if inside.located_in_id == Some(place)
                 && inside.ended_at.is_none()
                 && is_place(inside.id)?

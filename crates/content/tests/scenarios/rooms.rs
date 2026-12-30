@@ -6,7 +6,7 @@ use content::{ContentError, parse};
 use sim::catalog::Catalog;
 use sim::id::{Id, RegionId};
 use sim::region::entity::Entity;
-use sim::region::{EntityError, Region};
+use sim::region::{Access, EntityError, Region};
 use sim::time::GameTime;
 use sim::world::World;
 
@@ -149,4 +149,36 @@ fn takes_for_a_room_only_a_place_that_holds_none() {
 
         assert!(refused.is_err(), "{to}");
     }
+}
+
+#[test]
+fn does_not_set_out_for_what_has_no_room_nor_for_a_shut_one() {
+    let walker = "[[profile]]\nname = \"walker\"\ntype = \"any\"\nparent = \"thing\"\nvalues = { speed = { base = 5 } }\n[[entity]]\nname = \"mate\"\nprofile = \"walker\"\nlocation = \"dock\"\n[[entity]]\nname = \"drone\"\nprofile = \"thing\"\nlocation = \"dock\"\n";
+    let (catalog, mut world) = born(&format!("{SHIPS}{walker}")).expect("sound ships");
+    let region = world.region_mut(RegionId::default());
+    let [mate, drone, tug, cockpit] =
+        ["mate", "drone", "tug", "tug / cockpit"].map(|name| find(region, name));
+    let now = GameTime::default();
+
+    let refused = region.set_out(&catalog, mate, drone, now);
+    assert_eq!(refused, Err(EntityError::NotAPlace(drone)));
+    region
+        .set_access(cockpit, Some(Access::Closed))
+        .expect("a known room");
+    let shut = region.set_out(&catalog, mate, tug, now);
+    assert_eq!(shut, Err(EntityError::Shut(cockpit)));
+}
+
+#[test]
+fn refuses_two_rooms_of_one_name_and_an_entity_named_like_a_room() {
+    let twice = SHIPS.replace("name = \"hold\", profile", "name = \"cockpit\", profile");
+    let file = parse(&twice).expect("well written");
+    assert!(compile(&file, &mut IdBook::default()).is_err());
+
+    let taken = SHIPS.replace("name = \"captain\"", "name = \"tug / cockpit\"");
+    let refused = born(&taken).map(|_| ());
+    assert!(
+        matches!(refused, Err(ContentError::RoomName(_))),
+        "{refused:?}"
+    );
 }

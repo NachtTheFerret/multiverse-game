@@ -53,6 +53,10 @@ pub(crate) fn place(
         if !written.insert(entry.name.as_str()) {
             return Err(ContentError::TwiceEntity(entry.name.clone()));
         }
+        // That mark is how a room is named.
+        if entry.name.contains(" / ") {
+            return Err(ContentError::RoomName(entry.name.clone()));
+        }
         if ids.contains_key(&entry.name) {
             continue;
         }
