@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::danger::draw;
 use super::motion::Phases;
 use super::path::{Leg, distance};
 use super::route::{Route, Stage, Travel};
@@ -12,6 +13,7 @@ use crate::catalog::records::Profile;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
+use crate::world::Hazard;
 
 // No trip is aimed past this many seconds, some thirty million years.
 pub(super) const LONGEST: u64 = 1 << 50;
@@ -46,6 +48,9 @@ pub struct Trip {
     /// The stages of a trip that changes mode on the way; its legs and phases are in them then.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<Stage>,
+    /// What the way it takes risks, drawn once it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hazard: Option<Hazard>,
 }
 
 impl Trip {
@@ -253,8 +258,10 @@ impl Region {
         if let Some(shut) = self.barred(catalog, id, from_id, to, trip.is_none(), !back)? {
             return Err(EntityError::Shut(shut));
         }
-        let from = self.position(id, now)?;
         let way = way.unwrap_or_default();
+        // A full way has it wait for its turn: it leaves then.
+        let (departs, taken) = way.turn(now);
+        let from = self.position(id, departs)?;
         let space = way.seconds.is_none() && way.metres.is_none();
         let mut legs = Vec::new();
         let mut phases = None;
@@ -267,14 +274,14 @@ impl Region {
                 seconds
             }
             (None, None) => {
-                let travel = self.travel(catalog, id, cross, now)?;
-                let (seconds, planned) = self.lasting(&travel, from, to, now)?;
-                let arrives = now.after(seconds);
+                let travel = self.travel(catalog, id, cross, departs)?;
+                let (seconds, planned) = self.lasting(&travel, from, to, departs)?;
+                let arrives = departs.after(seconds);
                 let route = match planned {
                     Some(route) => Some(route),
                     None => {
                         let toward = self.position(to, arrives)?;
-                        self.route(&travel, [from, toward], [now, arrives])?
+                        self.route(&travel, [from, toward], [departs, arrives])?
                     }
                 };
                 stages = route.ok_or(EntityError::NoWay(id))?.stages;
@@ -286,20 +293,26 @@ impl Region {
                 seconds
             }
         };
-        let arrives = now.after(lasting.min(LONGEST));
+        let arrives = departs.after(lasting.min(LONGEST));
         let trip = Trip {
             from_id,
             space,
             back,
             to_id: to,
-            departs: now,
+            departs,
             arrives,
             from,
             toward: self.position(to, arrives)?,
             legs,
             phases,
             stages,
+            hazard: way.hazard,
         };
+        if let (Some(from), Some(taken)) = (from_id, taken)
+            && let Some(way) = self.way_mut(from, to)
+        {
+            way.taken = Some(taken);
+        }
         self.orbits.remove(&id);
         self.entity_mut(id)?.located_in_id = None;
         self.trips.insert(id, trip);
@@ -411,18 +424,25 @@ impl Region {
         &mut self,
         catalog: &Catalog,
         now: GameTime,
+        seed: u64,
     ) -> Result<(), EntityError> {
         let due = self.trips.iter().filter(|(_, trip)| trip.arrives <= now);
         let mut due: Vec<_> = due.map(|(&id, trip)| (trip.arrives, id)).collect();
         due.sort_unstable();
         for (_, id) in due {
-            self.arrive(catalog, id)?;
+            self.arrive(catalog, id, now, seed)?;
         }
         Ok(())
     }
 
     // Shut since it left, the door keeps it waiting: the next beat tries again.
-    fn arrive(&mut self, catalog: &Catalog, id: Id<Entity>) -> Result<(), EntityError> {
+    fn arrive(
+        &mut self,
+        catalog: &Catalog,
+        id: Id<Entity>,
+        now: GameTime,
+        seed: u64,
+    ) -> Result<(), EntityError> {
         let Some(trip) = self.trips.get(&id).cloned() else {
             return Ok(());
         };
@@ -439,6 +459,16 @@ impl Region {
             catalog.rules().and_then(|rules| rules.trip_acts.arrived),
             id,
         );
+        // What the way did to it and to all aboard, drawn once for the trip.
+        if let Some(hazard) = trip.hazard
+            && catalog.effect(hazard.effect_id).is_some()
+            && draw([seed, id.bits(), 0, 0, trip.departs.seconds()]) % 100
+                < u64::from(hazard.chance)
+        {
+            for aboard in self.aboard(id) {
+                self.add_effect(catalog, aboard, hazard.effect_id, now)?;
+            }
+        }
         Ok(())
     }
 

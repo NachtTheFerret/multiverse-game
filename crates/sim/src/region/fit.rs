@@ -58,6 +58,21 @@ impl Region {
                 problems.insert(format!("effect {name} is still on {}", entity_name(entity)));
             }
         }
+        // What a way or a trip on it risks is put later: it must stay too.
+        let ways = self.ways.iter().filter_map(|(ends, way)| {
+            let hazard = way.hazard?;
+            Some((hazard.effect_id, entity_name(ends.0)))
+        });
+        let trips = self.trips.iter().filter_map(|(&id, trip)| {
+            let hazard = trip.hazard?;
+            Some((hazard.effect_id, entity_name(id)))
+        });
+        for (effect, by) in ways.chain(trips) {
+            if after.effect(effect).is_none() {
+                let name = before.effect(effect).map_or("?", |row| row.name.as_str());
+                problems.insert(format!("effect {name} is still risked from {by}"));
+            }
+        }
         for &(entity, tag) in self.tags.keys() {
             if after.tag(tag).is_none() {
                 let name = before.tag(tag).map_or("?", |row| row.name.as_str());

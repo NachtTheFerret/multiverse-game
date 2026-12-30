@@ -256,6 +256,30 @@ fn homes<'a>(
     Ok(homes)
 }
 
+// How many at a time a passage or a way lets in, and what it risks.
+pub(crate) fn crossing(
+    catalog: &Catalog,
+    by: &str,
+    (at_once, interval, chance, effect): (Option<u32>, Option<u64>, u8, &Option<String>),
+) -> Result<(Option<Flow>, Option<Hazard>), ContentError> {
+    let wrong = |what: &str| ContentError::Galaxy(format!("`{by}`: {what}"));
+    let flow = match (at_once, interval) {
+        (Some(at_once), Some(every)) => Some(Flow { at_once, every }),
+        (None, None) => None,
+        _ => return Err(wrong("`at_once` goes with `interval`")),
+    };
+    let hazard = match effect {
+        Some(name) if (1..=100).contains(&chance) => {
+            let found = catalog.effects().find(|row| &row.name == name);
+            let effect_id = found.ok_or_else(|| unknown(by, "effect", name))?.id;
+            Some(Hazard { chance, effect_id })
+        }
+        None if chance == 0 => None,
+        _ => return Err(wrong("a `chance` from 1 to 100 goes with an `effect`")),
+    };
+    Ok((flow, hazard))
+}
+
 fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage, ContentError> {
     let too_large = || ContentError::TooLarge(by.to_owned());
     let wrong = |what: &str| ContentError::Galaxy(format!("`{by}`: {what}"));
@@ -271,23 +295,8 @@ fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage,
             })
         })
         .transpose()?;
-    let flow = match (entry.at_once, entry.interval) {
-        (Some(at_once), Some(every)) => Some(Flow { at_once, every }),
-        (None, None) => None,
-        _ => return Err(wrong("`at_once` goes with `interval`")),
-    };
-    let hazard = match &entry.effect {
-        Some(name) if (1..=100).contains(&entry.chance) => {
-            let found = catalog.effects().find(|row| &row.name == name);
-            let effect_id = found.ok_or_else(|| unknown(by, "effect", name))?.id;
-            Some(Hazard {
-                chance: entry.chance,
-                effect_id,
-            })
-        }
-        None if entry.chance == 0 => None,
-        _ => return Err(wrong("a `chance` from 1 to 100 goes with an `effect`")),
-    };
+    let written = (entry.at_once, entry.interval, entry.chance, &entry.effect);
+    let (flow, hazard) = crossing(catalog, by, written)?;
     if let (Some(least), Some(most)) = (entry.smallest, entry.largest)
         && least > most
     {

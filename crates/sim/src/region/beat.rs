@@ -20,7 +20,7 @@ impl Region {
         // What the day gone by did to those under way, before those due leave the zones.
         self.endanger(catalog, now, seed)?;
         // Whoever is due has arrived: they meet those there from this day on.
-        self.arrive_until(catalog, now)?;
+        self.arrive_until(catalog, now, seed)?;
         // Effects end first: one that is over weighs nothing on this day.
         self.end_effects(now);
         self.forget(catalog, now);

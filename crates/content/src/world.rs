@@ -11,6 +11,7 @@ use sim::value::Value;
 
 use crate::ContentError;
 use crate::files::{AccessEntry, EntityEntry, File, OrbitEntry, WayEntry, ZoneEntry};
+use crate::galaxy::crossing;
 
 /// Adds to the region the entities it does not hold yet, by name, and returns how many.
 /// Those it holds are left as they are. On a refusal the region does not change.
@@ -187,10 +188,15 @@ fn ways(
         if draft.way(one, other).is_some() {
             continue;
         }
+        let written = (entry.at_once, entry.interval, entry.chance, &entry.effect);
+        let (flow, hazard) = crossing(catalog, &by, written)?;
         let way = Way {
+            flow,
+            hazard,
             metres: entry.metres,
             seconds: entry.seconds,
             access: access(catalog, &by, entry.access, entry.pass_tag.as_deref())?,
+            ..Way::default()
         };
         draft
             .set_way(one, other, Some(way))

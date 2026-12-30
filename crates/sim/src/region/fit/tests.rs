@@ -1,4 +1,5 @@
-use crate::region::Part;
+use crate::region::{Part, Way};
+use crate::world::Hazard;
 use std::collections::BTreeSet;
 
 use super::*;
@@ -207,4 +208,48 @@ fn refuses_to_take_away_a_property_that_parts_are_spread_on() {
     let problems = region.unfit(&before, &catalog(bare));
 
     assert_eq!(problems, ["property calm still has a value on ann"]);
+}
+
+#[test]
+fn refuses_to_take_away_the_effect_a_way_still_risks() {
+    let before = catalog(rows());
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let [one, other] = ["ann", "shed"].map(|name| {
+        region
+            .create(&before, Some(name.to_owned()), id(3), GameTime::START)
+            .expect("a known profile")
+    });
+    let way = Way {
+        hazard: Some(Hazard {
+            chance: 5,
+            effect_id: id(1),
+        }),
+        ..Way::default()
+    };
+    region.set_way(one, other, Some(way)).expect("two places");
+    let mut fewer = rows();
+    fewer.effects.clear();
+
+    let problems = region.unfit(&before, &catalog(fewer));
+
+    assert_eq!(problems, ["effect charm is still risked from ann"]);
+}
+
+#[test]
+fn refuses_a_way_that_would_let_no_one_in() {
+    let before = catalog(rows());
+    let mut region = region(&before);
+    let ann = *region.entities.keys().next().expect("born");
+    let other = region
+        .create(&before, None, id(3), GameTime::START)
+        .expect("a known profile");
+
+    for (at_once, every) in [(0, 60), (1, 0), (1, u64::MAX)] {
+        let way = Way {
+            flow: Some(crate::world::Flow { at_once, every }),
+            ..Way::default()
+        };
+        let set = region.set_way(ann, other, Some(way));
+        assert_eq!(set, Err(crate::region::EntityError::NoWay(other)));
+    }
 }
