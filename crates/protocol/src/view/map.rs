@@ -171,7 +171,9 @@ pub fn map_view(world: &World, catalog: &Catalog, system: u32) -> Option<MapView
         .map(|entity| entity.id)
         .collect();
     bodies.extend(zoned.iter().copied());
-    let resting = region.ships_at_rest(catalog).unwrap_or_default();
+    let resting = region
+        .ships_at_rest(catalog)
+        .expect("every entity of a region is one of its own");
     for &ship in &resting {
         let at = region.entity(ship).ok().and_then(|ship| ship.located_in_id);
         if let Some(at) = at
@@ -331,7 +333,7 @@ fn trip_view(
         .filter(minded)
         .map(|&one| headcount(world, one).unwrap_or(1))
         .sum();
-    let points = way(trip);
+    let points = trip.way();
     let length: f64 = points
         .windows(2)
         .map(|pair| between(pair[0].1, pair[1].1).0)
@@ -342,7 +344,7 @@ fn trip_view(
     let path = centre.map_or_else(Vec::new, |centre| {
         points[1..points.len() - 1]
             .iter()
-            .filter_map(|&(after, at)| path_point(region, centre, at, trip.departs.after(after)))
+            .filter_map(|&(date, at)| path_point(region, centre, at, date))
             .collect()
     });
     let here = centre.and_then(|centre| {
@@ -373,26 +375,6 @@ fn trip_view(
             })
             .collect(),
     })
-}
-
-// Every point of a way, each with the seconds after departure it is reached.
-fn way(trip: &Trip) -> Vec<(u64, Position)> {
-    let whole = trip
-        .arrives
-        .seconds()
-        .saturating_sub(trip.departs.seconds());
-    let mut points = vec![(0, trip.from)];
-    if trip.stages.is_empty() {
-        points.extend(trip.legs.iter().map(|leg| (leg.after, leg.at)));
-    }
-    for stage in &trip.stages {
-        points.push((stage.after, stage.from));
-        let legs = stage.legs.iter();
-        points.extend(legs.map(|leg| (stage.after + leg.after, leg.at)));
-        points.push((stage.after + stage.seconds, stage.toward));
-    }
-    points.push((whole, trip.toward));
-    points
 }
 
 // The nearest body both ends turn around, or are.

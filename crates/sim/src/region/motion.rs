@@ -134,6 +134,21 @@ impl Phases {
         along.unwrap_or(u64::MAX)
     }
 
+    // When it is as far as full speed would take it in that many seconds.
+    pub(crate) fn seconds_at(&self, cruise: u64) -> u64 {
+        let target = cruise.saturating_mul(1_000);
+        let (mut low, mut high) = (0, self.moving);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if self.at_full_speed(middle) < target {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        low
+    }
+
     /// The seconds the same way would take at full speed.
     pub(crate) fn cruise(&self) -> u64 {
         self.cruise

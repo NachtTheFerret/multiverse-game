@@ -48,6 +48,28 @@ pub struct Trip {
 }
 
 impl Trip {
+    /// Every point its way goes through, its ends included, each with when it is there.
+    pub fn way(&self) -> Vec<(GameTime, Position)> {
+        // The legs are written at full speed, so pushing and braking move their dates.
+        let when = |leg: &Leg, phases: Option<Phases>| {
+            phases.map_or(leg.after, |phases| phases.seconds_at(leg.after))
+        };
+        let mut points = vec![(self.departs, self.from)];
+        if self.stages.is_empty() {
+            let legs = self.legs.iter();
+            points.extend(legs.map(|leg| (self.departs.after(when(leg, self.phases)), leg.at)));
+        }
+        for stage in &self.stages {
+            let start = self.departs.after(stage.after);
+            points.push((start, stage.from));
+            let legs = stage.legs.iter();
+            points.extend(legs.map(|leg| (start.after(when(leg, stage.phases)), leg.at)));
+            points.push((start.after(stage.seconds), stage.toward));
+        }
+        points.push((self.arrives, self.toward));
+        points
+    }
+
     pub(super) fn position(&self, at: GameTime) -> Position {
         let gone = at.seconds().saturating_sub(self.departs.seconds());
         let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
