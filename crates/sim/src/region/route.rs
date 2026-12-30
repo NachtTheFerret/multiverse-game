@@ -418,27 +418,23 @@ fn way_out([from, toward]: [Position; 2], centre: Position, radius: u64) -> u64 
     u64::try_from(out).expect("within the way")
 }
 
-// The parts of the straight line that lie in one of those discs, each from where it enters to
-// where it leaves, a little wide so that both are outside; none for a disc an end is in.
-fn stretches([from, toward]: [Position; 2], discs: &[(Position, u64)]) -> Vec<[u64; 2]> {
-    let length = distance(from, toward);
+// The parts of the straight line that lie in one of those zones, a disc or a ring, each from
+// where it enters to where it leaves, a little wide so that both are outside.
+fn stretches(ends: [Position; 2], zones: &[(Position, [u64; 2])]) -> Vec<[u64; 2]> {
     let mut found = Vec::new();
-    for &(centre, radius) in discs {
-        // A hundredth wider.
-        let radius = radius.saturating_add(radius / 100);
-        if distance(from, centre) <= radius || distance(toward, centre) <= radius {
+    for &(centre, [inner, outer]) in zones {
+        // A hundredth wider on either side.
+        let wide = chord(ends, centre, outer.saturating_add(outer / 100));
+        let Some([enters, leaves]) = wide else {
             continue;
+        };
+        match chord(ends, centre, inner - inner / 100) {
+            // The hole of a ring is no part of it.
+            Some([out, back]) => found.extend([[enters, out], [back, leaves]]),
+            None => found.push([enters, leaves]),
         }
-        let nearest = nearest([from, toward], centre);
-        if distance(nearest, centre) >= radius {
-            continue;
-        }
-        // Out of the disc from its nearest point, both ways.
-        let middle = distance(from, nearest);
-        let enters = middle.saturating_sub(way_out([nearest, from], centre, radius));
-        let leaves = middle.saturating_add(way_out([nearest, toward], centre, radius));
-        found.push([enters, leaves.min(length)]);
     }
+    found.retain(|[enters, leaves]| enters < leaves);
     found.sort_unstable();
     let mut joined: Vec<[u64; 2]> = Vec::new();
     for [enters, leaves] in found {
@@ -448,6 +444,28 @@ fn stretches([from, toward]: [Position; 2], discs: &[(Position, u64)]) -> Vec<[u
         }
     }
     joined
+}
+
+// From how far to how far along the straight line one is in a disc, if it meets it.
+fn chord([from, toward]: [Position; 2], centre: Position, radius: u64) -> Option<[u64; 2]> {
+    let nearest = nearest([from, toward], centre);
+    if distance(nearest, centre) >= radius {
+        return None;
+    }
+    // Out of the disc from its nearest point, both ways, unless an end is in it.
+    let length = distance(from, toward);
+    let middle = distance(from, nearest);
+    let enters = if distance(from, centre) < radius {
+        0
+    } else {
+        middle.saturating_sub(way_out([nearest, from], centre, radius))
+    };
+    let leaves = if distance(toward, centre) < radius {
+        length
+    } else {
+        middle.saturating_add(way_out([nearest, toward], centre, radius))
+    };
+    Some([enters, leaves.min(length)])
 }
 
 #[cfg(test)]

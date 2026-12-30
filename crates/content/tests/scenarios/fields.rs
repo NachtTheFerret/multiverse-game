@@ -222,6 +222,11 @@ fn draws_the_danger_of_a_cruising_ship_as_the_mode_multiplies_it() {
 // The stages of a boat's trip past a field across its way, which it crosses in the ordinary
 // way and not in cruise, at that cruise speed.
 fn stages_past_a_field(cruise: u64) -> usize {
+    stages(cruise, 500_000, "")
+}
+
+// The same with the field centred that far along the way, and that hole in it.
+fn stages(cruise: u64, centred: u64, hole: &str) -> usize {
     let text = WORLD
         .replace("danger = 100", "danger = 2")
         .replace("outer = 10000000", "outer = 100000")
@@ -243,8 +248,10 @@ fn stages_past_a_field(cruise: u64) -> usize {
         )
         .replace(
             "location = \"port\"",
-            "location = \"port\"\ngoing = \"far\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }\n[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 500000, angle = 180 }",
+            "location = \"port\"\ngoing = \"far\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }\n[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = CENTRED, angle = 180 }",
         )
+        .replace("CENTRED", &centred.to_string())
+        .replace("pace = 100", &format!("{hole}pace = 100"))
         .replace("around = \"sun\"\nouter", "around = \"cloud\"\nouter");
     let file = parse(&text).expect("the test content reads");
     let catalog = compile(&file, &mut IdBook::default()).expect("a sound catalogue");
@@ -265,4 +272,16 @@ fn leaves_cruise_to_cross_a_field_when_that_is_the_quickest() {
         (stages_past_a_field(1_100), stages_past_a_field(100_000)),
         (3, 1)
     );
+}
+
+#[test]
+fn cruises_to_or_from_a_field_an_end_is_in() {
+    // Out of cruise inside the field, in it on the other side: two stages each.
+    assert_eq!((stages(1_100, 0, ""), stages(1_100, 1_000_000, "")), (2, 2));
+}
+
+#[test]
+fn cruises_in_the_hole_of_a_belt() {
+    // Cruise, across the near side, cruise in the hole, across the far side, cruise.
+    assert_eq!(stages(1_100, 500_000, "inner = 60000\n"), 5);
 }

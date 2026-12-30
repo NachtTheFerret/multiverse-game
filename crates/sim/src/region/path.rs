@@ -210,7 +210,7 @@ impl Region {
         ordinary: &[Met],
         mode: &[Met],
         at: GameTime,
-    ) -> Result<Vec<(Position, u64)>, EntityError> {
+    ) -> Result<Vec<(Position, [u64; 2])>, EntityError> {
         let barred = |met: &Met| {
             let same = |other: &&Met| other.centre == met.centre && other.zone == met.zone;
             ordinary.iter().filter(same).any(|other| other.blocks)
@@ -218,7 +218,8 @@ impl Region {
         let mut discs = Vec::new();
         for met in mode.iter().filter(|met| met.blocks && !barred(met)) {
             if met.zone.is_there(at) {
-                discs.push((self.middle(met, at)?, met.zone.outer));
+                let bounds = [met.zone.inner, met.zone.outer];
+                discs.push((self.middle(met, at)?, bounds));
             }
         }
         Ok(discs)
