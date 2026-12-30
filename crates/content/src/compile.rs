@@ -276,6 +276,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
                     },
                     clear_of: number(&mode.clear_of)?,
                     danger: mode.danger.unwrap_or(Mode::as_ordinary()),
+                    lowers_shields: mode.lowers_shields,
                 })
             })
             .collect::<Result<_, ContentError>>()?,
@@ -291,6 +292,8 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
                     hull_property_id: number(&it.hull)?,
                     shield_property_id: number(&it.shield)?,
                     recharge_property_id: number(&it.recharge)?,
+                    raise_property_id: number(&it.raise)?,
+                    kept_property_id: number(&it.kept)?,
                 })
             })
             .transpose()?

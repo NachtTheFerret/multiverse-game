@@ -21,6 +21,7 @@ const HOUR: u64 = SECONDS_PER_DAY / HOURS;
 struct Shock {
     effect: Id<Effect>,
     amount: Option<u64>,
+    up: bool,
     rock: bool,
 }
 
@@ -94,6 +95,22 @@ impl Region {
                 if inside == 0 {
                     continue;
                 }
+                // Of those hours, the seconds spent with the shield down, counted the same way.
+                let lowered = trip.filter(|trip| trip.stages.iter().any(|stage| stage.lowered));
+                let mut down = 0;
+                if let Some(trip) = lowered.filter(|_| zone.damage > 0) {
+                    let raise = self.raise_seconds(catalog, ship)?;
+                    let both = hours.iter().zip(flown.iter().zip(middles));
+                    for (&at, (there, middle)) in both {
+                        let there = there.zip(*middle);
+                        if there.is_some_and(|(at, centre)| touches([at, at], centre, zone)) {
+                            let half = HOUR / 2;
+                            let from = GameTime::from_seconds(at.seconds().saturating_sub(half));
+                            let gone = trip.down_within([from, at.after(half)], raise);
+                            down += gone * u64::from(trip.danger(at));
+                        }
+                    }
+                }
                 // The chance of a day, for the hours spent inside.
                 let chance = eased(zone.danger, self.ease(catalog, ship, zone)?);
                 let odds = u64::from(chance) * inside / HOURS;
@@ -121,7 +138,19 @@ impl Region {
                         0 => Some(thousandths),
                         mean => Some(thousandths.saturating_mul(rock) / mean),
                     };
+                    // When in those hours it struck decides whether the shield was up.
+                    let up = down == 0 || {
+                        let other = [
+                            seed,
+                            ship.bits(),
+                            centre.bits(),
+                            rank | 1 << 63,
+                            now.seconds(),
+                        ];
+                        draw(other) % (inside * HOUR) >= down
+                    };
                     harmed.entry(ship).or_default().push(Shock {
+                        up,
                         effect: put,
                         amount,
                         rock: zone.rock > 0,
@@ -134,7 +163,7 @@ impl Region {
         for (ship, shocks) in harmed {
             for shock in shocks {
                 if let Some(amount) = shock.amount
-                    && !self.shock(catalog, ship, amount, now)?
+                    && !self.shock(catalog, ship, amount, shock.up, now)?
                 {
                     continue;
                 }

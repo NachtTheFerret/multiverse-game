@@ -339,3 +339,64 @@ fn counts_the_longer_time_a_slowing_zone_holds_it() {
 
     assert!(arrives_in(shield, 50) > arrives_in(shield, 100) * 101 / 100);
 }
+
+// The same shower, across the way of a ship that can cruise, where shields are down.
+fn cruising(ship: &str, accepted: u8) -> Played {
+    let text = WORLD
+        .replace(
+            "speed = \"speed\"\nprotection",
+            &format!("speed = \"speed\"\naccepted_risk = {accepted}\nmodes = [{{ speed = \"cruise\", lowers_shields = true }}]\nprotection"),
+        )
+        .replace("recharge = \"recharge\" }", "recharge = \"recharge\", raise = \"raise\", kept = \"kept\" }")
+        .replace(
+            "[[profile_type]]\nname = \"any\"",
+            "[[property]]\nname = \"cruise\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1000000\n[[property]]\nname = \"raise\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1000000\n[[property]]\nname = \"kept\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1\nspeed = 1\n[[profile_type]]\nname = \"any\"",
+        )
+        .replace("\"shield\", \"recharge\"]", "\"shield\", \"recharge\", \"cruise\", \"raise\", \"kept\"]")
+        .replace("shield = { base = 15 }", &format!("cruise = {{ base = 2000 }}, {ship}"))
+        .replace("danger = 100", "danger = 60")
+        .replace("outer = 10000000", "outer = 200000")
+        .replace(
+            "location = \"port\"",
+            "location = \"port\"\ngoing = \"far\"\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }\n[[entity]]\nname = \"cloud\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }",
+        )
+        .replace("around = \"sun\"\nouter", "around = \"cloud\"\nouter");
+    Played::new(&text)
+}
+
+// The kilometres from its destination at which a ship is last at cruise speed.
+fn drops_out(played: &Played) -> u64 {
+    let trip = played.region().trip(played.id("boat")).expect("under way");
+    let last = trip.stages.iter().rev().find(|stage| stage.lowered);
+    let last = last.expect("it cruises").toward;
+    let (x, y) = (last.x - trip.toward.x, last.y - trip.toward.y);
+    x.unsigned_abs().max(y.unsigned_abs()) / 1_000
+}
+
+#[test]
+fn leaves_cruise_early_enough_to_raise_its_shield_before_the_rocks() {
+    let at_once = drops_out(&cruising("shield = { base = 1000 }", 5));
+    let slow = drops_out(&cruising(
+        "shield = { base = 1000 }, raise = { base = 36000 }",
+        5,
+    ));
+
+    // Ten hours at a thousand kilometres an hour.
+    assert!(
+        (9_000..=11_000).contains(&(slow - at_once)),
+        "{at_once} {slow}"
+    );
+}
+
+#[test]
+fn takes_on_the_hull_the_shocks_that_come_while_the_shield_is_down() {
+    // It accepts the risk and cruises in, its shield no use there.
+    let mut lowered = cruising("shield = { base = 1000 }", 100);
+    let mut kept = cruising("shield = { base = 1000 }, kept = { base = 1 }", 100);
+
+    lowered.days(30);
+    kept.days(30);
+
+    assert!(lowered.worn().0 > 0);
+    assert_eq!(kept.worn().0, 0);
+}

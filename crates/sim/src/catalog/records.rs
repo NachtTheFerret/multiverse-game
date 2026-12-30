@@ -219,6 +219,12 @@ pub struct Protection {
     pub shield_property_id: Option<Id<Property>>,
     /// The points its shield gets back in a day.
     pub recharge_property_id: Option<Id<Property>>,
+    /// The seconds its shield takes to come up on leaving a mode that lowers it.
+    #[serde(default)]
+    pub raise_property_id: Option<Id<Property>>,
+    /// Above zero, its shield stays up in the modes that lower shields.
+    #[serde(default)]
+    pub kept_property_id: Option<Id<Property>>,
 }
 
 /// The acts noted of those who travel; one left out notes nothing.
@@ -522,6 +528,9 @@ pub struct Mode {
     /// What the danger of zones is multiplied by in it: one is as in the ordinary way.
     #[serde(default = "Mode::as_ordinary")]
     pub danger: u8,
+    /// Whether shields are down in it, but for the ships that keep theirs up.
+    #[serde(default)]
+    pub lowers_shields: bool,
 }
 
 impl Mode {

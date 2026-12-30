@@ -188,7 +188,7 @@ impl Region {
         catalog: &Catalog,
         ship: Id<Entity>,
         cross: bool,
-        times: u8,
+        (times, down): (u8, bool),
         now: GameTime,
     ) -> Result<Vec<Met>, EntityError> {
         let accepted = self.accepted_risk(catalog, ship)?;
@@ -210,7 +210,7 @@ impl Region {
                     .saturating_mul(u64::from(times));
                 let mut feared = risked > u64::from(accepted) * u64::from(PERCENT);
                 // Nor is a zone feared whose shocks, all the way through, the shield is expected to take.
-                if feared && zone.damage > 0 {
+                if feared && zone.damage > 0 && !down {
                     let left = match shield {
                         Some(left) => left,
                         None => *shield.insert(self.shield_left(catalog, ship, now)?),
@@ -246,7 +246,7 @@ impl Region {
         &self,
         ordinary: &[Met],
         mode: &[Met],
-        at: GameTime,
+        (at, lead): (GameTime, u64),
     ) -> Result<Vec<(Position, [u64; 2])>, EntityError> {
         let barred = |met: &Met| {
             let same = |other: &&Met| other.centre == met.centre && other.zone == met.zone;
@@ -255,7 +255,9 @@ impl Region {
         let mut discs = Vec::new();
         for met in mode.iter().filter(|met| met.blocks && !barred(met)) {
             if met.zone.is_there(at) {
-                let bounds = [met.zone.inner, met.zone.outer];
+                let lead = if met.zone.damage > 0 { lead } else { 0 };
+                let inner = met.zone.inner.saturating_sub(lead);
+                let bounds = [inner, met.zone.outer.saturating_add(lead)];
                 discs.push((self.middle(met, at)?, bounds));
             }
         }

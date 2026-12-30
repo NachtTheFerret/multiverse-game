@@ -36,6 +36,9 @@ pub struct Stage {
     /// What the danger of zones is multiplied by in the mode it is gone in.
     #[serde(default = "once", skip_serializing_if = "is_once")]
     pub danger: u8,
+    /// Whether the shield is down in it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lowered: bool,
 }
 
 fn once() -> u8 {
@@ -53,12 +56,14 @@ struct Cruise {
     near: Vec<(Id<Entity>, u64)>,
     // What it multiplies the danger of zones by, and the zones as met in it.
     danger: u8,
+    // Whether this traveller flies it with its shield down.
+    down: bool,
     met: Vec<Met>,
 }
 
 // What is gone in one mode: what it meets in it, how it moves, what it multiplies the danger
 // by, and its two ends.
-type Part<'a> = (&'a [Met], Motion, u8, [Position; 2]);
+type Part<'a> = (&'a [Met], Motion, (u8, bool), [Position; 2]);
 
 /// What a traveller goes through space with, and what it meets there.
 pub(super) struct Travel {
@@ -66,6 +71,8 @@ pub(super) struct Travel {
     pub(super) met: Vec<Met>,
     cruises: Vec<Cruise>,
     captain: Option<Captain>,
+    // The seconds its shield takes to come up.
+    raise: u64,
 }
 
 /// A way gone: one stage, or several chained.
@@ -90,7 +97,7 @@ impl Region {
         now: GameTime,
     ) -> Result<Travel, EntityError> {
         let normal = self.motion(catalog, id)?;
-        let met = self.met(catalog, id, cross, 1, now)?;
+        let met = self.met(catalog, id, cross, (1, false), now)?;
         let mut cruises = Vec::new();
         for mode in catalog.rules().map_or(&[][..], |rules| &rules.modes) {
             let Some(motion) = self.motion_of(catalog, id, mode.speed, mode.handling)? else {
@@ -100,14 +107,16 @@ impl Region {
                 Some(clear_of) => self.bodies(catalog, id, clear_of)?,
                 None => Vec::new(),
             };
+            let down = mode.lowers_shields && !self.keeps_shield(catalog, id)?;
             cruises.push(Cruise {
+                down,
                 motion,
                 near,
                 danger: mode.danger,
                 // A mode as risky as the ordinary way meets the same zones.
-                met: match mode.danger {
-                    1 => met.clone(),
-                    times => self.met(catalog, id, cross, times, now)?,
+                met: match (mode.danger, down) {
+                    (1, false) => met.clone(),
+                    (times, down) => self.met(catalog, id, cross, (times, down), now)?,
                 },
             });
         }
@@ -116,6 +125,7 @@ impl Region {
             met,
             cruises,
             captain: self.captain(catalog, id, now)?,
+            raise: self.raise_seconds(catalog, id)?,
         })
     }
 
@@ -251,8 +261,8 @@ impl Region {
             }
         }
         let met = [&cruise.met[..], &walls].concat();
-        let ordinary = |ends| (&travel.met[..], travel.normal, 1, ends);
-        let cruising = |ends| (&met[..], cruise.motion, cruise.danger, ends);
+        let ordinary = |ends| (&travel.met[..], travel.normal, (1, false), ends);
+        let cruising = |ends| (&met[..], cruise.motion, (cruise.danger, cruise.down), ends);
         let round = [
             ordinary([from, first]),
             cruising([first, last]),
@@ -260,7 +270,15 @@ impl Region {
         ];
         let mut best = self.chain(travel.captain, &round, departs)?;
         // Or out of cruise on the way, across what the ordinary way takes and cruise does not.
-        let discs = self.crossable(&travel.met, &cruise.met, departs)?;
+        // With its shield down in the mode, it leaves early enough to have it up on the way in.
+        let lead = match (cruise.down, travel.raise) {
+            (true, raise) if raise > 0 => {
+                let metres = u128::from(travel.normal.speed) * u128::from(raise) / 3_600;
+                u64::try_from(metres).unwrap_or(u64::MAX)
+            }
+            _ => 0,
+        };
+        let discs = self.crossable(&travel.met, &cruise.met, (departs, lead))?;
         let across = stretches([first, last], &discs);
         if across.is_empty() {
             return Ok(best);
@@ -299,7 +317,7 @@ impl Region {
             seconds: 0,
             stages: Vec::new(),
         };
-        for &(met, motion, danger, ends) in parts {
+        for &(met, motion, (danger, down), ends) in parts {
             if ends[0] == ends[1] {
                 continue;
             }
@@ -309,6 +327,7 @@ impl Region {
             };
             stage.after = route.seconds;
             stage.danger = danger;
+            stage.lowered = down;
             route.seconds = route.seconds.saturating_add(stage.seconds);
             route.stages.push(stage);
         }
@@ -341,6 +360,7 @@ impl Region {
             legs,
             phases,
             danger: 1,
+            lowered: false,
         }))
     }
 }
