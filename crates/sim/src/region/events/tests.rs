@@ -1,6 +1,6 @@
 use super::*;
 use crate::catalog::Rows;
-use crate::catalog::records::{Profile, ProfileType};
+use crate::catalog::records::{Carrier, Effect, Modifier, Profile, ProfileType, Property};
 use crate::id::RegionId;
 use crate::region::entity::Fact;
 
@@ -242,4 +242,147 @@ fn raises_a_risk_as_a_value_falls_when_it_ends_below_where_it_starts() {
 
     assert_eq!([20, 0, -50, -100].map(falling), [0, 0, 5_000, 10_000]);
     assert_eq!(share(5_000, 5_000), 2_500);
+}
+
+// An act whose effect writes on its actor, then asks for what the actor does not have.
+fn failing_halfway(lasting: Vec<Modifier>) -> (Catalog, Region) {
+    let tag = |counter, name: &str| crate::catalog::records::Tag {
+        id: id(counter),
+        name: name.to_owned(),
+    };
+    let effect = |counter, modifiers, actions| Effect {
+        id: id(counter),
+        name: format!("effect {counter}"),
+        exclusive_family: None,
+        strength: 0,
+        duration: None,
+        tag_mode: Default::default(),
+        tags: Default::default(),
+        modifiers,
+        actions,
+        reach: Default::default(),
+    };
+    let does = |deed| Action {
+        on: Target::Actor,
+        with_tag: None,
+        deed,
+        wears: None,
+    };
+    let actions = vec![
+        does(Deed::AddTag { tag: id(2) }),
+        does(Deed::PutEffect { effect: id(2) }),
+        does(Deed::AddProfile {
+            profile: id(3),
+            degree: 100,
+        }),
+        does(Deed::Change {
+            property: id(1),
+            amount: Value::from_thousandths(1_000),
+            lasting: false,
+        }),
+    ];
+    let profile = |counter, trigger_id: Option<Id<Trigger>>, effects: &[u64]| Profile {
+        rooms: Vec::new(),
+        aims: false,
+        kept: false,
+        id: id(counter),
+        name: format!("profile {counter}"),
+        type_id: id(1),
+        family_id: None,
+        parent_id: (counter != 1).then(|| id(1)),
+        values: Default::default(),
+        tags: Vec::new(),
+        effects: effects.iter().map(|&one| id(one)).collect(),
+        trigger_id,
+    };
+    let mut boil = trigger(10_000);
+    boil.conditions.push(Condition {
+        share: None,
+        on: Target::Actor,
+        test: Test::Lacks { tag: id(1) },
+    });
+    let catalog = Catalog::new(Rows {
+        properties: vec![Property {
+            id: id(1),
+            name: "anger".to_owned(),
+            kind: PropertyKind::Number,
+            carried_by: Carrier::Mind,
+            default_min: Value::ZERO,
+            default_max: Value::from_thousandths(10_000),
+            default_speed: Value::ZERO,
+            reference: Value::from_thousandths(1_000),
+            pacing: Default::default(),
+            splits_groups: false,
+        }],
+        tags: vec![tag(1, "calm"), tag(2, "marked")],
+        types: vec![ProfileType {
+            id: id(1),
+            name: "any".to_owned(),
+            properties: Default::default(),
+        }],
+        effects: vec![
+            effect(1, lasting, actions),
+            effect(2, Vec::new(), Vec::new()),
+        ],
+        profiles: vec![
+            profile(1, None, &[]),
+            profile(2, Some(id(1)), &[1]),
+            profile(3, None, &[]),
+        ],
+        triggers: vec![boil],
+        ..Rows::default()
+    })
+    .expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    region
+        .create(&catalog, None, id(1), GameTime::START)
+        .expect("a known profile");
+    (catalog, region)
+}
+
+#[test]
+fn leaves_nothing_of_an_effect_that_fails_halfway() {
+    check_nothing_is_left(Vec::new());
+}
+
+#[test]
+fn takes_back_the_lasting_part_of_an_effect_that_fails_halfway() {
+    check_nothing_is_left(vec![Modifier::Add {
+        property: id(1),
+        amount: Value::from_thousandths(1_000),
+    }]);
+}
+
+fn check_nothing_is_left(lasting: Vec<Modifier>) {
+    let (catalog, mut region) = failing_halfway(lasting);
+    region
+        .watch(&catalog, GameTime::START, 1)
+        .expect("a sound region");
+    let before = format!(
+        "{:?}",
+        (
+            &region.tags,
+            &region.effects,
+            &region.profiles,
+            &region.values,
+            &region.causes
+        )
+    );
+
+    region
+        .happen(&catalog, GameTime::START)
+        .expect("a sound region");
+
+    let after = format!(
+        "{:?}",
+        (
+            &region.tags,
+            &region.effects,
+            &region.profiles,
+            &region.values,
+            &region.causes
+        )
+    );
+    assert_eq!(after, before);
+    assert_eq!(region.facts.len(), 1);
 }
