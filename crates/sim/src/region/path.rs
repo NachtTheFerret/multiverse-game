@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::orbit::offset;
 use super::trip::LONGEST;
 use super::zone::Zone;
 use super::{EntityError, Position, Region};
@@ -54,6 +55,50 @@ pub(super) struct Met {
     blocks: bool,
     // Where the middle is, when nothing moves it: read once.
     fixed: Option<Position>,
+    // Where it keeps to; none when a trip carries it.
+    span: Option<Span>,
+}
+
+// Where a zone stays for ever, its width counted: never farther from `base` than `outer`, nor
+// nearer than `inner` as long as it turns slowly enough, `turn` being its quickest.
+#[derive(Clone, Copy)]
+struct Span {
+    base: Position,
+    inner: u64,
+    outer: u64,
+    turn: Option<u64>,
+}
+
+impl Met {
+    // Whether it may ever come over the triangle those three points make, when no piece of
+    // the path takes longer than `piece`.
+    fn may_touch(&self, points: [Position; 3], piece: u64) -> bool {
+        // Metres of roundings.
+        const SLACK: u64 = 8;
+        let Some(span) = self.span else {
+            return true;
+        };
+        // Outside: the box around the triangle is past its reach.
+        let reach = i128::from(span.outer.saturating_add(SLACK));
+        let near = |base: i64, along: [i64; 3]| {
+            let low = along.into_iter().min().unwrap_or(0);
+            let high = along.into_iter().max().unwrap_or(0);
+            i128::from(low) - reach <= i128::from(base)
+                && i128::from(base) <= i128::from(high) + reach
+        };
+        if !(near(span.base.x, points.map(|p| p.x)) && near(span.base.y, points.map(|p| p.y))) {
+            return false;
+        }
+        // Inside: it turns all around. Between two looks it cuts across its circle, hardly at
+        // all while a piece does not outlast the looks it is given.
+        let looked = span
+            .turn
+            .is_none_or(|turn| piece / (MOST_LOOKS / LOOKS_A_TURN) <= turn);
+        let cut = (span.inner / 1_000).saturating_add(SLACK);
+        let farthest = points.map(|point| distance(point, span.base));
+        let farthest = farthest.into_iter().max().unwrap_or(0);
+        !(looked && farthest < span.inner.saturating_sub(cut))
+    }
 }
 
 pub(super) struct Path {
@@ -104,6 +149,7 @@ impl Region {
                 }
                 met.push(Met {
                     fixed: self.fixed(centre)?,
+                    span: self.span(centre, zone.outer)?,
                     centre,
                     zone,
                     pace,
@@ -129,6 +175,7 @@ impl Region {
         };
         Ok(Met {
             fixed: self.fixed(centre)?,
+            span: self.span(centre, radius)?,
             centre,
             zone,
             pace: 0,
@@ -147,6 +194,37 @@ impl Region {
             next = self.anchor(self.entity(current)?);
         }
         Ok(Some(self.position(id, GameTime::START)?))
+    }
+
+    // What stands still on the way to its middle places it, and each turn lets it stray by its
+    // radius: the widest one, less the others, keeps it off the base.
+    fn span(&self, id: Id<Entity>, width: u64) -> Result<Option<Span>, EntityError> {
+        let mut base = Position::default();
+        let (mut strays, mut widest) = (0_u64, 0_u64);
+        let mut next = Some(id);
+        while let Some(current) = next {
+            if self.trips.contains_key(&current) {
+                return Ok(None);
+            }
+            if let Some(orbit) = self.orbits.get(&current) {
+                if orbit.period == 0 {
+                    let offset = offset(orbit, GameTime::START);
+                    base.x = base.x.saturating_add(offset.x);
+                    base.y = base.y.saturating_add(offset.y);
+                } else {
+                    strays = strays.saturating_add(orbit.radius);
+                    widest = widest.max(orbit.radius);
+                }
+            }
+            next = self.anchor(self.entity(current)?);
+        }
+        let others = strays.saturating_sub(widest);
+        Ok(Some(Span {
+            base,
+            inner: widest.saturating_sub(others).saturating_sub(width),
+            outer: strays.saturating_add(width),
+            turn: self.fastest_turn(id)?,
+        }))
     }
 
     fn middle(&self, met: &Met, at: GameTime) -> Result<Position, EntityError> {
@@ -261,6 +339,20 @@ impl Region {
         Ok(true)
     }
 
+    // No piece of that curve takes longer, in seconds, however slowed.
+    fn longest_piece(met: &[Met], [from, control, toward]: [Position; 3], speed: u64) -> u64 {
+        let pace = met
+            .iter()
+            .map(|met| met.pace)
+            .filter(|&pace| pace > 0)
+            .min();
+        let pace = u128::from(pace.unwrap_or(PERCENT).min(PERCENT));
+        let longest = distance(from, control).max(distance(control, toward));
+        let metres = u128::from(longest) * 2 / PIECES.unsigned_abs() + 2;
+        let seconds = metres * 3_600 * u128::from(PERCENT) / (pace * u128::from(speed.max(1)));
+        u64::try_from(seconds).unwrap_or(u64::MAX)
+    }
+
     // Follows one curve piece by piece. None when something lets no one through it.
     fn walk(
         &self,
@@ -271,6 +363,13 @@ impl Region {
         now: GameTime,
     ) -> Result<Option<Path>, EntityError> {
         let control = control(from, toward, lean);
+        // What never comes near this curve changes nothing of it: left out, at every piece.
+        let area = [from, control, toward];
+        let piece = Self::longest_piece(met, area, speed);
+        let met: Vec<&Met> = met
+            .iter()
+            .filter(|met| met.may_touch(area, piece))
+            .collect();
         let mut legs = Vec::new();
         // Metres, a slowed one counting for more.
         let mut work = 0_u128;
@@ -278,7 +377,7 @@ impl Region {
         let mut last = from;
         // What it is in when it leaves lets it out, until it is out.
         let mut caught = Vec::with_capacity(met.len());
-        for met in met {
+        for met in &met {
             let centre = self.middle(met, now)?;
             caught.push(met.zone.is_there(now) && touches([from, from], centre, &met.zone));
         }
@@ -302,7 +401,7 @@ impl Region {
                     ends: [last, next],
                     dates: [now.after(seconds), now.after(flown(pace).1)],
                 };
-                for (at, met) in met.iter().enumerate() {
+                for (at, &met) in met.iter().enumerate() {
                     let Some(crossing) = self.crossing(met, &piece)? else {
                         still[at] = false;
                         continue;

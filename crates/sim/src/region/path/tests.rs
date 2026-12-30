@@ -46,6 +46,7 @@ fn looks_often_enough_to_see_a_moon_that_turns_fast() {
         pace: 0,
         blocks: true,
         fixed: None,
+        span: None,
     };
     let waiting = Position { x: 0, y: 1_000 };
     let piece = Piece {
@@ -108,6 +109,7 @@ fn a_ship_caught_in_a_still_zone_does_not_leave_through_its_middle() {
         pace: 0,
         blocks: true,
         fixed: Some(Position::default()),
+        span: None,
     };
     let ends = [Position { x: -900, y: 0 }, Position { x: 1_000_000, y: 0 }];
 
@@ -116,4 +118,26 @@ fn a_ship_caught_in_a_still_zone_does_not_leave_through_its_middle() {
     let path = path.expect("a known star").expect("a way round");
     let straight = distance(ends[0], ends[1]);
     assert!(path.seconds > straight, "it goes out another way");
+}
+
+#[test]
+fn leaves_out_only_what_can_never_come_over_the_way() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let (star, planet) = (born(&mut region), born(&mut region));
+    let orbit = Orbit {
+        centre_id: star,
+        radius: 1_000_000,
+        period: 1_000_000,
+        phase: 0,
+    };
+    region.set_orbit(planet, Some(orbit)).expect("in orbit");
+    let met = region.wall(planet, 1_000).expect("a wall");
+    let at = |x| [Position { x, y: 0 }; 3];
+
+    // Inside its ring, across it, and past it.
+    let touched = [100_000, 1_000_000, 2_000_000].map(|x| met.may_touch(at(x), 1));
+
+    assert_eq!(touched, [false, true, false]);
+    // A piece longer than many of its turns may cut across the ring.
+    assert!(met.may_touch(at(100_000), u64::MAX));
 }
