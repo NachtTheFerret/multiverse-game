@@ -282,8 +282,8 @@ impl World {
     }
 
     // Lets in, each at the date of its turn, those whose turn has come by `now`. One who can no
-    // longer enter, or would wait too long, leaves the line for another way, or stays. Nothing
-    // of one traveller stops the world.
+    // longer enter, or has waited longer than it accepts, leaves the line for a means, or stays.
+    // Nothing of one traveller stops the world.
     pub(super) fn serve(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
         self.drop_gone();
         let entrances: Vec<_> = self.queues.keys().copied().collect();
@@ -317,14 +317,53 @@ impl World {
                     continue;
                 }
             }
+            for traveller in self.worn_out(catalog, (from, to), now) {
+                gave_up.push((from.region, traveller, to));
+            }
         }
+        // It joins no line again: what it accepts to wait covers the whole of its wait.
         for (region, traveller, to) in gave_up {
+            let soonest = self.means.keys().filter_map(|name| {
+                let quote = self.quote_means(catalog, region, traveller, name, to);
+                quote.ok().map(|(_, lasting)| (lasting, name))
+            });
+            let Some(name) = soonest.min().map(|(_, name)| name.clone()) else {
+                continue;
+            };
             // With no other way, it stays where it is.
-            if self.travel(catalog, region, traveller, to).is_err() {
+            if self.cross(catalog, region, traveller, &name, to).is_err() {
                 continue;
             }
         }
         Ok(())
+    }
+
+    // Takes out of a line those behind the first who have waited as long as they accept.
+    fn worn_out(
+        &mut self,
+        catalog: &Catalog,
+        (from, to): (Gate, Gate),
+        now: GameTime,
+    ) -> Vec<Id<Entity>> {
+        let Some(line) = self.queues.get(&(from, to)) else {
+            return Vec::new();
+        };
+        let worn: Vec<_> = line
+            .waiting
+            .iter()
+            .skip(1)
+            .filter(|waiting| {
+                let waited = now.seconds().saturating_sub(waiting.joined.seconds());
+                self.ready(from.region, waiting.traveller)
+                    .and_then(|(here, _)| self.patience(catalog, here, waiting.traveller))
+                    .is_ok_and(|most| most.is_some_and(|most| waited > most))
+            })
+            .map(|waiting| waiting.traveller)
+            .collect();
+        if let Some(line) = self.queues.get_mut(&(from, to)) {
+            line.waiting.retain(|w| !worn.contains(&w.traveller));
+        }
+        worn
     }
 
     // Notes on the lines of a passage that it is not what it was.

@@ -184,7 +184,8 @@ flowchart TB
   a traveller are numbers that content names; a world gives a usual patience, or none.
 - A known reopening is one the schedule of the passage gives; a shut access has none.
 - Who joins first is first, and the patience covers the whole wait from then. Who has gone from
-  its gate has lost its place.
+  its gate has lost its place. Who is past its patience, wherever it stands in line, leaves it
+  for a means of crossing or stays where it is; it joins no line again by itself.
 - Lines move once a day and at each order. A traveller that cannot be let through leaves its line;
   the world goes on. A turn is never dated before the last change of its passage.
 - What cannot be taken is left out before leaving. What a traveller knows is read in one place,
