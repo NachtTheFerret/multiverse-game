@@ -75,7 +75,9 @@ impl Trip {
     pub(super) fn danger(&self, at: GameTime) -> u8 {
         let gone = at.seconds().saturating_sub(self.departs.seconds());
         let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
-        started.map_or(1, |stage| stage.danger)
+        // Once arrived, it flies no more: waiting is as in the ordinary way.
+        let under = started.filter(|stage| gone < stage.after.saturating_add(stage.seconds));
+        under.map_or(1, |stage| stage.danger)
     }
 
     pub(super) fn position(&self, at: GameTime) -> Position {

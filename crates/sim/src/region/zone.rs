@@ -46,11 +46,11 @@ fn is_zero(rock: &u32) -> bool {
 
 impl Zone {
     // How many times a day spent in it a ship of that size may be struck: once, and once more
-    // for each time it is as large as the rocks of the field.
-    pub(super) fn strikes(&self, size: u64) -> u64 {
+    // for each time it is as large as the rocks of the field, up to the most.
+    pub(super) fn strikes(&self, size: u64, most: u64) -> u64 {
         match u64::from(self.rock) {
             0 => 1,
-            rock => 1 + size / rock,
+            rock => (1 + size / rock).min(most.max(1)),
         }
     }
 

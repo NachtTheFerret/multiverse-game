@@ -187,3 +187,34 @@ fn arrives(danger_in_cruise: u8) -> u64 {
 fn goes_round_in_a_mode_what_it_crosses_when_the_mode_does_not_multiply_the_risk() {
     assert!(arrives(2) > arrives(1));
 }
+
+// Whether a boat crossing a slight danger in cruise was struck by the end of the first day.
+fn struck_in_cruise(danger_in_cruise: u8) -> bool {
+    let text = WORLD
+        .replace("rock = 2\ncrush = \"wreck\"\n", "")
+        .replace("danger = 100", "danger = 1")
+        .replace(
+            "docking =",
+            &format!("modes = [{{ speed = \"cruise\", danger = {danger_in_cruise} }}]\ndocking ="),
+        )
+        .replace(
+            "properties = [\"speed\", \"bulk\"]",
+            "properties = [\"speed\", \"bulk\", \"cruise\"]",
+        )
+        .replace("speed = { base = 1000 }", "speed = { base = 1000 }, cruise = { base = 2000 }")
+        .replace(
+            "[[profile_type]]\nname = \"any\"",
+            "[[property]]\nname = \"cruise\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1000000\n[[profile_type]]\nname = \"any\"",
+        )
+        .replace(
+            "location = \"port\"",
+            "location = \"port\"\ngoing = \"far\"\ncross = true\n[[entity]]\nname = \"far\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 1000000, angle = 180 }",
+        );
+    after_a_day(&text).0 > 0
+}
+
+#[test]
+fn draws_the_danger_of_a_cruising_ship_as_the_mode_multiplies_it() {
+    // A chance in a hundred, and a hundred times that in cruise.
+    assert_eq!((struck_in_cruise(1), struck_in_cruise(100)), (false, true));
+}

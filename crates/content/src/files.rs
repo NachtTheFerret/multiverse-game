@@ -697,6 +697,9 @@ pub struct RulesEntry {
     /// Days over which what a group does is told as one fact.
     #[serde(default = "Rules::default_tally_days")]
     pub tally_days: u16,
+    /// The most times a day a field of rocks may strike one ship.
+    #[serde(default = "Rules::default_most_strikes")]
+    pub most_strikes: u16,
     /// The most packets the members of a group who hold an effect are kept in.
     #[serde(default = "Rules::default_effect_packets")]
     pub effect_packets: u16,

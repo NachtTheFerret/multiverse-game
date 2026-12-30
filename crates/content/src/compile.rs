@@ -352,6 +352,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
         author_days: entry.author_days,
         fact_years: entry.fact_years,
         tally_days: entry.tally_days,
+        most_strikes: entry.most_strikes,
         effect_packets: entry.effect_packets,
         sorting_days: entry.sorting_days,
         split_share: entry.split_share,

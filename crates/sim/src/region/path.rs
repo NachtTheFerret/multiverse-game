@@ -172,6 +172,7 @@ impl Region {
     ) -> Result<Vec<Met>, EntityError> {
         let accepted = self.accepted_risk(catalog, ship)?;
         let size = self.size(catalog, ship)?;
+        let most = most_strikes(catalog);
         let mut met = Vec::new();
         for (&centre, zones) in &self.zones {
             for &zone in zones {
@@ -182,7 +183,7 @@ impl Region {
                 // What lets no one through does so whatever the ship.
                 let pace = if zone.pace == 0 { 0 } else { PERCENT - slowed };
                 let risked = u64::from(eased(zone.danger, ease))
-                    .saturating_mul(zone.strikes(size))
+                    .saturating_mul(zone.strikes(size, most))
                     .saturating_mul(u64::from(times));
                 let blocks =
                     pace == 0 || (!cross && risked > u64::from(accepted) * u64::from(PERCENT));
@@ -534,6 +535,12 @@ impl Region {
         }
         Ok(Some(Path { seconds, legs }))
     }
+}
+
+pub(super) fn most_strikes(catalog: &Catalog) -> u64 {
+    catalog
+        .rules()
+        .map_or(1, |rules| u64::from(rules.most_strikes))
 }
 
 // What is left of a chance once eased, in ten-thousandths: a chance in percent and what is left

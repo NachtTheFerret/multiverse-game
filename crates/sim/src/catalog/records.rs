@@ -596,6 +596,9 @@ pub struct Rules {
     /// Days over which what a group does is told as one fact.
     #[serde(default = "Rules::default_tally_days")]
     pub tally_days: u16,
+    /// The most times a day a field of rocks may strike one ship, however large.
+    #[serde(default = "Rules::default_most_strikes")]
+    pub most_strikes: u16,
     /// The most packets the members of a group who hold an effect are kept in.
     #[serde(default = "Rules::default_effect_packets")]
     pub effect_packets: u16,
@@ -674,6 +677,11 @@ impl Rules {
     /// The stretch of one fact of a group when the content says nothing.
     pub const fn default_tally_days() -> u16 {
         30
+    }
+
+    /// The most strikes of a day when the content says nothing: one an hour.
+    pub const fn default_most_strikes() -> u16 {
+        24
     }
 
     /// The most packets of an effect when the content says nothing.

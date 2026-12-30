@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
-use super::path::{eased, touches};
+use super::path::{eased, most_strikes, touches};
 use super::{EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::Effect;
@@ -71,7 +71,8 @@ impl Region {
                 let there = trip.is_none_or(|trip| at >= trip.departs);
                 flown.push(there.then(|| self.position(ship, at)).transpose()?);
             }
-            let size = self.size(catalog, ship)?;
+            // Read only for a ship that meets a field.
+            let mut size = None;
             for (centre, rank, zone, effect, middles) in &zones {
                 let both = hours.iter().zip(flown.iter().zip(middles));
                 // The hours spent inside, each counting for what its mode multiplies by.
@@ -89,7 +90,12 @@ impl Region {
                 // The chance of a day, for the hours spent inside.
                 let chance = eased(zone.danger, self.ease(catalog, ship, zone)?);
                 let odds = u64::from(chance) * inside / HOURS;
-                for strike in 0..zone.strikes(size) {
+                let size = match size {
+                    _ if zone.rock == 0 => 0,
+                    Some(size) => size,
+                    None => *size.insert(self.size(catalog, ship)?),
+                };
+                for strike in 0..zone.strikes(size, most_strikes(catalog)) {
                     // Each strike of a day draws its own: the first as a zone that is no field.
                     let rank = *rank as u64 | strike << 32;
                     let name = [seed, ship.bits(), centre.bits(), rank, now.seconds()];

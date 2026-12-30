@@ -106,14 +106,14 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 
 `danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
-too. A ship goes round a zone whose danger is past
+too. A ship goes round a zone whose danger, times its strikes in a field and what the mode multiplies it by, is past
 `accepted_risk` (in `[rules]`, 5 by default; `risk` there names a number of the ship that replaces
 it for that ship), unless its entry says `cross = true`.
 
 `rock` makes the zone a field of rocks of that mean size, counted as the docking size of ships is:
 a ship is struck once a day, and once more for each time it is as large as the rocks, each strike
 drawing a rock of up to twice the mean. A rock larger than the ship puts `crush` instead of
-`effect`. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
+`effect`. `most_strikes` in `[rules]` (24 by default) is the most strikes of a day. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
 
 `ways = { margin, margin_per_size, bulge, skew, side, sweep }` in `[rules]` makes each captain draw their own way,
 a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no

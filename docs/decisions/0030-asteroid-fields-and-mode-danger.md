@@ -26,4 +26,4 @@ twice is still one. A captain weighs a zone's danger times its strikes and the m
 
 - Nothing changes for a zone without `rock`.
 - A field costs no more to travel than any zone.
-- Leaving cruise to cross a field follows (#238); pushing small rocks aside is a later step.
+- Leaving cruise to cross a field follows (#238); pushing small rocks aside is a later step (#247).
