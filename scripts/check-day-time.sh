@@ -18,6 +18,11 @@ best() {
 
 before=$(best "$base" target/base)
 after=$(best . target)
+# Without both times there is nothing to compare: what the lab prints has changed.
+if [[ -z $before || -z $after ]]; then
+  echo "no time read from \`lab day\`" >&2
+  exit 1
+fi
 echo "a day: base ${before} ms, branch ${after} ms, limit +${limit_percent} %"
 if ((after * 100 > before * (100 + limit_percent))); then
   echo "the day got slower than the limit allows" >&2
