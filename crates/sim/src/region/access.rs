@@ -1,6 +1,7 @@
 //! Who may pass: every place and every way is open, closed or reserved to a tag. A closed
 //! place lets no one in nor out.
 
+use crate::time::LONGEST;
 use serde::{Deserialize, Serialize};
 
 use super::{EffectiveTag, EntityError, Region};
@@ -8,7 +9,6 @@ use crate::catalog::Catalog;
 use crate::catalog::records::Tag;
 use crate::id::Id;
 use crate::region::entity::Entity;
-use crate::region::trip::LONGEST;
 use crate::world::{Flow, Hazard};
 
 /// What shuts a place or a way. What is open has none.

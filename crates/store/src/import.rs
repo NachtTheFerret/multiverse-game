@@ -276,7 +276,7 @@ async fn replace(connection: &mut PgConnection, rows: &Rows) -> Result<(), Store
     // Last, as the properties must be there.
     for kind in &rows.types {
         for &property in &kind.properties {
-            sqlx::query("INSERT INTO profile_type_property VALUES ($1, $2)")
+            sqlx::query("INSERT INTO profile_type_property (type_id, property_id) VALUES ($1, $2)")
                 .bind(stored(kind.id))
                 .bind(stored(property))
                 .execute(&mut *connection)
@@ -401,7 +401,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.properties {
-        sqlx::query("INSERT INTO property VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
+        sqlx::query("INSERT INTO property (id, name, kind, carried_by, default_min, default_max, default_speed, reference, pacing, splits_groups) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(word(&row.kind))
@@ -423,7 +423,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.triggers {
-        sqlx::query("INSERT INTO trigger VALUES ($1, $2, $3, $4, $5)")
+        sqlx::query("INSERT INTO trigger (id, name, conditions, chance, cooldown) VALUES ($1, $2, $3, $4, $5)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(Json(&row.conditions))
@@ -434,7 +434,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.effects {
-        sqlx::query("INSERT INTO effect VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
+        sqlx::query("INSERT INTO effect (id, name, exclusive_family, strength, duration, tag_mode, modifiers, actions, reach) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(&row.exclusive_family)
@@ -448,7 +448,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .execute(&mut *connection)
             .await?;
         for &tag in &row.tags {
-            sqlx::query("INSERT INTO effect_tag VALUES ($1, $2)")
+            sqlx::query("INSERT INTO effect_tag (effect_id, tag_id) VALUES ($1, $2)")
                 .bind(stored(row.id))
                 .bind(stored(tag))
                 .execute(&mut *connection)
@@ -456,7 +456,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
         }
     }
     for row in &rows.links {
-        sqlx::query("INSERT INTO link VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)")
+        sqlx::query("INSERT INTO link (id, name, intensity_property_id, sensitivity_property_id, changed_property_id, coefficient, scope, replaces_copy, wear, response, place_property_id, here) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(stored(row.intensity_property_id))
@@ -479,7 +479,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.profiles {
-        sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
+        sqlx::query("INSERT INTO profile (id, name, type_id, family_id, parent_id, values, trigger_id, aims, kept, rooms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(stored(row.type_id))
@@ -496,14 +496,14 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
     // After every profile, so that each one exists.
     for row in &rows.profiles {
         for &effect in &row.effects {
-            sqlx::query("INSERT INTO profile_effect VALUES ($1, $2)")
+            sqlx::query("INSERT INTO profile_effect (profile_id, effect_id) VALUES ($1, $2)")
                 .bind(stored(row.id))
                 .bind(stored(effect))
                 .execute(&mut *connection)
                 .await?;
         }
         for tag in &row.tags {
-            sqlx::query("INSERT INTO profile_tag VALUES ($1, $2, $3, $4)")
+            sqlx::query("INSERT INTO profile_tag (profile_id, tag_id, gesture, visibility) VALUES ($1, $2, $3, $4)")
                 .bind(stored(row.id))
                 .bind(stored(tag.tag_id))
                 .bind(word(&tag.gesture))

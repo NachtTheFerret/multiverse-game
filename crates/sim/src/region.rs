@@ -279,7 +279,8 @@ impl Within {
     }
 }
 
-const FULL_DEGREE: u8 = 100;
+// The degree of a profile held in full.
+pub(crate) const FULL_DEGREE: u8 = 100;
 
 impl Region {
     /// An empty region, computed in detail from `now`.

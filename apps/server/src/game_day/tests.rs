@@ -7,7 +7,7 @@ use super::read;
 fn lasts_a_week_for_a_year_when_nothing_is_asked() {
     let day = read(Err(VarError::NotPresent)).expect("a length");
 
-    assert_eq!(day, Duration::from_secs(1_657));
+    assert_eq!(day, Duration::from_secs(1_662));
 }
 
 #[test]

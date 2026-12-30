@@ -36,7 +36,7 @@ change of each value in memory, 400 at most per value. This fits a trial world, 
 
 Days go by on the server, at the pace a browser asks with `set_pace` (`paused`, `fast` a day a
 second, `faster` ten a second, `game` a year a week), or one at a time with `step`. The server
-starts paused. A day of the game pace lasts `GAME_DAY_SECONDS` seconds (1657).
+starts paused. A day of the game pace lasts `GAME_DAY_SECONDS` seconds (1662).
 
 A world at rest is saved after each day; a running one every few seconds, when paused and on
 Ctrl-C. A day that cannot be computed or saved stops time and is answered `day_failed`; one

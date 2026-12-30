@@ -2,10 +2,11 @@
 //! gentlest curve that goes round what lets no one through. Zones are read where they are when
 //! the ship gets there.
 
+use crate::time::LONGEST;
 use serde::{Deserialize, Serialize};
 
 use super::orbit::offset;
-use super::trip::{LONGEST, duration};
+use super::trip::duration;
 use super::way::{Captain, Disc, evenly, way};
 use super::zone::Zone;
 use super::{EntityError, Position, Region};

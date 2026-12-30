@@ -1,5 +1,6 @@
 //! The effects an entity has, which of them count, and what they do to a value.
 
+use super::FULL_DEGREE;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::entity::Entity;
@@ -13,7 +14,6 @@ use crate::id::Id;
 use crate::time::GameTime;
 use crate::value::Value;
 
-const FULL_DEGREE: u8 = 100;
 // Ten thousandths: 100 %.
 const WHOLE: i64 = 10_000;
 /// The share that is all the members of an entity, in millionths.

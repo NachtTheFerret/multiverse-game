@@ -8,6 +8,10 @@ pub const SECONDS_PER_DAY: u64 = 86_400;
 /// that run a number of years.
 pub const SECONDS_PER_YEAR: u64 = SECONDS_PER_DAY * 364;
 
+// No trip, crossing or wait is dated further than this many seconds away, some thirty million
+// years: a date past it has no sense.
+pub(crate) const LONGEST: u64 = 1 << 50;
+
 /// A date of the world, in seconds since its birth.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct GameTime(u64);

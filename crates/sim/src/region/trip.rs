@@ -1,6 +1,7 @@
 //! Trips: what has left a place is nowhere until it arrives. Whatever is aboard comes along,
 //! as it stays where it is inside the traveller.
 
+use crate::time::LONGEST;
 use serde::{Deserialize, Serialize};
 
 use super::danger::draw;
@@ -14,9 +15,6 @@ use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
 use crate::world::Hazard;
-
-// No trip is aimed past this many seconds, some thirty million years.
-pub(super) const LONGEST: u64 = 1 << 50;
 
 /// A trip under way. It is forgotten on arrival. One whose date has passed waits at a door
 /// that was shut on the way.
