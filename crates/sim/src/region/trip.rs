@@ -148,6 +148,7 @@ impl Region {
         }
         let located = entity.located_in_id;
         // Set out for what is no place, one heads for its first room, and its access counts.
+        let asked = to;
         let to = self.room(catalog, id, to)?;
         let trip = self.trips.get(&id).cloned();
         if trip.as_ref().is_some_and(|trip| now < trip.arrives) {
@@ -161,7 +162,9 @@ impl Region {
             None if located == Some(to) => return Err(EntityError::AlreadyThere(id)),
             None => (located, false),
         };
-        if !self.fits(catalog, id, to)? {
+        // What was asked for and the room headed to both say what they take. One that turns
+        // back goes where it already was.
+        if !back && !(self.fits(catalog, id, asked)? && self.fits(catalog, id, to)?) {
             return Err(EntityError::WrongSize(id));
         }
         let way = from_id.and_then(|from| self.way(from, to)).copied();
