@@ -453,6 +453,50 @@ fn crosses_the_void_back_when_its_system_has_no_gate_left() {
 }
 
 #[test]
+fn lands_from_the_void_on_a_place_not_on_what_lies_there() {
+    let mut two = cut_off(JUMPER);
+    let region = two.here.region;
+    let town = born(&mut two.world, &two.catalog, region, BEARER);
+    two.catalog = catalog_with(Rules {
+        place_tag_id: Some(id(PASS)),
+        ..rules()
+    });
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("through the void");
+    let voyage = two.world.voyage(two.ship).expect("in the void");
+
+    assert_eq!(voyage.to.place, town);
+}
+
+#[test]
+fn passes_over_a_gate_whose_passage_would_refuse_it() {
+    let mut two = stranded(PLAIN);
+    let region = two.here.region;
+    let gate = Gate {
+        region,
+        place: born(&mut two.world, &two.catalog, region, PLAIN),
+    };
+    let shut = Passage {
+        access: Some(Access::Closed),
+        ..Passage::default()
+    };
+    // The place the gate was in comes first, but its passage from here is closed.
+    for (one, passage) in [(two.here, shut), (gate, Passage::default())] {
+        let set = two.world.set_passage(one, two.there, Some(passage));
+        set.expect("two systems");
+    }
+
+    two.world
+        .turn_back(&two.catalog, two.ship)
+        .expect("another gate");
+    let voyage = two.world.voyage(two.ship).expect("on the way");
+
+    assert_eq!(voyage.to, gate);
+}
+
+#[test]
 fn stays_at_the_door_when_there_is_no_gate_left_and_it_cannot_move() {
     let mut two = cut_off(PLAIN);
 

@@ -22,19 +22,35 @@ impl World {
         let voyage = self.voyages.get(&traveller);
         let voyage = voyage.ok_or(EntityError::UnknownEntity(traveller))?;
         let (home, at) = (voyage.from.region, voyage.to);
+        // Nor one whose passage from where it waits would refuse it on arrival.
+        let tags = voyage.load.tags(catalog, traveller)?;
+        let by_passage = voyage.means.is_none();
+        let reached = |gate: &Gate| {
+            let passage = self.passage(at, *gate).filter(|_| by_passage);
+            let access = passage.and_then(|passage| passage.access);
+            access.is_none_or(|access| carries(&tags, &access))
+        };
         let gates = self.passages.keys().flat_map(|&(one, other)| [one, other]);
-        let gates = gates.filter(|gate| gate.region == home);
+        let gates = gates.filter(|gate| gate.region == home && reached(gate));
         let gate = self.first_open(catalog, traveller, home, gates.map(|gate| gate.place))?;
         // Without a gate it lands at any place of the system, one that nothing holds.
         let place = match gate {
             Some(_) => None,
             None => {
+                let kind = catalog.rules().and_then(|rules| rules.place_tag_id);
                 let region = self.regions.get(&home);
                 let held = region.into_iter().flat_map(|region| {
                     region
                         .entities()
                         .filter(|entity| entity.located_in_id.is_none())
                         .filter(|entity| region.trip(entity.id).is_none())
+                        // A place, and not someone or something left lying there.
+                        .filter(|entity| {
+                            kind.is_none_or(|kind| {
+                                let tags = region.tags(catalog, entity.id);
+                                tags.is_ok_and(|tags| tags.iter().any(|found| found.tag == kind))
+                            })
+                        })
                         .map(|entity| entity.id)
                 });
                 self.first_open(catalog, traveller, home, held)?
