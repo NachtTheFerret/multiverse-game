@@ -15,6 +15,7 @@ use crate::time::{GameTime, SECONDS_PER_DAY};
 
 mod eject;
 mod ends;
+mod fit;
 mod means;
 mod passage;
 mod queue;

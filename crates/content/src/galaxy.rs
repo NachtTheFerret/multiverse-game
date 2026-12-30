@@ -35,6 +35,9 @@ pub fn populate_world(
     }
     let systems = systems(file)?;
     let homes = homes(file, &systems)?;
+    once(file)?;
+    // What has gone to another system, or is between two, is not born again at home.
+    let living: BTreeSet<String> = draft.names().into_iter().map(str::to_owned).collect();
     let mut changed = 0;
     let regions: BTreeSet<_> = systems
         .values()
@@ -43,8 +46,19 @@ pub fn populate_world(
         .collect();
     for region in regions {
         let here = |name: &str| homes.get(name).copied().unwrap_or_default() == region;
+        let held = draft.region(region).map(|held| {
+            let names = held.all_entities().filter_map(|e| e.name.clone());
+            names.collect::<BTreeSet<_>>()
+        });
+        let gone = |name: &str| {
+            living.contains(name) && !held.as_ref().is_some_and(|held| held.contains(name))
+        };
         let rows = Rows {
-            entity: file.entity.iter().filter(|e| here(&e.name)).collect(),
+            entity: file
+                .entity
+                .iter()
+                .filter(|e| here(&e.name) && !gone(&e.name))
+                .collect(),
             way: file.way.iter().filter(|w| here(&w.between[0])).collect(),
             zone: file.zone.iter().filter(|z| here(&z.around)).collect(),
         };
@@ -152,6 +166,25 @@ pub fn populate_world(
     Ok(changed)
 }
 
+// What names one thing is written once.
+fn once(file: &File) -> Result<(), ContentError> {
+    let mut seen = BTreeSet::new();
+    let means = file.means.iter().map(|means| ("means", means.name.clone()));
+    let ends = file.end.iter().map(|end| ("end", end.place.clone()));
+    let passages = file.passage.iter().map(|passage| {
+        let mut between = passage.between.clone();
+        between.sort();
+        ("passage", between.join(" - "))
+    });
+    for (table, name) in means.chain(ends).chain(passages) {
+        if !seen.insert((table, name.clone())) {
+            let twice = format!("the {table} `{name}` is written twice");
+            return Err(ContentError::Galaxy(twice));
+        }
+    }
+    Ok(())
+}
+
 // The region of each system: the first is the usual one, the others follow as written.
 fn systems(file: &File) -> Result<BTreeMap<&str, RegionId>, ContentError> {
     let mut systems = BTreeMap::new();
@@ -231,6 +264,11 @@ fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage,
         None if entry.chance == 0 => None,
         _ => return Err(wrong("a `chance` from 1 to 100 goes with an `effect`")),
     };
+    if let (Some(least), Some(most)) = (entry.smallest, entry.largest)
+        && least > most
+    {
+        return Err(wrong("`smallest` is past `largest`"));
+    }
     let needs = entry.needs.as_deref();
     let collapses = entry
         .collapses

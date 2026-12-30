@@ -257,3 +257,8 @@ way with its own length or time is gone the ordinary way.
 A passage may ask for a number the traveller must have some of (`needs`): the speed of a mode says
 it has that engine. It is checked with the sizes, before leaving and in the line. Towing and
 ferries for who has none come later.
+
+## Systems in content
+
+Content writes systems, passages, means, transit and gate owners. A system is numbered by its
+place in the list, so new ones go last. Importing adds what is missing and never takes away.

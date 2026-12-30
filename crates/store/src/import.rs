@@ -209,8 +209,7 @@ pub async fn prepare(
     let after = Catalog::new(rows.clone())?;
     let problems: Vec<_> = world
         .into_iter()
-        .flat_map(World::regions)
-        .flat_map(|region| region.unfit(&before, &after))
+        .flat_map(|world| world.unfit(&before, &after))
         .collect();
     if !problems.is_empty() {
         return Err(StoreError::InUse(problems));

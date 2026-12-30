@@ -169,7 +169,9 @@ fn builds_the_systems_and_what_goes_between_them() {
     assert!(end.first.is_some());
     let jump = world.means("jump").expect("a means");
     assert_eq!(jump.seconds, Some(9));
-    assert!(jump.range.is_some() && jump.load.is_some() && jump.through.is_some());
+    let speed = catalog.properties().next().expect("the speed").id;
+    assert_eq!((jump.range, jump.load), (Some(speed), Some(speed)));
+    assert!(jump.through.is_some());
     let transit = world.transit();
     assert!(transit.size.is_some() && transit.patience.is_some());
     assert_eq!(transit.usual_patience, Some(7_200));
@@ -199,6 +201,11 @@ fn changes_nothing_when_something_is_written_wrong() {
         ("effect = \"shaken\"\n", ""),
         ("name = \"Vega\"", "name = \"Sol\""),
         ("owner = \"warden\"", "owner = \"nobody\""),
+        ("largest = 6", "largest = 0"),
+        (
+            "[[means]]",
+            "[[means]]\nname = \"jump\"\nseconds = 1\n[[means]]",
+        ),
     ] {
         let (file, catalog) = read(&GALAXY.replacen(from, to, 1));
         let mut world = World::new(1);
@@ -219,4 +226,50 @@ fn changes_nothing_when_something_is_written_wrong() {
         );
         assert_eq!(world.regions().count(), 0, "{to}");
     }
+}
+
+#[test]
+fn does_not_bear_again_who_has_gone_to_another_system() {
+    let text = GALAXY
+        .replace(
+            "access = \"reserved\"\npass_tag = \"pass\"\nstarts = 1\nlasts = 2\nevery = 3\n",
+            "",
+        )
+        .replace("smallest = 1\nlargest = 6\n", "")
+        .replace("collapses = 7\nchance = 8\neffect = \"shaken\"\n", "");
+    let (file, catalog) = read(&text);
+    let mut world = World::new(1);
+    populate_world(&file, &catalog, &mut world).expect("a sound galaxy");
+    let (sol, ship) = find(&world, "ship");
+    let there = gate(&world, "far dock");
+    world
+        .send(&catalog, sol, ship, there)
+        .expect("an open passage");
+
+    // Between the two, then arrived.
+    for _ in 0..2 {
+        assert_eq!(
+            populate_world(&file, &catalog, &mut world).expect("read again"),
+            0
+        );
+        world.pass_day(&catalog).expect("a sound world");
+    }
+}
+
+#[test]
+fn says_what_a_new_catalogue_would_take_from_under_the_galaxy() {
+    let mut book = IdBook::default();
+    let file = parse(GALAXY).expect("well written");
+    let before = compile(&file, &mut book).expect("a sound catalogue");
+    let mut world = World::new(1);
+    populate_world(&file, &before, &mut world).expect("a sound galaxy");
+    let gone = GALAXY.replace("name = \"pass\"", "name = \"other\"");
+    let gone = gone.replace("pass_tag = \"pass\"", "pass_tag = \"other\"");
+    let gone = gone.replace("first = \"pass\"", "first = \"other\"");
+    let gone = gone.replace("through = \"pass\"", "through = \"other\"");
+    let after = compile(&parse(&gone).expect("well written"), &mut book).expect("sound");
+
+    let problems = world.unfit(&before, &after);
+
+    assert_eq!(problems.len(), 3, "{problems:?}");
 }

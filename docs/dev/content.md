@@ -151,4 +151,5 @@ in the first. Home, location and orbit stay within one system. What a gate is, a
 floating city, is content: its profile and tags.
 
 Importing adds the passages and ends that are not there and leaves the others; the places of the
-systems, the means and `[transit]` are set as written.
+systems, the means and `[transit]` are set as written. Taking a table out of the files leaves what it
+made in the world.
