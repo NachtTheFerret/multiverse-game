@@ -83,6 +83,7 @@ fn catalog() -> Catalog {
             coefficient: points(7),
             scope: Scope::Itself,
             replaces_copy: false,
+            here: false,
             place_property_id: None,
             response: Default::default(),
             wear: None,

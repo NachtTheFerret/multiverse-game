@@ -538,6 +538,9 @@ pub struct LinkEntry {
     /// Whether the pushed entity stops copying this value from where it lives.
     #[serde(default)]
     pub replaces_copy: bool,
+    /// With `contents`: read from where the entity is rather than where it lives.
+    #[serde(default)]
+    pub here: bool,
     /// With `contacts`: the number of the place that says how much of the push is felt there.
     pub place: Option<String>,
     /// `steps` (the default) or `gradual`: how a bar it reads weighs.

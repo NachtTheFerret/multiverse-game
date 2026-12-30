@@ -241,6 +241,7 @@ fn link(entry: &LinkEntry, book: &mut IdBook) -> Result<Link, ContentError> {
         coefficient: points(name, entry.coefficient)?,
         scope: entry.scope,
         replaces_copy: entry.replaces_copy,
+        here: entry.here,
         place_property_id: place,
         response: entry.response,
         id: book.links.give(name),

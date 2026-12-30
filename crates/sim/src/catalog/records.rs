@@ -382,6 +382,9 @@ pub struct Link {
     pub scope: Scope,
     /// Whether the pushed entity then stops copying this value from where it lives.
     pub replaces_copy: bool,
+    /// With `contents`: reads where the pushed entity is, not where it lives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub here: bool,
     /// For a link between contacts: the number of the place they are at that scales the push.
     /// Its reference is felt in full.
     #[serde(default, skip_serializing_if = "Option::is_none")]
