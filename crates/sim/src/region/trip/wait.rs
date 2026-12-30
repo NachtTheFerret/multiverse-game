@@ -15,11 +15,11 @@ use crate::world::{Flow, Transit};
 // What one who waits at a door set out for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(in crate::region) struct Queued {
-    pub(super) from: Id<Entity>,
-    pub(super) to: Id<Entity>,
-    pub(super) cross: bool,
+    pub(in crate::region) from: Id<Entity>,
+    pub(in crate::region) to: Id<Entity>,
+    pub(in crate::region) cross: bool,
     // Past that date it gives up.
-    pub(super) until: Option<GameTime>,
+    pub(in crate::region) until: Option<GameTime>,
 }
 
 impl Region {
@@ -57,25 +57,23 @@ impl Region {
         now: GameTime,
     ) -> Result<Option<GameTime>, EntityError> {
         let key = both(order.from, order.to);
-        let held = self.queued.get(&id);
-        // Ordered again to where it waits to go, it keeps its place.
-        let same = held.is_some_and(|held| (held.from, held.to) == (order.from, order.to));
-        if !same {
-            self.give_up(id);
-        }
         let line = self.lines.get(&key);
-        let ahead = line.map_or(0, |line| {
-            let held = line.waiting.iter().position(|w| w.traveller == id);
-            held.unwrap_or(line.waiting.len())
-        });
+        let place = line.and_then(|line| line.waiting.iter().position(|w| w.traveller == id));
+        let ahead = place.unwrap_or_else(|| line.map_or(0, |line| line.waiting.len()));
         let turn = line::turn(line, flow, now, ahead, Some).expect("a way is never gone for good");
-        if same {
+        // Ordered again to where it waits to go, it keeps its place and takes the new order.
+        let held = self.queued.get_mut(&id).filter(|_| place.is_some());
+        if let Some(held) = held.filter(|held| (held.from, held.to) == (order.from, order.to)) {
+            held.cross = order.cross;
+            self.saved = false;
             return Ok(Some(turn));
         }
+        // Refused, it keeps what it was waiting for.
         let patience = self.patience(catalog, id, &self.transit)?;
         if patience.is_some_and(|most| turn.seconds() - now.seconds() > most) {
             return Err(EntityError::TooLong(id));
         }
+        self.give_up(id);
         let waits = turn > now;
         let line = self.lines.entry(key).or_insert_with(|| Line::new(now));
         if waits {
@@ -99,15 +97,24 @@ impl Region {
     ) -> Result<(), EntityError> {
         let doors: Vec<_> = self.lines.keys().copied().collect();
         for key in doors {
-            let flow = self.ways.get(&key).and_then(|way| way.flow);
+            let Some(way) = self.ways.get(&key) else {
+                // A way taken away takes no one: those who waited for it stay.
+                let line = self.lines.remove(&key);
+                for waiting in line.into_iter().flat_map(|line| line.waiting) {
+                    self.queued.remove(&waiting.traveller);
+                }
+                self.saved = false;
+                continue;
+            };
+            let flow = way.flow;
             while let Some(line) = self.lines.get(&key)
                 && let Some(&Waiting {
                     joined, traveller, ..
                 }) = line.waiting.first()
             {
-                // A way that no longer counts who enters holds nobody back.
+                // A way that no longer counts who enters holds nobody back, from today.
                 let from = joined.max(line.changed);
-                let turn = flow.map_or(Some(from), |flow| {
+                let turn = flow.map_or(Some(now), |flow| {
                     line::turn(Some(line), flow, from, 0, Some)
                 });
                 let slot = turn.expect("a way is never gone for good");

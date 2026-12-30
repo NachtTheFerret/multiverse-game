@@ -64,6 +64,9 @@ impl World {
         for region in self.regions.values_mut() {
             region.set_transit(transit);
         }
+        for voyage in self.voyages.values_mut() {
+            voyage.load.set_transit(transit);
+        }
     }
 
     /// Who waits to go from a gate to another, the next one first.

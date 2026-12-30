@@ -2,7 +2,9 @@ use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{Profile, ProfileType};
 use crate::id::RegionId;
+use crate::photo;
 use crate::region::{Access, Way};
+use crate::world::World;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -164,4 +166,115 @@ fn keeps_its_place_when_ordered_again_to_the_same_end() {
     door.send(second).expect("waits");
 
     assert_eq!(door.send(second), Ok(at(3_600)));
+}
+
+#[test]
+fn stays_when_the_way_it_waits_for_is_taken_away() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+    door.region
+        .set_way(door.home, door.shop, None)
+        .expect("two places");
+
+    door.let_in(3_600);
+
+    assert_eq!(door.place(second), Some(door.home));
+    assert!(door.region.trip(second).is_none());
+    assert!(!door.region.waits_at_a_way(second));
+}
+
+#[test]
+fn joins_again_after_leaving_the_system_while_it_waited() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+
+    let load = door
+        .region
+        .take(&door.catalog, second, door.shop, GameTime::START)
+        .expect("leaves");
+
+    assert!(!load.waits_at_a_way(second));
+    assert!(!door.region.waits_at_a_way(second));
+}
+
+#[test]
+fn keeps_its_place_when_a_new_order_is_refused() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+    let other = door
+        .region
+        .create(&door.catalog, None, id(1), GameTime::START)
+        .expect("a known profile");
+    let way = *door.region.way(door.home, door.shop).expect("there");
+    door.region
+        .set_way(door.home, other, Some(way))
+        .expect("two places");
+    door.region.set_transit(Transit {
+        usual_patience: Some(0),
+        ..Transit::default()
+    });
+    door.region.lines.insert(
+        both(door.home, other),
+        Line {
+            used: 1,
+            ..Line::new(GameTime::START)
+        },
+    );
+
+    let refused = door
+        .region
+        .set_out(&door.catalog, second, other, GameTime::START);
+
+    assert_eq!(refused, Err(EntityError::TooLong(second)));
+    assert!(door.region.waits_at_a_way(second));
+}
+
+#[test]
+fn still_waits_once_saved_and_loaded() {
+    let mut door = door();
+    let (first, second) = (door.first, door.second);
+    door.send(first).expect("at once");
+    door.send(second).expect("waits");
+    let mut world = World::new(1);
+    *world.region_mut(RegionId::default()) = door.region;
+
+    let loaded = photo::load(&photo::take(&world)).expect("its own photo");
+
+    let region = loaded.region(RegionId::default()).expect("saved");
+    assert!(region.waits_at_a_way(second));
+}
+
+#[test]
+fn turns_back_from_a_shut_door_when_its_turn_comes() {
+    let mut door = door();
+    let first = door.first;
+    door.send(first).expect("at once");
+    door.region
+        .set_access(door.shop, Some(Access::Closed))
+        .expect("a place");
+    door.region
+        .arrive_until(&door.catalog, at(3_600), 1)
+        .expect("a sound region");
+    door.region.lines.insert(
+        both(door.home, door.shop),
+        Line {
+            used: 1,
+            ..Line::new(at(3_600))
+        },
+    );
+    let turn = door
+        .region
+        .set_out(&door.catalog, first, door.home, at(3_600));
+    assert_eq!(turn, Ok(at(7_200)));
+
+    door.let_in(7_200);
+
+    let trip = door.region.trip(first).expect("on its way back");
+    assert_eq!((trip.to_id, trip.departs), (door.home, at(7_200)));
 }

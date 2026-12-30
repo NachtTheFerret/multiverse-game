@@ -409,6 +409,21 @@ fn keeps_two_groups_apart_for_any_difference_of_kin() {
 }
 
 #[test]
+fn keeps_a_group_that_waits_at_a_way_apart() {
+    let waits = merged_after(|region, second| {
+        let order = crate::region::trip::Queued {
+            from: id(98),
+            to: id(99),
+            cross: false,
+            until: None,
+        };
+        region.queued.insert(second, order);
+    });
+
+    assert_eq!(waits, 2);
+}
+
+#[test]
 fn keeps_the_larger_group() {
     let catalog = catalog_with(|_| {});
     let (mut region, [first, second]) = two(&catalog, [20, 20]);

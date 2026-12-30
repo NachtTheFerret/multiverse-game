@@ -66,6 +66,15 @@ impl Region {
         self.check_leaves_behind(&aboard, gate)?;
         self.finish_walks(catalog, &aboard)?;
         self.remember_homes(catalog, &aboard)?;
+        // Who leaves while the way stays, or stays while it leaves, gives up its place.
+        let parted = self.queued.iter().filter(|(id, order)| {
+            let way_leaves = aboard.contains(&order.from) && aboard.contains(&order.to);
+            aboard.contains(id) != way_leaves
+        });
+        let leaving: Vec<_> = parted.map(|(&id, _)| id).collect();
+        for id in leaving {
+            self.give_up(id);
+        }
         let gone = |id: &Id<Entity>| aboard.contains(id);
         let mut load = Region::new(self.id, now);
         load.entities = split(&mut self.entities, |id| gone(id));
@@ -93,15 +102,10 @@ impl Region {
         // A way to what has left leads nowhere any more.
         load.ways = split(&mut self.ways, |key| gone(&key.0) && gone(&key.1));
         self.ways.retain(|key, _| !gone(&key.0) && !gone(&key.1));
-        // Who leaves gives up its place in line; who waited for a way that leaves waits there.
+        // The lines of the ways that leave go with them.
+        load.transit = self.transit;
         load.lines = split(&mut self.lines, |key| gone(&key.0) && gone(&key.1));
         self.lines.retain(|key, _| !gone(&key.0) && !gone(&key.1));
-        for line in self.lines.values_mut() {
-            line.waiting.retain(|waiting| !gone(&waiting.traveller));
-        }
-        for line in load.lines.values_mut() {
-            line.waiting.retain(|waiting| gone(&waiting.traveller));
-        }
         load.queued = split(&mut self.queued, |id| gone(id));
         let (left, pending) = std::mem::take(&mut self.pending)
             .into_iter()

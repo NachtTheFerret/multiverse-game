@@ -38,8 +38,8 @@ impl Region {
         };
         let mut kin: BTreeMap<Kin, Vec<Id<Entity>>> = BTreeMap::new();
         for (&id, group) in &self.groups {
-            // On the way, a group is nowhere: it makes one with nothing.
-            if self.trips.contains_key(&id) {
+            // On the way, or waiting to leave, a group makes one with nothing.
+            if self.trips.contains_key(&id) || self.queued.contains_key(&id) {
                 continue;
             }
             // A place that is shut, or a way's end, stays itself.
