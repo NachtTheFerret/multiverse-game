@@ -77,9 +77,13 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
                 x2={trip.end_at.x}
                 y2={trip.end_at.y}
               />
-              <circle className="start" cx={trip.start_at.x} cy={trip.start_at.y} r={6} />
               <circle className="ghost" cx={trip.end_at.x} cy={trip.end_at.y} r={10} />
-              <text className="arrival" x={trip.end_at.x - 40} y={trip.end_at.y + 34}>
+              <text
+                className="arrival"
+                textAnchor="middle"
+                x={trip.end_at.x}
+                y={trip.end_at.y + 34}
+              >
                 {labels.atArrival(trip.to.name)}
               </text>
             </g>
@@ -95,6 +99,16 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
                 {body.name}
               </text>
             </g>
+          ))}
+          {/* Above the bodies: what one leaves from would hide it. */}
+          {trips.map((trip) => (
+            <circle
+              key={trip.traveller.id}
+              className="start"
+              cx={trip.start_at.x}
+              cy={trip.start_at.y}
+              r={6}
+            />
           ))}
           {trips.map((trip) => (
             <g

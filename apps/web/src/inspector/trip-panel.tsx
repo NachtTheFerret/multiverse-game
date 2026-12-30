@@ -25,7 +25,7 @@ export function TripPanel({ trips, onEntity }: Props) {
           </div>
           {trip.aboard.length > 0 && (
             <div className="card">
-              <b>{labels.aboard(trip.people)}</b>
+              <b>{trip.people > 0 ? labels.aboard(trip.people) : labels.aboardThings}</b>
               {trip.aboard.map((one) => (
                 <button type="button" key={one.entity.id} onClick={() => onEntity(one.entity.id)}>
                   {one.entity.name}
@@ -36,7 +36,10 @@ export function TripPanel({ trips, onEntity }: Props) {
           )}
         </section>
       ))}
-      <p className="muted">{labels.mapHint}</p>
+      <div className="card">
+        <span>{labels.mapHint}</span>
+        <small className="muted">{labels.notToScale}</small>
+      </div>
     </aside>
   );
 }

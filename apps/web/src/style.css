@@ -418,6 +418,12 @@ polyline {
 .map .traveller text {
   fill: #6ee7a8;
 }
+.map aside h2 {
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+}
 .map .card {
   border: 1px solid #d0d7de;
   border-radius: 8px;
