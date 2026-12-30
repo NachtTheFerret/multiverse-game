@@ -13,7 +13,7 @@ pub mod records;
 
 use records::{
     Deed, Effect, Gesture, Handling, Link, Modifier, Profile, ProfileFamily, ProfileType, Property,
-    PropertyKind, PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
+    PropertyKind, PropertyRule, Reach, Rules, Scope, Tag, Target, Test, Trigger,
 };
 
 // The farthest a bound of a bar goes, so that sums of values cannot overflow.
@@ -148,6 +148,8 @@ pub struct Catalog {
     changing: BTreeMap<Id<Property>, Vec<Link>>,
     replacing_copy: BTreeSet<Id<Property>>,
     concerned: BTreeSet<(Id<Profile>, Id<Property>)>,
+    // Whether any effect reaches others than what has it.
+    reaching: bool,
 }
 
 /// The rows of a catalogue, not checked yet.
@@ -206,7 +208,10 @@ impl Catalog {
             changing: BTreeMap::new(),
             replacing_copy: BTreeSet::new(),
             concerned: BTreeSet::new(),
+            reaching: false,
         };
+        let mut effects = catalog.effects.values();
+        catalog.reaching = effects.any(|effect| effect.reach != Reach::Itself);
         // Before the checks, which ask it.
         for &profile in catalog.profiles.keys() {
             let properties = catalog.properties.keys().copied();
@@ -267,6 +272,11 @@ impl Catalog {
     /// The effect with that identifier.
     pub fn effect(&self, id: Id<Effect>) -> Option<&Effect> {
         self.effects.get(&id)
+    }
+
+    // Spares the walk up the places when no effect reaches anyone else.
+    pub(crate) fn reaches_others(&self) -> bool {
+        self.reaching
     }
 
     /// The links, by identifier.

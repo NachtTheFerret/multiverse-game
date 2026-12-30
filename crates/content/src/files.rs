@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use sim::catalog::records::{
-    Carrier, Gesture, More, PropertyKind, Response, Rules, Scope, Stretch, TagMode, Target,
+    Carrier, Gesture, More, PropertyKind, Reach, Response, Rules, Scope, Stretch, TagMode, Target,
     Visibility, Worsens,
 };
 
@@ -260,6 +260,9 @@ pub struct EffectEntry {
     pub strength: u16,
     /// How long it lasts, in days of game time.
     pub days: Option<u32>,
+    /// Whom it reaches: `self`, those `present` in what has it, or its `residents`.
+    #[serde(default)]
+    pub reaches: Reach,
     /// `all` or `any` of the tags.
     #[serde(default)]
     pub needs: TagMode,

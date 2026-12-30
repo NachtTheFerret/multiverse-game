@@ -93,6 +93,7 @@ fn catalog_with(change: impl FnOnce(&mut Rules)) -> Catalog {
             amount: points(-20),
         }],
         actions: Vec::new(),
+        reach: Default::default(),
     };
     Catalog::new(Rows {
         properties: vec![bar(ANGER), bar(FEAR)],

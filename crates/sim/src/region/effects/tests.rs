@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::catalog::Rows;
-use crate::catalog::records::{Carrier, Gesture, ProfileTag, ProfileType, Visibility};
+use crate::catalog::records::{Carrier, Gesture, ProfileTag, ProfileType, Reach, Visibility};
 use crate::id::RegionId;
 
 const AGILITY: u64 = 1;
@@ -52,6 +52,7 @@ fn effect(counter: u64, modifiers: Vec<Modifier>) -> Effect {
         tags: BTreeSet::new(),
         modifiers,
         actions: Vec::new(),
+        reach: Default::default(),
     }
 }
 
@@ -564,4 +565,60 @@ fn says_when_a_narrowed_limit_changes_what_is_read() {
     let found = region.resolve(&catalog, someone, id(AGILITY));
 
     assert!(found.expect("a known property").limited);
+}
+
+// Someone in a house of a city, with an effect of one reach on the city.
+fn city(reach: Reach) -> (Catalog, Region, [Id<Entity>; 3]) {
+    let mut rows = rows();
+    let vampire = rows.effects.iter_mut().find(|row| row.id == id(VAMPIRE));
+    vampire.expect("in the rows").reach = reach;
+    let catalog = Catalog::new(rows).expect("a sound catalogue");
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let [city, house, someone] = [(); 3].map(|()| {
+        region
+            .create(&catalog, None, id(HUMAN), GameTime::START)
+            .expect("a known profile")
+    });
+    region
+        .add_effect(&catalog, city, id(VAMPIRE), GameTime::START)
+        .expect("a known effect");
+    region.set_location(house, Some(city)).expect("a place");
+    (catalog, region, [city, house, someone])
+}
+
+#[test]
+fn reaches_those_in_a_place_at_any_depth_and_not_the_place() {
+    let (catalog, mut region, [town, house, someone]) = city(Reach::Present);
+    region.set_location(someone, Some(house)).expect("a place");
+
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "17.6");
+    assert_eq!(read(&catalog, &region, house, AGILITY), "17.6");
+    assert_eq!(read(&catalog, &region, town, AGILITY), "12");
+    let on_town = region.effects(&catalog, town).expect("known");
+    assert_eq!(on_town[0].status, EffectStatus::Elsewhere);
+
+    region.set_location(someone, None).expect("may leave");
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "12");
+}
+
+#[test]
+fn reaches_those_who_live_in_a_place_wherever_they_are() {
+    let (catalog, mut region, [town, house, someone]) = city(Reach::Residents);
+    region.set_location(someone, Some(house)).expect("a place");
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "12");
+
+    region.set_location(someone, None).expect("may leave");
+    region.set_home(someone, Some(house)).expect("a home");
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "17.6");
+    let on_them = region.effects(&catalog, someone).expect("known");
+    assert_eq!(on_them[0].sources, [EffectSource::From(town)]);
+}
+
+#[test]
+fn keeps_an_effect_for_itself_unless_it_says_otherwise() {
+    let (catalog, mut region, [town, _, someone]) = city(Reach::Itself);
+    region.set_location(someone, Some(town)).expect("a place");
+
+    assert_eq!(read(&catalog, &region, town, AGILITY), "17.6");
+    assert_eq!(read(&catalog, &region, someone, AGILITY), "12");
 }

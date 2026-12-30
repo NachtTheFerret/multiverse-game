@@ -93,6 +93,7 @@ fn catalog_of(properties: Vec<Property>, change: impl FnOnce(&mut Rules)) -> Cat
             amount: points(-20),
         }],
         actions: Vec::new(),
+        reach: Default::default(),
     };
     Catalog::new(Rows {
         properties,

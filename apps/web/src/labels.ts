@@ -123,6 +123,7 @@ export const labels = {
   others: (count: number) => `et ${count} autre${count > 1 ? "s" : ""}`,
   fromProfile: (profile: string) => `profil ${profile}`,
   putOn: "posé sur l'entité",
+  fromPlace: (place: string): string => `lieu : ${place}`,
   and: " et ",
   cutBy: (names: string[]) => `annulé par ${names.map((name) => `« ${name} »`).join(" et ")}`,
   namedLink: (title: string, link: string) => `${title} (lien « ${link} »)`,
@@ -130,5 +131,6 @@ export const labels = {
     cut: "annulé par un autre",
     weaker: "plus faible qu'un autre de sa famille",
     tags_missing: "il manque un tag",
+    elsewhere: "agit sur d'autres",
   },
 };

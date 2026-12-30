@@ -43,6 +43,7 @@ fn effect(counter: u64, days: Option<u64>, modifier: Modifier) -> Effect {
         tags: BTreeSet::new(),
         modifiers: vec![modifier],
         actions: Vec::new(),
+        reach: Default::default(),
     }
 }
 

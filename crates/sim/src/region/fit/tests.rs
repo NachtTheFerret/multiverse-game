@@ -71,6 +71,7 @@ fn rows() -> Rows {
             tags: Default::default(),
             modifiers: Vec::new(),
             actions: Vec::new(),
+            reach: Default::default(),
         }],
         tags: vec![Tag {
             id: id(1),

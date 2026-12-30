@@ -522,6 +522,7 @@ fn acting(action: Action) -> Rows {
         tags: BTreeSet::new(),
         modifiers: Vec::new(),
         actions: vec![action],
+        reach: Default::default(),
     };
     Rows {
         effects: vec![effect],

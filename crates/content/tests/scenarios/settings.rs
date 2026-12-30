@@ -567,6 +567,7 @@ fn cases() -> Vec<Case> {
         case("tags", "visibility", "[[profile]]\nname = \"child\"\ntype = \"character\"\nparent = \"person\"\ntags = [{ tag = \"marked\" }]\n[[entity]]\nname = \"two\"\nprofile = \"child\"\n", "{ tag = \"marked\" }", "{ tag = \"marked\", visibility = \"hidden\" }"),
         case("effect", "family", &worn("family = \"a\"\nadd = { will = 1 }").replace("[\"worn\"]", "[\"worn\", \"other\"]").replace("name = \"worn\"", "name = \"other\"\nfamily = \"b\"\nadd = { will = 2 }\n[[effect]]\nname = \"worn\""), "family = \"b\"", "family = \"a\""),
         case("effect", "strength", "effects = [\"low\", \"high\"]\n[[effect]]\nname = \"low\"\nfamily = \"a\"\nstrength = 1\nadd = { will = 1 }\n[[effect]]\nname = \"high\"\nfamily = \"a\"\nstrength = 2\nadd = { will = 2 }\n", "strength = 1", "strength = 3"),
+        case("effect", "reaches", &worn("add = { will = 1 }\nreaches = \"self\""), "reaches = \"self\"", "reaches = \"present\""),
         case("effect", "days", &worn("days = 5\nadd = { will = 1 }"), "days = 5", "days = 9"),
         case("effect", "needs", &format!("profiles = [{{ name = \"calm\" }}]\n{}[[profile]]\nname = \"calm\"\ntype = \"character\"\nparent = \"person\"\ntags = [{{ tag = \"marked\" }}]\n", worn("needs = \"all\"\ntags = [\"marked\", \"chosen\"]\nadd = { will = 1 }")), "needs = \"all\"", "needs = \"any\""),
         case("effect", "tags", &worn("tags = []\nadd = { will = 1 }"), "tags = []", "tags = [\"marked\"]"),

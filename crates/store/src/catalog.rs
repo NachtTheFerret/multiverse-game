@@ -140,6 +140,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             tags: needed.remove(&id).unwrap_or_default(),
             modifiers: modifiers.0,
             actions: row.try_get::<Json<Vec<Action>>, _>("actions")?.0,
+            reach: read(row.try_get("reach")?)?,
             name,
         });
     }

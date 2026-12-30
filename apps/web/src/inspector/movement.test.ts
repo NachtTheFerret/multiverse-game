@@ -107,6 +107,7 @@ describe("effectLine", () => {
     name: "Force vampirique",
     profiles: ["Vampire"],
     own: true,
+    places: [],
     add: "4",
     percent: "10",
     status: "counted",
@@ -116,6 +117,14 @@ describe("effectLine", () => {
   it("says what an effect does and who gives it", () => {
     expect(effectLine(charm)).toBe(
       "Force vampirique : +4 et +10 % (profil Vampire, posé sur l'entité)",
+    );
+  });
+
+  it("names the place that gives it, and says one that is for others", () => {
+    const air = { ...charm, profiles: [], own: false, places: ["Ville"], percent: "0" };
+    expect(effectLine(air)).toBe("Force vampirique : +4 (lieu : Ville)");
+    expect(effectLine({ ...charm, profiles: [], percent: "0", status: "elsewhere" })).toBe(
+      "Force vampirique : +4 (posé sur l'entité) · agit sur d'autres",
     );
   });
 
@@ -230,6 +239,7 @@ describe("effectSum", () => {
     name: "Force vampirique",
     profiles: ["Vampire"],
     own: false,
+    places: [],
     add: "4",
     percent: "10",
     status: "counted",
@@ -308,6 +318,7 @@ describe("a cancelled effect", () => {
       name: "Garde solaire",
       profiles: [],
       own: true,
+      places: [],
       add: "3",
       percent: "0",
       status: "cut",

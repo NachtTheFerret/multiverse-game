@@ -398,3 +398,18 @@ async fn keeps_the_rooms_of_a_profile(pool: PgPool) {
     let written = content::compile::compile(&file, &mut Default::default());
     assert_eq!(stored, written.expect("a sound catalogue"));
 }
+
+#[sqlx::test(migrations = false)]
+async fn keeps_whom_an_effect_reaches(pool: PgPool) {
+    migrate(&pool).await.expect("a new database");
+    let file = trial_with(
+        "[[effect]]\nname = \"essai ici\"\nreaches = \"present\"\n\
+         [[effect]]\nname = \"essai chez soi\"\nreaches = \"residents\"\n",
+    );
+    import(&pool, &file, false, None).await.expect("imported");
+
+    let stored = load_catalog(&pool).await.expect("a sound catalogue");
+
+    let written = content::compile::compile(&file, &mut Default::default());
+    assert_eq!(stored, written.expect("a sound catalogue"));
+}
