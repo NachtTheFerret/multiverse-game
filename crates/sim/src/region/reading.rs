@@ -23,6 +23,8 @@ pub(super) struct Found {
     pub(super) rest: Value,
     pub(super) limits: Limits,
     pub(super) reach: (Value, Value),
+    // Whether nothing wrote it, so that what is read is a mere zero.
+    unwritten: bool,
 }
 
 pub(super) struct Reading<'a> {
@@ -96,6 +98,15 @@ impl<'a> Reading<'a> {
     }
 
     /// A value as `resolve` gives it, without its reasons.
+    // Whether nothing wrote the value of a property the entity has.
+    pub(super) fn unwritten(
+        &mut self,
+        id: Id<Entity>,
+        property: Id<Property>,
+    ) -> Result<bool, EntityError> {
+        Ok(self.found(id, property)?.unwritten)
+    }
+
     pub(super) fn found(
         &mut self,
         id: Id<Entity>,
@@ -116,6 +127,7 @@ impl<'a> Reading<'a> {
             rest: read.rest,
             limits: read.limits,
             reach: read.reach,
+            unwritten: read.unwritten(),
         };
         self.found[row][column] = Some(found);
         Ok(found)

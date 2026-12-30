@@ -1060,6 +1060,30 @@ fn waits_the_usual_time_when_its_patience_was_never_written() {
 }
 
 #[test]
+fn never_waits_when_its_patience_was_written_as_zero() {
+    let mut two = two();
+    narrow(&mut two);
+    two.world.set_transit(Transit {
+        patience: Some(id(RANGE)),
+        usual_patience: Some(HOUR),
+        ..Transit::default()
+    });
+    let ships = ships(&mut two, 1);
+    let (catalog, here) = (&two.catalog, two.here.region);
+    let region = two.world.region_mut(here);
+    region
+        .set_own_base(catalog, ships[1], id(RANGE), Value::ZERO)
+        .expect("its own property");
+
+    send(&mut two, ships[0]).expect("free");
+
+    assert_eq!(
+        send(&mut two, ships[1]),
+        Err(EntityError::TooLong(ships[1]))
+    );
+}
+
+#[test]
 fn takes_only_the_sizes_it_is_made_for() {
     let mut two = two();
     two.world.set_transit(Transit {
