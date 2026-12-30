@@ -18,6 +18,10 @@ use crate::id::Id;
 use crate::time::{GameTime, SECONDS_PER_DAY};
 use crate::value::Value;
 
+mod savepoint;
+
+use savepoint::Savepoint;
+
 pub(super) const CERTAIN: u16 = 10_000;
 
 // How many already count today in each action of an effect of an act, on each target.
@@ -228,14 +232,11 @@ impl Region {
                     }
                     continue;
                 }
-                // All of an effect or none of it: it is tried on a copy first. The past stays
-                // out of the copy, which only reads the fact being done: it grows for ever.
-                let past = std::mem::take(&mut self.facts);
-                let totals = std::mem::take(&mut self.totals);
-                let mut draft = self.clone();
-                draft.facts.insert(id, fact);
+                // All of an effect or none of it: what it acts on is set aside first.
+                let mut savepoint = Savepoint::new(self);
                 let put = if lasts {
-                    draft.put_effect_on(catalog, actor, effect, who, now)
+                    savepoint.keep(self, actor);
+                    self.put_effect_on(catalog, actor, effect, who, now)
                 } else {
                     Ok(())
                 };
@@ -246,17 +247,14 @@ impl Region {
                             counted: &mut counting,
                             of: (act, effect, at),
                         };
-                        draft.act(catalog, fact, turnout.as_ref(), (action, tally), now)
+                        let step = (action, tally, &mut savepoint);
+                        self.act(catalog, fact, turnout.as_ref(), step, now)
                     })
                 });
                 if done.is_ok() {
                     counted = counting;
-                    draft.facts = past;
-                    draft.totals = totals;
-                    *self = draft;
                 } else {
-                    self.facts = past;
-                    self.totals = totals;
+                    savepoint.restore(self);
                 }
             }
         }
@@ -304,7 +302,7 @@ impl Region {
         catalog: &Catalog,
         fact: Fact,
         turnout: Option<&Turnout>,
-        (action, tally): (&Action, Tally<'_>),
+        (action, tally, savepoint): (&Action, Tally<'_>, &mut Savepoint),
         now: GameTime,
     ) -> Result<(), EntityError> {
         let actor = self.entity(fact.actor_id)?;
@@ -364,6 +362,7 @@ impl Region {
             if times == 0 {
                 continue;
             }
+            savepoint.keep(self, target);
             // What a place gets for good, to say later who it was.
             let watched = match deed {
                 Deed::Change {
