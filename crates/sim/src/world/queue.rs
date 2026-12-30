@@ -61,6 +61,12 @@ impl World {
     /// Says what crossings read on a traveller.
     pub fn set_transit(&mut self, transit: Transit) {
         self.transit = transit;
+        for region in self.regions.values_mut() {
+            region.set_transit(transit);
+        }
+        for voyage in self.voyages.values_mut() {
+            voyage.load.set_transit(transit);
+        }
     }
 
     /// Who waits to go from a gate to another, the next one first.
@@ -148,7 +154,7 @@ impl World {
             held.unwrap_or_else(|| line.place_for(first))
         });
         let turn = turn(line, &passage, self.now, ahead).ok_or(EntityError::Shut(to.place))?;
-        let patience = self.patience(catalog, here, traveller)?;
+        let patience = here.patience(catalog, traveller, &self.transit)?;
         if patience.is_some_and(|most| turn.seconds() - self.now.seconds() > most) {
             return Err(EntityError::TooLong(traveller));
         }
@@ -216,28 +222,6 @@ impl World {
             return Err(EntityError::NotAccepted(traveller));
         }
         Ok(())
-    }
-
-    fn patience(
-        &self,
-        catalog: &Catalog,
-        here: &Region,
-        traveller: Id<Entity>,
-    ) -> Result<Option<u64>, EntityError> {
-        let usual = self.transit.usual_patience;
-        match self
-            .transit
-            .patience
-            .map(|p| here.resolve(catalog, traveller, p))
-        {
-            Some(Ok(read)) if read.unwritten() => Ok(usual),
-            Some(Ok(read)) => {
-                let hours = u64::try_from(read.value.thousandths()).unwrap_or(0);
-                Ok(Some(hours.saturating_mul(36) / 10))
-            }
-            Some(Err(EntityError::NotItsProperty(_))) | None => Ok(usual),
-            Some(Err(error)) => Err(error),
-        }
     }
 
     // Puts a traveller in line, at the end of those of its rank.
@@ -333,7 +317,7 @@ impl World {
             .filter(|waiting| {
                 let waited = now.seconds().saturating_sub(waiting.joined.seconds());
                 self.ready(from.region, waiting.traveller)
-                    .and_then(|(here, _)| self.patience(catalog, here, waiting.traveller))
+                    .and_then(|(here, _)| here.patience(catalog, waiting.traveller, &self.transit))
                     .is_ok_and(|most| most.is_some_and(|most| waited > most))
             })
             .map(|waiting| waiting.traveller)
@@ -380,7 +364,7 @@ impl World {
         let entry = self.check_entry(catalog, here, traveller, (from, to), &passage);
         entry.ok()?;
         let slot = turn(Some(line), &passage, joined.max(line.changed), 0)?;
-        let patience = self.patience(catalog, here, traveller).ok()?;
+        let patience = here.patience(catalog, traveller, &self.transit).ok()?;
         let waited = slot.seconds().saturating_sub(joined.seconds());
         if patience.is_some_and(|most| waited > most) {
             return None;

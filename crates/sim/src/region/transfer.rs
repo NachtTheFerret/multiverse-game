@@ -66,6 +66,15 @@ impl Region {
         self.check_leaves_behind(&aboard, gate)?;
         self.finish_walks(catalog, &aboard)?;
         self.remember_homes(catalog, &aboard)?;
+        // Who waits goes on waiting only if it and both ends of the way all leave, or all stay.
+        let parted = self.queued.iter().filter(|(id, order)| {
+            let gone = [**id, order.from, order.to].map(|one| aboard.contains(&one));
+            gone != [true; 3] && gone != [false; 3]
+        });
+        let leaving: Vec<_> = parted.map(|(&id, _)| id).collect();
+        for id in leaving {
+            self.give_up(id);
+        }
         let gone = |id: &Id<Entity>| aboard.contains(id);
         let mut load = Region::new(self.id, now);
         load.entities = split(&mut self.entities, |id| gone(id));
@@ -93,6 +102,11 @@ impl Region {
         // A way to what has left leads nowhere any more.
         load.ways = split(&mut self.ways, |key| gone(&key.0) && gone(&key.1));
         self.ways.retain(|key, _| !gone(&key.0) && !gone(&key.1));
+        // The lines of the ways that leave go with them.
+        load.transit = self.transit;
+        load.lines = split(&mut self.lines, |key| gone(&key.0) && gone(&key.1));
+        self.lines.retain(|key, _| !gone(&key.0) && !gone(&key.1));
+        load.queued = split(&mut self.queued, |id| gone(id));
         let (left, pending) = std::mem::take(&mut self.pending)
             .into_iter()
             .partition(|pending| gone(&pending.1));
@@ -191,6 +205,9 @@ impl Region {
             act_habits,
             orbits,
             trips,
+            lines,
+            queued,
+            transit: _,
             access,
             ways,
             zones,
@@ -227,6 +244,8 @@ impl Region {
         self.act_habits.extend(act_habits);
         self.orbits.extend(orbits);
         self.trips.extend(trips);
+        self.lines.extend(lines);
+        self.queued.extend(queued);
         self.access.extend(access);
         self.ways.extend(ways);
         self.zones.extend(zones);

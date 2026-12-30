@@ -343,7 +343,11 @@ impl World {
         let home = voyage.load.id();
         self.regions
             .entry(home)
-            .or_insert_with(|| Region::new(home, self.now))
+            .or_insert_with(|| {
+                let mut region = Region::new(home, self.now);
+                region.set_transit(self.transit);
+                region
+            })
             .lend_count(&mut voyage.load);
         let found = live(&mut voyage.load);
         if let Some(home) = self.regions.get_mut(&home) {

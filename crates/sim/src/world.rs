@@ -138,10 +138,12 @@ impl World {
 
     /// The region with that number, created empty if the world did not have it.
     pub fn region_mut(&mut self, id: RegionId) -> &mut Region {
-        let now = self.now;
-        self.regions
-            .entry(id)
-            .or_insert_with(|| Region::new(id, now))
+        let (now, transit) = (self.now, self.transit);
+        self.regions.entry(id).or_insert_with(|| {
+            let mut region = Region::new(id, now);
+            region.set_transit(transit);
+            region
+        })
     }
 
     /// Applies every event up to `until` included, then sets the clock there.

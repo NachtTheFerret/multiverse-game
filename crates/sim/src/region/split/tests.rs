@@ -176,6 +176,23 @@ fn splits_a_group_whose_camps_are_far_apart() {
 }
 
 #[test]
+fn keeps_whole_a_group_that_waits_at_a_way() {
+    let catalog = catalog_with(|_| {});
+    let (mut region, group) = crowd(&catalog, 50, 50);
+    let order = crate::region::trip::Queued {
+        from: id(98),
+        to: id(99),
+        cross: false,
+        until: None,
+    };
+    region.queued.insert(group, order);
+
+    region.split_groups(&catalog, day(30));
+
+    assert_eq!(groups(&region).len(), 1);
+}
+
+#[test]
 fn keeps_whole_a_group_divided_over_a_bar_that_splits_none() {
     let mut property = bar(ANGER);
     property.splits_groups = false;
