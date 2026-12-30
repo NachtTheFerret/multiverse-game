@@ -114,6 +114,14 @@ profile = "Navette"
 location = "Station d'essai"
 going = "Planète d'essai"
 
+# Too close to the sun, a ship burns: one that is not ordered to cross goes round.
+[[zone]]
+around = "Soleil d'essai"
+outer = 60000000
+pace = 100
+danger = 40
+effect = "Brûlure solaire"
+
 # A road joins the two districts.
 [[way]]
 between = ["Quartier d'essai", "Quartier du temple"]
