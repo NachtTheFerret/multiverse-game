@@ -142,6 +142,20 @@ describe("placeZones round a lone body", () => {
   });
 });
 
+describe("placeZones with two round a lone body", () => {
+  it("keeps the narrower one inside the wider", () => {
+    const zone = { around: "station", inner_km: 0, pace: 100, danger: 4, rock: false };
+    const lone = placeBodies([body("station", null, 0, 0)]);
+
+    const zones = [
+      { ...zone, outer_km: 2_000_000 },
+      { ...zone, outer_km: 1_500_000 },
+    ];
+
+    expect(placeZones(zones, lone).map((each) => each.outer)).toEqual([68, 51]);
+  });
+});
+
 describe("splitAt", () => {
   it("cuts the way at the traveller, on the piece it is on", () => {
     const line = [

@@ -99,7 +99,13 @@ export function placeZones(zones: ZoneView[], bodies: PlacedBody[]): PlacedZone[
     const centre = bodies.find((body) => body.id === zone.around);
     if (!centre) return [];
     const lone = !bodies.some((body) => body.around === centre.id && body.radius_km > 0);
-    const outer = lone ? LONE : scale(centre.id, zone.outer_km, bodies);
+    // Those of one lone body keep their sizes to each other, the widest at the size of its own.
+    const widest = Math.max(
+      ...zones.filter((other) => other.around === centre.id).map((other) => other.outer_km),
+    );
+    const outer = lone
+      ? LONE * Math.max(HOLE.least, zone.outer_km / widest || 0)
+      : scale(centre.id, zone.outer_km, bodies);
     const part = Math.max(HOLE.least, Math.min(HOLE.most, zone.inner_km / zone.outer_km || 0));
     const inner =
       zone.inner_km === 0 ? 0 : lone ? outer * part : scale(centre.id, zone.inner_km, bodies);
@@ -109,7 +115,7 @@ export function placeZones(zones: ZoneView[], bodies: PlacedBody[]): PlacedZone[
 
 /** A way cut where the traveller is: what is done, and what is left. */
 export function splitAt(line: Spot[], at: Spot): [Spot[], Spot[]] {
-  const piece = nearest(line, at).rank;
+  const piece = nearest(line, at);
   return [
     [...line.slice(0, piece + 1), at],
     [at, ...line.slice(piece + 1)],
@@ -148,15 +154,15 @@ export function placeTrips(map: MapView, bodies: PlacedBody[]): PlacedTrip[] {
   });
 }
 
-// The piece of the line nearest to a spot, and its angle.
-function nearest(line: Spot[], at: Spot): { rank: number; angle: number } {
+// Which piece of the line is nearest to a spot.
+function nearest(line: Spot[], at: Spot): number {
   const pieces = line.slice(1).map((to, rank) => {
     const from = line[rank] ?? to;
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / (dx * dx + dy * dy || 1);
     const part = Math.max(0, Math.min(1, along));
     const off = Math.hypot(from.x + dx * part - at.x, from.y + dy * part - at.y);
-    return { rank, off, angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+    return { rank, off };
   });
-  return pieces.toSorted((a, b) => a.off - b.off)[0] ?? { rank: 0, angle: 0 };
+  return pieces.toSorted((a, b) => a.off - b.off)[0]?.rank ?? 0;
 }

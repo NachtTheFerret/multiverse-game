@@ -68,7 +68,8 @@ export function SystemMap({ map, onEntity, onSystem }: Props) {
     })),
     ...quays.map((quay) => ({
       key: `quay ${quay.id}`,
-      text: labels.atQuay(quay.ships.length),
+      // With the room its pill takes around it.
+      text: `  ${labels.atQuay(quay.ships.length)}  `,
       size: 18,
       clear: MARKER,
       x: quay.x,
