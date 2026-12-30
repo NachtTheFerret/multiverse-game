@@ -123,3 +123,51 @@ test("shows the map of the system and opens what is clicked", async ({ page }) =
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Planète d'essai");
 });
+
+const atStart = (body: string) => ({ body, turn: 0 });
+
+test("brings one way forward and lists the ships at a quay", async ({ page }) => {
+  // The world has moved on by now: the map is given one way and one ship at rest to show.
+  await page.routeWebSocket("**/ws", (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => {
+      const message: {
+        map?: { bodies: { id: string; name: string }[]; trips: unknown[]; ships: unknown[] };
+      } = JSON.parse(String(data));
+      const [from, to] = message.map?.bodies ?? [];
+      if (message.map && from && to) {
+        const link = { id: "0", name: "Sonde" };
+        message.map.trips = [
+          {
+            traveller: link,
+            from,
+            to,
+            start: atStart(from.id),
+            end: atStart(to.id),
+            departs_day: 1,
+            arrives_day: 9,
+            percent: 50,
+            distance_km: 1,
+            path: [],
+            now: null,
+            speed_kmh: null,
+            people: 0,
+            aboard: [],
+          },
+        ];
+        message.map.ships = [{ ship: { id: "1", name: "Barge" }, at: from.id }];
+      }
+      socket.send(JSON.stringify(message));
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Carte" }).click();
+
+  const forward = page.getByRole("button", { name: "Mettre en avant : Sonde" });
+  await forward.click();
+  await expect(forward).toHaveAttribute("aria-pressed", "true");
+
+  await expect(page.getByRole("button", { name: "Barge" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^1 à quai/ }).click();
+  await expect(page.getByRole("button", { name: "Barge" })).toBeVisible();
+});

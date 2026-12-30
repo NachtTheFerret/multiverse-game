@@ -7,7 +7,7 @@ import { EntityList } from "./entity-list";
 import { EntitySheet } from "./entity-sheet";
 import { Facts } from "./facts";
 import { Reasons } from "./reasons-panel";
-import { SystemMap } from "./system-map";
+import { SystemMap } from "./map/system-map";
 import { useWorld } from "./use-world";
 import { ValueChart } from "./value-chart";
 

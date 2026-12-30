@@ -13,6 +13,9 @@ export const MAP = { width: 1400, height: 900 };
 // The widest circle round a centre, and round what turns around something itself.
 const REACH = 400;
 const NEAR = 40;
+// A zone round a body nothing turns around, and the thinnest and widest hole of a ring.
+const LONE = 68;
+const HOLE = { least: 0.45, most: 0.8 };
 
 export type Spot = { x: number; y: number };
 export type PlacedBody = BodyView & Spot & { depth: number; circle: number };
@@ -22,8 +25,6 @@ export type PlacedTrip = TripView & {
   at: Spot;
   /** The points it is drawn through, its ends included. */
   line: Spot[];
-  /** The way it heads, in degrees of the drawing. */
-  heading: number;
 };
 export type PlacedZone = ZoneView & Spot & { inner: number; outer: number };
 
@@ -89,14 +90,36 @@ function scale(centre: string, km: number, bodies: PlacedBody[]): number {
   return a.at + ((km - a.km) / (b.km - a.km || 1)) * (b.at - a.at);
 }
 
-/** The zones round their bodies, at the scale of the circles. */
+/**
+ * The zones round their bodies, at the scale of the circles. A ring keeps a hole that can be
+ * seen. Round a body with nothing to scale it by, a zone takes a size of its own.
+ */
 export function placeZones(zones: ZoneView[], bodies: PlacedBody[]): PlacedZone[] {
   return zones.flatMap((zone) => {
     const centre = bodies.find((body) => body.id === zone.around);
     if (!centre) return [];
-    const [inner, outer] = [zone.inner_km, zone.outer_km].map((km) => scale(centre.id, km, bodies));
-    return [{ ...zone, x: centre.x, y: centre.y, inner: inner ?? 0, outer: outer ?? 0 }];
+    const lone = !bodies.some((body) => body.around === centre.id && body.radius_km > 0);
+    // Those of one lone body keep their sizes to each other, the widest at the size of its own.
+    const widest = Math.max(
+      ...zones.filter((other) => other.around === centre.id).map((other) => other.outer_km),
+    );
+    const outer = lone
+      ? LONE * Math.max(HOLE.least, zone.outer_km / widest || 0)
+      : scale(centre.id, zone.outer_km, bodies);
+    const part = Math.max(HOLE.least, Math.min(HOLE.most, zone.inner_km / zone.outer_km || 0));
+    const inner =
+      zone.inner_km === 0 ? 0 : lone ? outer * part : scale(centre.id, zone.inner_km, bodies);
+    return [{ ...zone, x: centre.x, y: centre.y, inner, outer }];
   });
+}
+
+/** A way cut where the traveller is: what is done, and what is left. */
+export function splitAt(line: Spot[], at: Spot): [Spot[], Spot[]] {
+  const piece = nearest(line, at);
+  return [
+    [...line.slice(0, piece + 1), at],
+    [at, ...line.slice(piece + 1)],
+  ];
 }
 
 /**
@@ -127,19 +150,19 @@ export function placeTrips(map: MapView, bodies: PlacedBody[]): PlacedTrip[] {
           x: start_at.x + (end_at.x - start_at.x) * done,
           y: start_at.y + (end_at.y - start_at.y) * done,
         };
-    return { ...trip, start_at, end_at, at, line, heading: heading(line, at) };
+    return { ...trip, start_at, end_at, at, line };
   });
 }
 
-// The angle of the piece of the line nearest to a spot.
-function heading(line: Spot[], at: Spot): number {
+// Which piece of the line is nearest to a spot.
+function nearest(line: Spot[], at: Spot): number {
   const pieces = line.slice(1).map((to, rank) => {
     const from = line[rank] ?? to;
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / (dx * dx + dy * dy || 1);
     const part = Math.max(0, Math.min(1, along));
     const off = Math.hypot(from.x + dx * part - at.x, from.y + dy * part - at.y);
-    return { off, angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+    return { rank, off };
   });
-  return pieces.toSorted((a, b) => a.off - b.off)[0]?.angle ?? 0;
+  return pieces.toSorted((a, b) => a.off - b.off)[0]?.rank ?? 0;
 }

@@ -46,6 +46,8 @@ pub struct ZoneView {
     pub pace: u8,
     /// The chance in percent, for a day spent in it, that harm is done.
     pub danger: u8,
+    /// Whether it is a field of rocks.
+    pub rock: bool,
 }
 
 /// A ship that stands still.
@@ -210,6 +212,7 @@ pub fn map_view(world: &World, catalog: &Catalog, system: u32) -> Option<MapView
                         outer_km: kilometres(zone.outer as f64),
                         pace: zone.pace,
                         danger: zone.danger,
+                        rock: zone.rock > 0,
                     })
             })
             .collect(),

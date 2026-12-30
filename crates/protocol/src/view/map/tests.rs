@@ -168,8 +168,8 @@ fn shows_the_zones_the_way_round_them_and_the_ships_at_rest() {
         panic!("one zone: {:?}", map.zones)
     };
     assert_eq!(
-        (&zone.around, zone.outer_km, zone.pace),
-        (&id("sun"), 60_000_000, 0)
+        (&zone.around, zone.outer_km, zone.pace, zone.rock),
+        (&id("sun"), 60_000_000, 0, false)
     );
     let [ship] = &map.ships[..] else {
         panic!("one ship at rest: {:?}", map.ships)

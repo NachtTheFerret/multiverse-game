@@ -390,61 +390,122 @@ polyline {
 .body.depth-2 circle {
   fill: #b8b8b8;
 }
-.zone circle {
-  fill: rgb(255 138 61 / 16%);
+.zone path {
+  fill: rgb(255 138 61 / 18%);
   stroke: #ff8a3d;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-dasharray: 8 6;
 }
-.zone circle.inside {
-  fill: none;
+.zone .rock {
+  fill: #b9a58f;
 }
 .map svg .zone text {
   fill: #ffb27a;
-  font-size: 18px;
-}
-.ship {
-  cursor: pointer;
-}
-.ship path {
-  fill: #9fb4c7;
-  stroke: #fff;
-  stroke-width: 1.5;
-}
-.map svg .ship text {
-  fill: #9fb4c7;
   font-size: 17px;
 }
-.way {
+.map svg text {
+  paint-order: stroke;
+  stroke: #0d1320;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.tone-0 {
+  --tone: #6ee7a8;
+}
+.tone-1 {
+  --tone: #5cc8ff;
+}
+.tone-2 {
+  --tone: #ff7eb6;
+}
+.tone-3 {
+  --tone: #ffd166;
+}
+.tone-4 {
+  --tone: #b39dff;
+}
+.tone-5 {
+  --tone: #ff9e7a;
+}
+.map svg .way,
+.map svg .done {
   fill: none;
-  stroke: #6ee7a8;
-  stroke-width: 2;
-  stroke-dasharray: 10 10;
+  stroke: var(--tone);
+}
+.map svg .way {
+  stroke-width: 2.5;
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+}
+.map svg .done {
+  stroke-width: 3;
 }
 .ghost {
   fill: none;
-  stroke: #c792ff;
-  stroke-dasharray: 4 4;
+  stroke: var(--tone);
+  stroke-dasharray: 3 3;
 }
-.traveller {
+.dimmed {
+  opacity: 0.25;
+}
+.traveller,
+.quay {
   cursor: pointer;
 }
 .body.holds circle {
   fill: #c792ff;
 }
-.start {
-  fill: #6ee7a8;
-  /* The body under it keeps its click. */
-  pointer-events: none;
+.traveller circle {
+  fill: var(--tone);
 }
-.map svg text.arrival {
-  fill: #9fb0cc;
+.map svg .traveller text.number {
+  fill: #0d1320;
+  stroke: none;
+  font-weight: 700;
+  font-size: 17px;
 }
-.traveller path {
-  fill: #6ee7a8;
+.map svg .traveller text.name {
+  fill: var(--tone);
+  font-size: 18px;
 }
-.map .traveller text {
-  fill: #6ee7a8;
+.quay rect {
+  fill: #22314d;
+  stroke: #9fb4c7;
+}
+.map svg .quay text {
+  fill: #dbe6f0;
+  stroke: none;
+  font-size: 18px;
+}
+.map aside .card.trip {
+  border-left: 6px solid var(--tone);
+  margin-bottom: 8px;
+}
+.map aside .pick[aria-pressed="true"] {
+  text-decoration: underline;
+}
+.legend {
+  list-style: none;
+  padding: 0;
+}
+.legend li {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  margin: 0;
+}
+.legend li::before {
+  display: inline-block;
+  width: 26px;
+}
+.legend .done::before {
+  content: "━";
+}
+.legend .left::before {
+  content: "┄";
+}
+.legend .arrival::before {
+  content: "◌";
 }
 .map aside h2 {
   font-size: 15px;
