@@ -103,6 +103,7 @@ properties = [
     "Présence",
     "Piété",
     "Colère",
+    "Esprit militaire",
 ]
 # How fast something travels, in kilometres an hour.
 [[property]]
@@ -131,13 +132,49 @@ min = 0
 max = 1000000000
 speed = 1000000000
 
+# How large a ship is, the largest one a place takes, and the danger a captain accepts for a day,
+# in percent. A ship without the last one accepts what the world does.
+[[property]]
+name = "Taille"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 100
+speed = 100
+
+[[property]]
+name = "Taille accueillie"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 100
+speed = 100
+
+[[property]]
+name = "Risque accepté"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 100
+speed = 100
+
+# A city's warlike spirit rubbing off, very slowly, on whoever stays there, visitors included.
+[[property]]
+name = "Esprit militaire"
+kind = "bar"
+carried_by = "mind"
+min = -100
+max = 100
+speed = 1
+
 [[profile_type]]
 name = "vaisseau"
-properties = ["Contact", "Vitesse", "Croisière"]
+properties = ["Contact", "Vitesse", "Croisière", "Taille", "Risque accepté"]
+
 [[profile_type]]
 name = "lieu"
 # The usual value of those who live there, and what the place itself is like.
-properties = ["Piété", "Militarisme", "Contact"]
+properties = ["Piété", "Militarisme", "Contact", "Taille accueillie"]
 
 [[profile]]
 name = "Personnage"
@@ -201,9 +238,50 @@ type = "lieu"
 values = { "Contact" = { base = 100 } }
 
 [[profile]]
+name = "Vaisseau"
+type = "vaisseau"
+values = { "Contact" = { base = 100 } }
+
+[[profile]]
 name = "Navette"
 type = "vaisseau"
-values = { "Contact" = { base = 100 }, "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 } }
+parent = "Vaisseau"
+values = { "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 }, "Taille" = { base = 2 } }
+
+# A small, quick courier whose captain takes risks.
+[[profile]]
+name = "Courrier"
+type = "vaisseau"
+parent = "Vaisseau"
+values = { "Vitesse" = { base = 300000 }, "Croisière" = { base = 7000000 }, "Taille" = { base = 1 }, "Risque accepté" = { base = 20 } }
+
+# A large, slow freighter whose captain takes none it can avoid.
+[[profile]]
+name = "Cargo"
+type = "vaisseau"
+parent = "Vaisseau"
+values = { "Vitesse" = { base = 100000 }, "Croisière" = { base = 2500000 }, "Taille" = { base = 8 }, "Risque accepté" = { base = 2 } }
+
+# What is noted of those who travel. Nothing triggers these: the trip does.
+[[profile]]
+name = "Arrivée"
+type = "personnage"
+parent = "Personnage"
+
+[[profile]]
+name = "Route introuvable"
+type = "personnage"
+parent = "Personnage"
+
+[[profile]]
+name = "Accès refusé"
+type = "personnage"
+parent = "Personnage"
+
+[[profile]]
+name = "Avarie"
+type = "personnage"
+parent = "Personnage"
 
 [[profile]]
 name = "Quartier"
@@ -236,7 +314,8 @@ parent = "Lieu"
 name = "Planète"
 type = "lieu"
 parent = "Lieu"
-values = { "Dégagement de croisière" = { has = true } }
+# Too small a port for the largest ships, which aim for a station instead.
+values = { "Dégagement de croisière" = { has = true }, "Taille accueillie" = { base = 6 } }
 
 [[profile]]
 name = "Bâtiment"
@@ -369,7 +448,19 @@ reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]
 max_intensity = 4
 max_sensitivity = 2
 # Each captain keeps their own room off a zone and bows their way to their own side.
-ways = { margin = [10, 70], bulge = 14, skew = 90, side = 15, sweep = [900, 4000] }
+risk = "Risque accepté"
+docking = { size = "Taille", largest = "Taille accueillie" }
+trip_acts = { arrived = "Arrivée", no_way = "Route introuvable", shut = "Accès refusé", harmed = "Avarie" }
+ways = { margin = [10, 70], margin_per_size = 5, bulge = 14, skew = 90, side = 15, sweep = [900, 4000] }
+
+# Read where one is, not where one lives: a few days change next to nothing, years do.
+[[link]]
+name = "La garnison déteint"
+from = "Militarisme"
+to = "Esprit militaire"
+coefficient = 30
+scope = "contents"
+here = true
 
 # What pushes anger: the place one is in, one's own piety and the people around.
 [[link]]

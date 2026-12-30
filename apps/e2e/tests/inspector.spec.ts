@@ -32,8 +32,11 @@ test("shows a place only the properties of its type", async ({ page }) => {
     .click();
 
   await expect(page.getByRole("button", { name: /^Piété 40/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^(Agilité|Colère)/ })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Corps" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^(Agilité|Colère|Robustesse|Vigueur)/ }),
+  ).toHaveCount(0);
+  // The one bodily number a place has: the largest ship it takes.
+  await expect(page.getByRole("button", { name: /^Taille accueillie/ })).toBeVisible();
 });
 
 test("says when no entity has the name searched", async ({ page }) => {
