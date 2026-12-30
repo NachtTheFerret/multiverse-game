@@ -339,6 +339,7 @@ impl Region {
         self.give_up(id);
         self.orbits.remove(&id);
         self.entity_mut(id)?.located_in_id = None;
+        self.departed.insert(id);
         self.trips.insert(id, trip);
         self.saved = false;
         Ok(arrives)

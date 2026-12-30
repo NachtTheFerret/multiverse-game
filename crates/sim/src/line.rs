@@ -70,7 +70,7 @@ impl Line {
     // Where one of that rank joins.
     pub(crate) fn place_for(&self, first: bool) -> usize {
         if first {
-            self.waiting.iter().take_while(|w| w.first).count()
+            self.waiting.partition_point(|w| w.first)
         } else {
             self.waiting.len()
         }

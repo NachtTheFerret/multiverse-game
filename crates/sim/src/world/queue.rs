@@ -255,6 +255,7 @@ impl World {
     // Nothing of one traveller stops the world. Only the head of a line is read: what is behind
     // costs nothing, so this may run at each order.
     pub(super) fn serve(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {
+        self.drop_departed();
         let entrances: Vec<_> = self.queues.keys().copied().collect();
         let mut gave_up = Vec::new();
         for (from, to) in entrances {
@@ -369,6 +370,26 @@ impl World {
         let mut lines = std::mem::take(&mut self.queues);
         for (&(from, _), line) in &mut lines {
             line.retain(|waiting| self.stands(from, waiting.traveller));
+        }
+        self.queues = lines;
+    }
+
+    // Who has left its gate since it lined up has lost its place. Only those who have moved are
+    // looked at.
+    fn drop_departed(&mut self) {
+        let departed: Vec<_> = (self.regions.values_mut())
+            .flat_map(Region::take_departed)
+            .collect();
+        if departed.is_empty() {
+            return;
+        }
+        let mut lines = std::mem::take(&mut self.queues);
+        for (&(from, _), line) in &mut lines {
+            for &traveller in &departed {
+                if line.holds(traveller) && !self.stands(from, traveller) {
+                    line.leave(traveller);
+                }
+            }
         }
         self.queues = lines;
     }

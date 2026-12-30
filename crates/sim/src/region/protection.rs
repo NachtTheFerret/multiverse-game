@@ -119,6 +119,7 @@ impl Region {
         damage.broken |= breaks;
         self.saved = false;
         if breaks {
+            self.departed.insert(id);
             self.break_down(id, now)?;
             // Its call for help; who hears it comes with what people know.
             let rules = catalog.rules();

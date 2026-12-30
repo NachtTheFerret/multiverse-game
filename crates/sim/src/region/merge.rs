@@ -406,6 +406,7 @@ impl Region {
         if let Some(entity) = self.entities.get_mut(&id) {
             entity.ended_at = Some(now);
         }
+        self.departed.insert(id);
         self.saved = false;
     }
 }

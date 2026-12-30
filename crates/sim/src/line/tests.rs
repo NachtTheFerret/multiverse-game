@@ -70,7 +70,7 @@ fn counts_the_turn_at_an_entrance_never_shut_as_it_counts_any_other() {
             .into_iter()
             .flat_map(|date| (0..40).map(move |a| (date, a)))
         {
-            let date = at(date.max(since));
+            let date = at(date);
             for line in [None, Some(&line)] {
                 let read = turn(line, flow, date, ahead, Some);
                 assert_eq!(Some(turn_always_open(line, flow, date, ahead)), read);

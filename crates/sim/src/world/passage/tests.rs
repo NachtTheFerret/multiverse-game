@@ -2156,3 +2156,22 @@ fn never_lets_who_leads_a_voyage_end_in_a_larger_group() {
     assert!(load.entity(other).expect("noted").ended_at.is_some());
     assert_eq!(load.group(two.ship).expect("a group").headcount, 15);
 }
+
+#[test]
+fn loses_its_place_when_it_left_and_came_back_before_another_order() {
+    let mut two = two();
+    narrow(&mut two);
+    let ships = ships(&mut two, 2);
+    for &ship in &ships[..3] {
+        send(&mut two, ship).expect("in line");
+    }
+    let aside = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, ships[2], aside);
+
+    let newcomer = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, newcomer, two.here.place);
+    send(&mut two, newcomer).expect("in line");
+    inside(&mut two.world, ships[2], two.here.place);
+
+    assert_eq!(line(&two), [ships[1], newcomer]);
+}

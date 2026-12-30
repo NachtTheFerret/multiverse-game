@@ -1,6 +1,8 @@
 //! The door of a full way: who came waits there, in its place, until its turn. It gives up past
 //! what it accepts to wait, and the way is asked again as it leaves.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::super::access::both;
@@ -45,6 +47,14 @@ impl Region {
             line.leave(id);
         }
         self.saved = false;
+    }
+
+    // Who has left its place since this was last asked.
+    pub(crate) fn take_departed(&mut self) -> BTreeSet<Id<Entity>> {
+        if !self.departed.is_empty() {
+            self.saved = false;
+        }
+        std::mem::take(&mut self.departed)
     }
 
     pub(crate) fn set_transit(&mut self, transit: Transit) {
