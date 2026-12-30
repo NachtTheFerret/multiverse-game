@@ -170,7 +170,8 @@ left as it is.
 | `[[end]]` | `place`, `owner`, `first` (a tag) |
 
 An `[[entity]]` says its `system`, or is in that of its `location` or of what it turns around, else
-in the first. Home, location and orbit stay within one system. What a gate is, a portal or a
+in the first. Home, location and orbit stay within one system. On the way between two systems, what
+is aboard lives its days, cut off from both. What a gate is, a portal or a
 floating city, is content: its profile and tags.
 
 Importing adds the passages and ends that are not there and leaves the others; the places of the

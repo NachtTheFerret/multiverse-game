@@ -323,6 +323,42 @@ impl World {
         Ok(arrives)
     }
 
+    // Lets something happen aboard a traveller between two systems.
+    pub(super) fn aboard_of<T>(
+        &mut self,
+        traveller: Id<Entity>,
+        live: impl FnOnce(&mut Region) -> Result<T, EntityError>,
+    ) -> Result<T, EntityError> {
+        let voyage = self.voyages.get_mut(&traveller);
+        let voyage = voyage.ok_or(EntityError::UnknownEntity(traveller))?;
+        let home = voyage.load.id();
+        self.regions
+            .entry(home)
+            .or_insert_with(|| Region::new(home, self.now))
+            .lend_count(&mut voyage.load);
+        let found = live(&mut voyage.load);
+        if let Some(home) = self.regions.get_mut(&home) {
+            home.take_back_count(&voyage.load);
+        }
+        found
+    }
+
+    // Those between two systems live their day as the others do, cut off from the rest.
+    pub(super) fn live_aboard(
+        &mut self,
+        catalog: &Catalog,
+        now: GameTime,
+        seed: u64,
+    ) -> Result<(), EntityError> {
+        let under_way: Vec<_> = self.voyages.keys().copied().collect();
+        for traveller in under_way {
+            self.aboard_of(traveller, |load| {
+                load.beat_aboard(catalog, traveller, now, seed)
+            })?;
+        }
+        Ok(())
+    }
+
     // Hands the voyages due by that date to their systems, the first to arrive first. Shut to
     // it, a door keeps the traveller waiting: the next day tries again.
     pub(super) fn deliver(&mut self, catalog: &Catalog, now: GameTime) -> Result<(), EntityError> {

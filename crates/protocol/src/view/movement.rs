@@ -413,13 +413,10 @@ fn newest(
     actor: Option<Id<Entity>>,
     most: usize,
 ) -> Vec<FactView> {
-    let mut latest: Vec<_> = region
-        .facts()
-        .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
-        .collect();
-    latest.reverse();
-    latest
+    region
+        .facts_newest_first()
         .into_iter()
+        .filter(|fact| actor.is_none_or(|actor| fact.actor_id == actor))
         .take(most)
         .filter_map(|fact| {
             let act = catalog.profile(fact.act_profile_id)?;

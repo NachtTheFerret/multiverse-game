@@ -265,11 +265,14 @@ impl Region {
 
     // The fact a group's act adds to: the same act, at the same place and against the same,
     // in the same stretch of days.
-    fn tallied(&self, catalog: &Catalog, seen: &Fact) -> Option<Fact> {
+    pub(super) fn tallied(&self, catalog: &Catalog, seen: &Fact) -> Option<Fact> {
         seen.members?;
         let days = u64::from(catalog.rules()?.tally_days);
         let from = seen.at.seconds() / SECONDS_PER_DAY / days * days * SECONDS_PER_DAY;
-        let recent = self.facts.values().rev();
+        // Only those of this system, whose identifiers follow their dates: one that landed here
+        // from another has its own.
+        let ours = Id::new(self.id, 0)..=Id::new(self.id, self.created + 1);
+        let recent = self.facts.range(ours).rev().map(|(_, fact)| fact);
         recent
             .take_while(|fact| fact.at.seconds() >= from)
             .find(|fact| {

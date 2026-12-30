@@ -164,6 +164,7 @@ impl World {
         for region in self.regions.values_mut() {
             region.beat(catalog, next, seed)?;
         }
+        self.live_aboard(catalog, next, seed)?;
         Ok(())
     }
 

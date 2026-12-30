@@ -72,9 +72,11 @@ impl Region {
                     kept.push(id);
                     continue;
                 };
-                // The larger one stays, the older of two as large.
+                // The larger one stays, the older of two as large. Who leads a voyage always
+                // does: the voyage is known by them.
                 let other = kept[at];
-                let larger = self.members(id) > self.members(other);
+                let larger = self.members(id) > self.members(other) && self.leads != Some(other)
+                    || self.leads == Some(id);
                 let (stays, goes) = if larger { (id, other) } else { (other, id) };
                 self.merge(catalog, stays, goes, now)?;
                 kept[at] = stays;

@@ -148,21 +148,35 @@ fn catalog_with(rules: Rules) -> Catalog {
                 splits_groups: false,
             },
         ],
-        effects: vec![Effect {
-            id: id(1),
-            name: "shaken".to_owned(),
-            exclusive_family: None,
-            strength: 0,
-            duration: None,
-            tag_mode: TagMode::All,
-            tags: Default::default(),
-            modifiers: vec![Modifier::Add {
-                property: id(PIETY),
-                amount: points(10),
-            }],
-            actions: Vec::new(),
-            reach: Default::default(),
-        }],
+        effects: vec![
+            Effect {
+                id: id(1),
+                name: "shaken".to_owned(),
+                exclusive_family: None,
+                strength: 0,
+                duration: None,
+                tag_mode: TagMode::All,
+                tags: Default::default(),
+                modifiers: vec![Modifier::Add {
+                    property: id(PIETY),
+                    amount: points(10),
+                }],
+                actions: Vec::new(),
+                reach: Default::default(),
+            },
+            Effect {
+                id: id(2),
+                name: "lulled".to_owned(),
+                exclusive_family: None,
+                strength: 0,
+                duration: Some(SECONDS_PER_DAY),
+                tag_mode: TagMode::All,
+                tags: Default::default(),
+                modifiers: Vec::new(),
+                actions: Vec::new(),
+                reach: Default::default(),
+            },
+        ],
         rules: Some(rules),
         tags: vec![Tag {
             id: id(PASS),
@@ -1879,4 +1893,73 @@ fn takes_who_has_one_of_the_things_it_accepts() {
 
         assert_eq!(sent.is_ok(), passes, "{accepts:?} {who}");
     }
+}
+
+#[test]
+fn lives_its_days_aboard_on_the_way() {
+    let mut two = two();
+    let sailor = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+    inside(&mut two.world, sailor, two.ship);
+    two.send().expect("an open passage");
+
+    // What lasts a day is over before getting there.
+    let now = two.world.now();
+    let catalog = two.catalog.clone();
+    let lulled = |load: &mut Region| load.add_effect(&catalog, sailor, id(2), now);
+    two.world.aboard_of(two.ship, lulled).expect("aboard");
+    two.days(1);
+
+    let load = two.world.voyage(two.ship).expect("under way").load();
+    assert!(load.effects(&catalog, sailor).expect("aboard").is_empty());
+}
+
+#[test]
+fn gives_who_is_born_aboard_a_name_of_its_own_and_lands_it_too() {
+    let mut two = two();
+    two.send().expect("an open passage");
+    let now = two.world.now();
+    let catalog = &two.catalog;
+    let born_aboard = two
+        .world
+        .aboard_of(two.ship, |load| load.create(catalog, None, id(PLAIN), now))
+        .expect("aboard");
+    let born_behind = born(&mut two.world, &two.catalog, two.here.region, PLAIN);
+
+    two.days(2);
+
+    assert_ne!(born_aboard, born_behind);
+    let there = two.world.region(two.there.region).expect("a system");
+    let landed = there.entity(born_aboard).expect("arrived");
+    assert_eq!(landed.located_in_id, Some(two.there.place));
+}
+
+#[test]
+fn never_lets_who_leads_a_voyage_end_in_a_larger_group() {
+    let mut two = two();
+    let region = two.world.region_mut(two.here.region);
+    region.make_group(two.ship, 5).expect("a group");
+    // Long enough for the day on which groups are sorted.
+    let long = Passage {
+        seconds: 60 * SECONDS_PER_DAY,
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(long))
+        .expect("two systems");
+    two.send().expect("an open passage");
+    let now = two.world.now();
+    let catalog = two.catalog.clone();
+    let crowd = |load: &mut Region| {
+        let other = load.create(&catalog, None, id(PLAIN), now)?;
+        load.make_group(other, 10)?;
+        Ok(other)
+    };
+    let other = two.world.aboard_of(two.ship, crowd).expect("aboard");
+
+    two.days(31);
+
+    let load = two.world.voyage(two.ship).expect("under way").load();
+    assert_eq!(load.entity(two.ship).expect("leads").ended_at, None);
+    assert!(load.entity(other).expect("noted").ended_at.is_some());
+    assert_eq!(load.group(two.ship).expect("a group").headcount, 15);
 }
