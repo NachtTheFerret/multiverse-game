@@ -505,6 +505,16 @@ pub struct Mode {
     pub handling: Handling,
     /// The number of a body that says how far off it, in kilometres, this mode cannot be used.
     pub clear_of: Option<Id<Property>>,
+    /// What the danger of zones is multiplied by in it: one is as in the ordinary way.
+    #[serde(default = "Mode::as_ordinary")]
+    pub danger: u8,
+}
+
+impl Mode {
+    /// The danger of a mode when the content says nothing.
+    pub const fn as_ordinary() -> u8 {
+        1
+    }
 }
 
 /// The settings of the whole world that values follow.

@@ -71,6 +71,13 @@ impl Trip {
         points
     }
 
+    // What the danger of zones is multiplied by where it is at that date.
+    pub(super) fn danger(&self, at: GameTime) -> u8 {
+        let gone = at.seconds().saturating_sub(self.departs.seconds());
+        let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
+        started.map_or(1, |stage| stage.danger)
+    }
+
     pub(super) fn position(&self, at: GameTime) -> Position {
         let gone = at.seconds().saturating_sub(self.departs.seconds());
         let started = self.stages.iter().rev().find(|stage| stage.after <= gone);
@@ -252,8 +259,8 @@ impl Region {
                     }
                 };
                 stages = route.ok_or(EntityError::NoWay(id))?.stages;
-                // One stage is the trip itself.
-                if stages.len() == 1 {
+                // One stage is the trip itself, unless its mode says more of it.
+                if stages.len() == 1 && stages[0].danger == 1 {
                     let only = stages.remove(0);
                     (legs, phases) = (only.legs, only.phases);
                 }

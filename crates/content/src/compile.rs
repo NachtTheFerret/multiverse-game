@@ -275,6 +275,7 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
                         turn: number(&mode.turn)?,
                     },
                     clear_of: number(&mode.clear_of)?,
+                    danger: mode.danger.unwrap_or(Mode::as_ordinary()),
                 })
             })
             .collect::<Result<_, ContentError>>()?,

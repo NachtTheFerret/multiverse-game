@@ -408,6 +408,11 @@ pub struct ZoneEntry {
     pub effect: Option<String>,
     /// The number of a ship that takes that much percent off the slowing and the danger.
     pub eased_by: Option<String>,
+    /// The mean size of the rocks, for a field of them, counted as the size of ships is.
+    #[serde(default)]
+    pub rock: u32,
+    /// What it does instead to a ship smaller than the rock that strikes it.
+    pub crush: Option<String>,
     /// Days after the birth of the world when it first is there.
     #[serde(default)]
     pub starts: u64,
@@ -612,6 +617,8 @@ pub struct ModeEntry {
     pub turn: Option<String>,
     /// The number of a body saying how far off it, in kilometres, this way cannot be used.
     pub clear_of: Option<String>,
+    /// What the danger of zones is multiplied by in it; 1 without it.
+    pub danger: Option<u8>,
 }
 
 /// The settings of the whole world, in whole points.

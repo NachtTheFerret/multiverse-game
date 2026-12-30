@@ -107,6 +107,14 @@ from `starts` (days), for `lasts` days, again `every` so many days.
 `danger` is the chance, in percent for a day spent in it, that `effect` is put on the ship and
 those aboard, under way or at rest (a ship is what has a speed; places and people without one are left alone); `eased_by` takes off the danger
 too. A ship goes round a zone whose danger is past
+`accepted_risk` (in `[rules]`, 5 by default; `risk` there names a number of the ship that replaces
+it for that ship), unless its entry says `cross = true`.
+
+`rock` makes the zone a field of rocks of that mean size, counted as the docking size of ships is:
+a ship is struck once a day, and once more for each time it is as large as the rocks, each strike
+drawing a rock of up to twice the mean. A rock larger than the ship puts `crush` instead of
+`effect`. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
+
 `ways = { margin, margin_per_size, bulge, skew, side, sweep }` in `[rules]` makes each captain draw their own way,
 a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no
 one through, in percent of its radius: one that accepts more risk than the world does draws in
@@ -121,10 +129,7 @@ of the span more for each point of docking size, sizes running from 0 to 10. Whe
 
 `trip_acts = { arrived, no_way, shut, harmed }` in `[rules]` names the acts noted of those who
 travel: on getting there, on finding no way, or a door shut or too small, and when a dangerous zone harms a
-ship. A case left out notes nothing.
-
-`accepted_risk` (in `[rules]`, 5 by default; `risk` there names a number of the ship that replaces
-it for that ship), unless its entry says `cross = true`.
+ship, once for each collision in a field. A case left out notes nothing.
 
 ## Orbits
 

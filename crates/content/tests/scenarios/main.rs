@@ -3,6 +3,7 @@
 //! They stay here to be replayed by the later steps.
 
 mod aim;
+mod fields;
 mod galaxy;
 mod groups;
 mod groups_life;

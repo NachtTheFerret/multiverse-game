@@ -53,7 +53,8 @@ impl Region {
                 }
             }
         }
-        let mut harmed: BTreeMap<Id<Entity>, Vec<Id<Effect>>> = BTreeMap::new();
+        // Each ship struck, with what was put on it and how many times it was struck.
+        let mut harmed: BTreeMap<Id<Entity>, (Vec<Id<Effect>>, u64)> = BTreeMap::new();
         let under_way = self.trips.iter().filter(|(_, trip)| trip.space);
         let mut ships: Vec<_> = under_way.map(|(&ship, trip)| (ship, Some(trip))).collect();
         let resting = if zones.is_empty() {
@@ -70,29 +71,39 @@ impl Region {
                 let there = trip.is_none_or(|trip| at >= trip.departs);
                 flown.push(there.then(|| self.position(ship, at)).transpose()?);
             }
+            let size = self.size(catalog, ship)?;
             for (centre, rank, zone, effect, middles) in &zones {
-                let both = flown.iter().zip(middles);
-                let inside = both.filter(|(there, middle)| {
-                    there
-                        .zip(**middle)
-                        .is_some_and(|(there, middle)| touches([there, there], middle, zone))
-                });
-                let inside = inside.count() as u64;
+                let both = hours.iter().zip(flown.iter().zip(middles));
+                // The hours spent inside, each counting for what its mode multiplies by.
+                let inside: u64 = both
+                    .filter(|(_, (there, middle))| {
+                        there
+                            .zip(**middle)
+                            .is_some_and(|(there, middle)| touches([there, there], middle, zone))
+                    })
+                    .map(|(&at, _)| u64::from(trip.map_or(1, |trip| trip.danger(at))))
+                    .sum();
                 if inside == 0 {
                     continue;
                 }
                 // The chance of a day, for the hours spent inside.
                 let chance = eased(zone.danger, self.ease(catalog, ship, zone)?);
                 let odds = u64::from(chance) * inside / HOURS;
-                let name = [
-                    seed,
-                    ship.bits(),
-                    centre.bits(),
-                    *rank as u64,
-                    now.seconds(),
-                ];
-                if draw(name) % 10_000 < odds {
-                    harmed.entry(ship).or_default().push(*effect);
+                for strike in 0..zone.strikes(size) {
+                    // Each strike of a day draws its own: the first as a zone that is no field.
+                    let rank = *rank as u64 | strike << 32;
+                    let name = [seed, ship.bits(), centre.bits(), rank, now.seconds()];
+                    let drawn = draw(name);
+                    if drawn % 10_000 >= odds {
+                        continue;
+                    }
+                    // A rock of the field is up to twice the mean size.
+                    let large = u64::from(zone.rock).saturating_mul(2) + 1;
+                    let rock = (drawn >> 32) % large;
+                    let put = zone.crush_id.filter(|_| rock > size).unwrap_or(*effect);
+                    let (effects, times) = harmed.entry(ship).or_default();
+                    effects.push(put);
+                    *times += u64::from(zone.rock > 0);
                 }
             }
         }
@@ -100,14 +111,20 @@ impl Region {
             return Ok(());
         }
         let noted = catalog.rules().and_then(|rules| rules.trip_acts.harmed);
-        for &ship in harmed.keys() {
-            self.note(noted, ship);
+        // Noted once a day, and as many times as rocks struck: each collision counts.
+        for (&ship, &(_, times)) in &harmed {
+            for _ in 0..times.max(1) {
+                self.note(noted, ship);
+            }
         }
         // The ship and all that is in it, however deep, read in one pass.
         let mut struck = Vec::new();
         for entity in self.entities() {
             for place in self.around(Some(entity.id))? {
-                let effects = harmed.get(&place).into_iter().flatten();
+                let effects = harmed
+                    .get(&place)
+                    .into_iter()
+                    .flat_map(|(effects, _)| effects);
                 struck.extend(effects.map(|&effect| (entity.id, effect)));
             }
         }
