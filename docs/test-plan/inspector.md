@@ -19,14 +19,14 @@
 | B | Two links that push alike are told apart, a cancelled effect names what cancels it | covered | `movement.test.ts`, `view/movement/tests.rs` |
 | B | A long curve: only the names and days that have room are written | covered | `movement.test.ts` |
 | N | A push that wore out or got worse says by how much, and the sum still gives the target | covered | `movement.test.ts`, `view/movement/tests.rs` |
-| N | A weak cause moves a bar slower than a strong one, and will changes the pace | covered | `scenarios/speed.rs`, `region/pace/tests.rs`, `view/movement/tests.rs`, `scenarios/settings.rs` |
+| N | A weak cause moves a bar slower than a strong one, and will changes the pace | covered | `scenarios/speed.rs`, `region/values/pace/tests.rs`, `view/movement/tests.rs`, `scenarios/settings.rs` |
 | B | A wider bar and a fifth level written in the files are followed | covered | `scenarios/step_2.rs`, `catalog/tests.rs` |
 | N | A link that only worsens one way does not amplify the other | covered | `scenarios/wear.rs` |
-| N | A second bite only raises the degree and keeps the first biter | covered | `region/events/tests.rs` |
-| N | A gradual link rises little by little between levels | covered | `region/push/tests.rs`, settings |
-| N | A crisis comes at a risk that grows with a value and that the person sways | covered | `scenarios/risk.rs`, `region/events/tests.rs` |
+| N | A second bite only raises the degree and keeps the first biter | covered | `region/acts/events/tests.rs` |
+| N | A gradual link rises little by little between levels | covered | `region/values/push/tests.rs`, settings |
+| N | A crisis comes at a risk that grows with a value and that the person sways | covered | `scenarios/risk.rs`, `region/acts/events/tests.rs` |
 | N | A crisis names whoever pushed the hardest from outside, or nobody | covered | `scenarios/aim.rs` |
-| N | An act done again and again is felt less, and comes back when it stops | covered | `scenarios/habit.rs`, `region/habit/tests.rs` |
+| N | An act done again and again is felt less, and comes back when it stops | covered | `scenarios/habit.rs`, `region/acts/habit/tests.rs` |
 | N | Only an act that aims names a target; a place is blamed on its author for a time | covered | `scenarios/aim.rs`, settings |
 | N | See the map of a system, its zones, trips by the way they take, ships at rest and who is aboard, and open what is clicked | covered | e2e, `view/map/tests.rs`, `map-layout.test.ts`, `map-labels.test.ts` |
 | B | A walk within one body is not drawn; a system the world lacks shows no map | covered | `view/map/tests.rs` |
