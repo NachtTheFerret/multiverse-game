@@ -99,6 +99,10 @@ impl Region {
         if harmed.is_empty() {
             return Ok(());
         }
+        let noted = catalog.rules().and_then(|rules| rules.trip_acts.harmed);
+        for &ship in harmed.keys() {
+            self.note(noted, ship);
+        }
         // The ship and all that is in it, however deep, read in one pass.
         let mut struck = Vec::new();
         for entity in self.entities() {

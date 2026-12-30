@@ -179,6 +179,19 @@ pub struct Docking {
     pub largest_property_id: Id<Property>,
 }
 
+/// The acts noted of those who travel; one left out notes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TripActs {
+    /// Whoever gets where they set out for.
+    pub arrived: Option<Id<Profile>>,
+    /// Whoever finds no way through the zones, and stays.
+    pub no_way: Option<Id<Profile>>,
+    /// Whoever finds a door shut to them, and stays.
+    pub shut: Option<Id<Profile>>,
+    /// A ship harmed in a dangerous zone.
+    pub harmed: Option<Id<Profile>>,
+}
+
 /// A model that entities take their values from. A profile never changes once it is used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
@@ -481,6 +494,9 @@ pub struct Rules {
     /// How large a place takes. Without it, everything goes everywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub docking: Option<Docking>,
+    /// The acts noted of those who travel.
+    #[serde(default)]
+    pub trip_acts: TripActs,
     /// What a traveller accelerates, brakes and turns with.
     #[serde(default)]
     pub handling: Handling,
