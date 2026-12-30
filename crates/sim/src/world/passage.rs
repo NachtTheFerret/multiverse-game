@@ -9,7 +9,6 @@ use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Effect, Property, Tag};
 use crate::id::{Id, RegionId};
-use crate::region::EffectiveTag;
 use crate::region::Position;
 use crate::region::danger::draw;
 use crate::region::entity::Entity;
@@ -432,7 +431,7 @@ impl World {
             }
         }
         let tags = voyage.load.tags(catalog, traveller)?;
-        let passes = |access: &Access| carries(&tags, access);
+        let passes = |access: &Access| access.lets_through(&tags);
         // A passage taken away since does not stop who was already in it.
         let through = self
             .passage(voyage.from, voyage.to)
@@ -459,14 +458,6 @@ impl World {
             return Err(EntityError::NoWay(gate.place));
         }
         Ok(())
-    }
-}
-
-// Whether who carries these tags may use what that access holds.
-pub(super) fn carries(tags: &[EffectiveTag], access: &Access) -> bool {
-    match access {
-        Access::Closed => false,
-        Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
     }
 }
 

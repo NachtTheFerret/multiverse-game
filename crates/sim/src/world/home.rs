@@ -2,7 +2,7 @@
 //! and without one that system through the void. No one is held between two for ever.
 
 use super::eject::drifting;
-use super::passage::{LONGEST, carries};
+use super::passage::LONGEST;
 use super::{Gate, World};
 use crate::catalog::Catalog;
 use crate::id::{Id, RegionId};
@@ -28,7 +28,7 @@ impl World {
         let reached = |gate: &Gate| {
             let passage = self.passage(at, *gate).filter(|_| by_passage);
             let access = passage.and_then(|passage| passage.access);
-            access.is_none_or(|access| carries(&tags, &access))
+            access.is_none_or(|access| access.lets_through(&tags))
         };
         let gates = self.passages.keys().flat_map(|&(one, other)| [one, other]);
         let gates = gates.filter(|gate| gate.region == home && reached(gate));
@@ -110,7 +110,7 @@ impl World {
                 continue;
             }
             if there
-                .shut_to(place, |access| carries(&tags, access))?
+                .shut_to(place, |access| access.lets_through(&tags))?
                 .is_none()
             {
                 return Ok(Some(place));
