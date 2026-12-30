@@ -7,7 +7,7 @@ use super::eject::{drifting, shuts};
 use super::means::passes_through;
 use super::{Flow, Sizes, World};
 use crate::catalog::Catalog;
-use crate::catalog::records::Effect;
+use crate::catalog::records::{Effect, Property};
 use crate::id::{Id, RegionId};
 use crate::region::Position;
 use crate::region::danger::draw;
@@ -83,6 +83,10 @@ pub struct Passage {
     pub flow: Option<Flow>,
     /// The sizes it takes.
     pub sizes: Sizes,
+    /// A number a traveller must have some of to take it, as the speed of a mode says it has
+    /// the engine for it.
+    #[serde(default)]
+    pub needs: Option<Id<Property>>,
     /// For one that throws out who is inside when it shuts: how far off the way, at most, in
     /// metres.
     pub collapses: Option<u64>,

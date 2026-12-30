@@ -1782,3 +1782,21 @@ fn drifts_in_its_quickest_mode_after_being_thrown_out() {
     // Some 10 000 km at a hundred kilometres an hour, where it was ten.
     assert!(fast < plain / 5, "{fast} {plain}");
 }
+
+#[test]
+fn takes_only_who_has_what_the_passage_asks_for() {
+    let mut two = two();
+    let passage = Passage {
+        seconds: SECONDS_PER_DAY,
+        needs: Some(id(FAST)),
+        ..Passage::default()
+    };
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let jumper = born(&mut two.world, &two.catalog, two.here.region, JUMPER);
+    inside(&mut two.world, jumper, two.here.place);
+
+    assert_eq!(two.send(), Err(EntityError::Lacks(id(FAST))));
+    assert!(send(&mut two, jumper).is_ok());
+}

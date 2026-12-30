@@ -141,6 +141,9 @@ pub enum EntityError {
     /// It is too large or too small for the passage.
     #[error("{0:?} is not of a size this passage takes")]
     WrongSize(Id<Entity>),
+    /// The passage asks for something the traveller has none of, as a special engine.
+    #[error("this passage asks for property {0:?}, which the traveller has none of")]
+    Lacks(Id<Property>),
     /// The wait is longer than it accepts.
     #[error("{0:?} would wait longer than it accepts")]
     TooLong(Id<Entity>),
