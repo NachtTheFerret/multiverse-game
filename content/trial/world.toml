@@ -81,6 +81,7 @@ name = "Planète d'essai"
 profile = "Planète"
 location = "Système d'essai"
 orbit = { around = "Soleil d'essai", distance = 150000000, days = 364 }
+values = { "Dégagement de croisière" = 500000 }
 
 [[entity]]
 name = "Taverne d'essai"
@@ -92,6 +93,7 @@ location = "Quartier d'essai"
 name = "Soleil d'essai"
 profile = "Étoile"
 location = "Système d'essai"
+values = { "Dégagement de croisière" = 70000000 }
 
 # A moon turns around the planet, which itself turns around the sun.
 [[entity]]
@@ -99,6 +101,7 @@ name = "Lune d'essai"
 profile = "Planète"
 location = "Système d'essai"
 orbit = { around = "Planète d'essai", distance = 400000, days = 28, angle = 90 }
+values = { "Dégagement de croisière" = 100000 }
 
 # A station that stays where it is.
 [[entity]]

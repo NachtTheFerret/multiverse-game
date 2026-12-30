@@ -113,9 +113,27 @@ min = 0
 max = 1000000000
 speed = 1000000000
 
+# A second engine, far faster, which cannot be used close to a world or a star: how close is
+# written on each of them, in kilometres.
+[[property]]
+name = "Croisière"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000000000
+speed = 1000000000
+
+[[property]]
+name = "Dégagement de croisière"
+kind = "number"
+carried_by = "body"
+min = 0
+max = 1000000000
+speed = 1000000000
+
 [[profile_type]]
 name = "vaisseau"
-properties = ["Contact", "Vitesse"]
+properties = ["Contact", "Vitesse", "Croisière"]
 [[profile_type]]
 name = "lieu"
 # The usual value of those who live there, and what the place itself is like.
@@ -185,7 +203,7 @@ values = { "Contact" = { base = 100 } }
 [[profile]]
 name = "Navette"
 type = "vaisseau"
-values = { "Contact" = { base = 100 }, "Vitesse" = { base = 500000 } }
+values = { "Contact" = { base = 100 }, "Vitesse" = { base = 200000 }, "Croisière" = { base = 5000000 } }
 
 [[profile]]
 name = "Quartier"
@@ -207,6 +225,7 @@ parent = "Lieu"
 name = "Étoile"
 type = "lieu"
 parent = "Lieu"
+values = { "Dégagement de croisière" = { has = true } }
 
 [[profile]]
 name = "Station"
@@ -217,6 +236,7 @@ parent = "Lieu"
 name = "Planète"
 type = "lieu"
 parent = "Lieu"
+values = { "Dégagement de croisière" = { has = true } }
 
 [[profile]]
 name = "Bâtiment"
@@ -342,6 +362,7 @@ percent = { "Agilité" = 10 }
 
 [rules]
 speed = "Vitesse"
+modes = [{ speed = "Croisière", clear_of = "Dégagement de croisière" }]
 levels = [16, 46, 71, 89]
 resistance = 125
 reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]

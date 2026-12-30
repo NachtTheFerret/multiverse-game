@@ -18,6 +18,7 @@ mod step_2_facts;
 mod step_2_living;
 mod step_3;
 mod step_3_journeys;
+mod trial_trips;
 mod trip_facts;
 mod trips;
 mod wear;
