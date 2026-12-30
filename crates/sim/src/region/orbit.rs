@@ -60,6 +60,10 @@ impl Region {
                 self.orbits.remove(&id);
             }
         }
+        // Moved by hand, it is no longer where it stopped.
+        if let Some(damage) = self.damaged.get_mut(&id) {
+            damage.adrift = None;
+        }
         self.saved = false;
         Ok(())
     }

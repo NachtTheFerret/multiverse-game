@@ -400,15 +400,15 @@ impl Region {
     ) -> Result<(), EntityError> {
         self.check_still(id)?;
         self.check_within(Within::Location, id, place)?;
-        // Moved by hand, it is no longer where it stopped.
-        if let Some(damage) = self.damaged.get_mut(&id) {
-            damage.adrift = None;
-        }
         // Without an orbit its position is counted from where it is: that must not come back.
         if let Some(place) = place
             && self.orbit(id).is_none()
         {
             self.check_anchor(id, place)?;
+        }
+        // Moved by hand, it is no longer where it stopped.
+        if let Some(damage) = self.damaged.get_mut(&id) {
+            damage.adrift = None;
         }
         self.entity_mut(id)?.located_in_id = place;
         self.saved = false;

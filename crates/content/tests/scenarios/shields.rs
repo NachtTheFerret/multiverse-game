@@ -207,6 +207,42 @@ fn stops_where_it_is_a_ship_that_breaks_down_under_way() {
     assert_ne!(Ok(stopped), goal);
 }
 
+#[test]
+fn leaves_where_it_was_going_a_ship_broken_by_the_shock_of_its_last_day() {
+    // A trip of less than a day: the shocks of the day are drawn once it is there.
+    let near = WORLD.replace("hull = { base = 100 }, shield = { base = 15 }", "hull = { base = 5 }")
+        .replace(
+            "location = \"port\"",
+            "location = \"port\"\ngoing = \"near\"\ncross = true\n[[entity]]\nname = \"near\"\nprofile = \"place\"\norbit = { around = \"sun\", distance = 2000 }",
+        );
+    let mut played = Played::new(&near);
+
+    played.days(2);
+
+    let (boat, near) = (played.id("boat"), played.id("near"));
+    let region = played.region();
+    let held = region.entity(boat).expect("the boat").located_in_id;
+    assert_eq!(held, Some(near));
+    assert_eq!(
+        region.damage(boat).map(|d| (d.broken, d.adrift)),
+        Some((true, None))
+    );
+}
+
+#[test]
+fn harms_as_before_an_unshielded_ship_struck_by_a_rock_of_nothing() {
+    // Rocks of one point are drawn of sizes zero, one and two.
+    let pebbles = WORLD
+        .replace(", shield = { base = 15 }", "")
+        .replace("effect = \"dent\"", "effect = \"dent\"\nrock = 1");
+    let mut played = Played::new(&pebbles);
+
+    played.days(60);
+
+    let (_, _, noted) = played.worn();
+    assert_eq!(noted, 60);
+}
+
 // When the boat reaches a far port, a shower across the way that it only enters if it may.
 fn arrives(shield: u32) -> u64 {
     let text = WORLD

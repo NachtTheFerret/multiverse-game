@@ -105,6 +105,10 @@ impl Region {
             own.map(|(&(_, tag), own)| (tag, own.change, own.visibility))
                 .collect::<Vec<_>>()
         };
+        // What shocks have struck stays apart: its wear and where it stopped are its own.
+        if self.damaged.contains_key(&one) || self.damaged.contains_key(&other) {
+            return Ok(false);
+        }
         if added(one) != added(other) || tags(one) != tags(other) {
             return Ok(false);
         }

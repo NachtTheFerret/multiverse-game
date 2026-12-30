@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{EntityError, Position, Region};
+use super::{EntityError, Position, Region, Trip};
 use crate::catalog::Catalog;
 use crate::catalog::records::{Property, Protection};
 use crate::id::Id;
@@ -79,26 +79,33 @@ impl Region {
         let hull = self.thousandths(catalog, id, protection.hull_property_id)?;
         let taken = shield.min(amount);
         let past = amount - taken;
+        // With no shield left to take it, even a shock of nothing gets through.
+        let through = past > 0 || shield == 0;
         // A ship with neither keeps nothing.
         if most == 0 && hull == 0 {
-            return Ok(past > 0);
+            return Ok(through);
         }
         let damage = self.damaged.entry(id).or_default();
         damage.shield = most - (shield - taken);
         damage.at = now;
-        damage.hull = damage.hull.saturating_add(past).min(hull);
+        // Never cut back to the most: a hull made smaller for a while loses nothing more by it.
+        if hull > 0 {
+            damage.hull = damage.hull.saturating_add(past);
+        }
         let breaks = hull > 0 && damage.hull >= hull && !damage.broken;
         damage.broken |= breaks;
         self.saved = false;
         if breaks {
             self.break_down(id, now)?;
         }
-        Ok(past > 0)
+        Ok(through)
     }
 
     // Under way through space, it stops where it is.
     fn break_down(&mut self, id: Id<Entity>, now: GameTime) -> Result<(), EntityError> {
-        if !self.trips.get(&id).is_some_and(|trip| trip.space) {
+        // One that is there already, not yet noted as arrived, is not in open space.
+        let flying = |trip: &Trip| trip.space && now < trip.arrives;
+        if !self.trips.get(&id).is_some_and(flying) {
             return Ok(());
         }
         let stopped = self.position(id, now)?;

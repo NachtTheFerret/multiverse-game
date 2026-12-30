@@ -287,6 +287,12 @@ impl Region {
             if self.trips.contains_key(&current) {
                 return Ok(None);
             }
+            // Broken down in open space, it moves no more.
+            if let Some(stopped) = self.damaged.get(&current).and_then(|damage| damage.adrift) {
+                base.x = base.x.saturating_add(stopped.x);
+                base.y = base.y.saturating_add(stopped.y);
+                break;
+            }
             if let Some(orbit) = self.orbits.get(&current) {
                 if orbit.period == 0 {
                     let offset = offset(orbit, GameTime::START);
