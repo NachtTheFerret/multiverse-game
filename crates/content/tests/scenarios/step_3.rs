@@ -172,7 +172,7 @@ fn a_restart_in_the_middle_of_a_crossing_changes_nothing() {
 
     assert_eq!(stopped.places(), at(["far dock", "dock", "first"]));
     assert_eq!(stopped.places(), straight.places());
-    assert_eq!(stopped.world.now(), straight.world.now());
+    assert_eq!(take(&stopped.world), take(&straight.world));
 }
 
 // Expected: the second waits five days at the entrance, keeps its turn through a restart, and
@@ -191,7 +191,10 @@ fn a_line_at_a_narrow_passage_survives_a_restart() {
     // Each entrance has its own line: the way back waits for no one.
     assert_eq!(played.send("first", "dock"), 3);
     played.restart();
-    played.days(5);
+    // Day eight, as announced before the restarts, and not before.
+    played.days(4);
+    assert!(played.find("second").is_none(), "still on its way");
+    played.days(1);
     assert_eq!(played.holder("second").as_deref(), Some("far dock"));
     assert_eq!(played.places(), at(["dock", "far dock", "first"]));
 }
