@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::orbit::offset;
 use super::trip::{LONGEST, duration};
-use super::way::{Captain, Disc, evenly, way};
+use super::way::{Captain, Disc, way};
 use super::zone::Zone;
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
@@ -17,8 +17,8 @@ use crate::time::GameTime;
 // A path is measured in this many pieces, and kept as one point out of sixteen of them.
 const PIECES: i128 = 256;
 const PIECES_A_LEG: i128 = 16;
-// A captain's way winds more: more of its points are kept.
-const PIECES_A_WINDING_LEG: i128 = 8;
+// A captain's way is flown by the pieces it is drawn in, keeping one point out of two.
+const PIECES_A_WINDING_LEG: i128 = 2;
 // A curve leans to a side by sixteenths of its length: these, the gentlest first.
 const LEANS: [i64; 13] = [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
 // A zone may move while a piece is flown: it is looked at this many times along it, and more
@@ -273,10 +273,8 @@ impl Region {
         if let Some(captain) = captain {
             let discs = self.discs(met, [from, toward], speed, now)?;
             if let Some(line) = way([from, toward], &discs, captain) {
-                let pieces = i64::try_from(PIECES).expect("a few");
-                let points = evenly(&line, pieces);
                 let kept = PIECES_A_WINDING_LEG;
-                if let Some(path) = self.walk(met, &points, kept, speed, now)? {
+                if let Some(path) = self.walk(met, &line, kept, speed, now)? {
                     return Ok(Some(path));
                 }
             }
@@ -326,7 +324,12 @@ impl Region {
     }
 
     // How a zone meets a piece of the path, if it does: seen from the zone, which moves too.
-    fn crossing(&self, met: &Met, piece: &Piece) -> Result<Option<Crossing>, EntityError> {
+    fn crossing(
+        &self,
+        met: &Met,
+        piece: &Piece,
+        caught: bool,
+    ) -> Result<Option<Crossing>, EntityError> {
         let [start, end] = piece.dates;
         if !met.zone.is_there_during(start, end) {
             return Ok(None);
@@ -334,9 +337,9 @@ impl Region {
         let [a, b] = piece.ends;
         let span = end.seconds() - start.seconds();
         let looks = match met.fixed {
-            // Still, a straight piece tells all of it, unless the zone blocks: one caught in
-            // it may not pass its middle within a piece.
-            Some(_) if !met.blocks => 1,
+            // Still, a straight piece tells all of it, but for one caught in a zone that
+            // blocks: they may not pass its middle within a piece.
+            Some(_) if !(met.blocks && caught) => 1,
             Some(_) => LOOKS,
             None => {
                 let turn = self.fastest_turn(met.centre)?;
@@ -470,7 +473,7 @@ impl Region {
                     dates: [now.after(seconds), now.after(flown(pace).1)],
                 };
                 for (at, &met) in met.iter().enumerate() {
-                    let Some(crossing) = self.crossing(met, &piece)? else {
+                    let Some(crossing) = self.crossing(met, &piece, caught[at])? else {
                         still[at] = false;
                         continue;
                     };
@@ -545,6 +548,17 @@ fn narrow(metres: i128) -> i64 {
 
 // Whether a straight piece comes within the zone, hole of a ring left out.
 pub(super) fn touches([a, b]: [Position; 2], centre: Position, zone: &Zone) -> bool {
+    // Both ends past the zone on one side: no need to look further.
+    let past = |a: i64, b: i64, centre: i64| {
+        let low = i128::from(a.min(b)) - i128::from(centre);
+        let high = i128::from(a.max(b)) - i128::from(centre);
+        // Two metres of roundings.
+        let reach = i128::from(zone.outer) + 2;
+        low > reach || high < -reach
+    };
+    if past(a.x, b.x, centre.x) || past(a.y, b.y, centre.y) {
+        return false;
+    }
     let farthest = distance(a, centre).max(distance(b, centre));
     distance(nearest([a, b], centre), centre) <= zone.outer && farthest >= zone.inner
 }

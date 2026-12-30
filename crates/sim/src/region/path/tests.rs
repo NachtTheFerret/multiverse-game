@@ -54,7 +54,7 @@ fn looks_often_enough_to_see_a_moon_that_turns_fast() {
         dates: [GameTime::START, GameTime::from_seconds(150)],
     };
 
-    let crossing = region.crossing(&met, &piece).expect("a known moon");
+    let crossing = region.crossing(&met, &piece, false).expect("a known moon");
 
     assert!(crossing.is_some());
 }

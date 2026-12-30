@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::motion::Phases;
 use super::path::{Leg, distance};
-use super::route::{Stage, Travel};
+use super::route::{Route, Stage, Travel};
 use super::{EntityError, Position, Region, Within};
 use crate::catalog::Catalog;
 use crate::catalog::records::Profile;
@@ -242,10 +242,15 @@ impl Region {
             }
             (None, None) => {
                 let travel = self.travel(catalog, id, cross, now)?;
-                let seconds = self.lasting(&travel, from, to, now)?;
+                let (seconds, planned) = self.lasting(&travel, from, to, now)?;
                 let arrives = now.after(seconds);
-                let toward = self.position(to, arrives)?;
-                let route = self.route(&travel, [from, toward], [now, arrives])?;
+                let route = match planned {
+                    Some(route) => Some(route),
+                    None => {
+                        let toward = self.position(to, arrives)?;
+                        self.route(&travel, [from, toward], [now, arrives])?
+                    }
+                };
                 stages = route.ok_or(EntityError::NoWay(id))?.stages;
                 // One stage is the trip itself.
                 if stages.len() == 1 {
@@ -278,14 +283,14 @@ impl Region {
 
     // The destination moves on while one is on the way: the first second by which a straight
     // line at that speed reaches where it then is (the first one, for a slower destination), found
-    // by doubling, then halving.
+    // by doubling, then halving. With it, the way to that date when it is already planned.
     fn lasting(
         &self,
         travel: &Travel,
         from: Position,
         to: Id<Entity>,
         now: GameTime,
-    ) -> Result<u64, EntityError> {
+    ) -> Result<(u64, Option<Route>), EntityError> {
         let met = &travel.met;
         let reached = |seconds: u64| {
             let dates = [now, now.after(seconds)];
@@ -300,7 +305,7 @@ impl Region {
         };
         // Already there, as between two places of one planet: however it moves since.
         if reached(0)? {
-            return Ok(0);
+            return Ok((0, None));
         }
         // Doubled from the straight line of the day, and no farther than sixty-four times it:
         // past that, nothing gets through, and looking longer costs too much.
@@ -312,9 +317,10 @@ impl Region {
         let limit = straight.saturating_mul(1 << 6).min(LONGEST);
         // A captain's way costs far more to plan than a curve: the date is aimed, not searched.
         if travel.draws()
-            && let Some(seconds) = self.aimed(travel, from, to, now, straight.min(limit))?
+            && let Some((seconds, route)) =
+                self.aimed(travel, from, to, now, straight.min(limit))?
         {
-            return Ok(seconds);
+            return Ok((seconds, Some(route)));
         }
         let mut high = straight.min(limit);
         let mut found = reached(high)?;
@@ -334,7 +340,7 @@ impl Region {
                 low = middle + 1;
             }
         }
-        Ok(high)
+        Ok((high, None))
     }
 
     // Plans towards where the destination is at a date, takes the date the way then asks for,
@@ -347,7 +353,7 @@ impl Region {
         to: Id<Entity>,
         now: GameTime,
         first: u64,
-    ) -> Result<Option<u64>, EntityError> {
+    ) -> Result<Option<(u64, Route)>, EntityError> {
         // The most seconds of waiting at the destination not worth planning again, and never
         // more than this part of the flight.
         const LONGEST_WAIT: u64 = 3_600;
@@ -364,7 +370,7 @@ impl Region {
             if route.seconds <= seconds && seconds - route.seconds <= near {
                 let wait = [now.after(route.seconds), dates[1]];
                 let rests = travel.met.is_empty() || self.rests(&travel.met, toward, wait)?;
-                return Ok(rests.then_some(seconds));
+                return Ok(rests.then_some((seconds, route)));
             }
             // What the way asks for, which a place that stays then meets to the second. Still
             // short after that, a little over, not to be short by the last metres again.

@@ -162,11 +162,7 @@ impl Region {
         ends: [Position; 2],
         dates: [GameTime; 2],
     ) -> Result<Option<Route>, EntityError> {
-        let plain = self.stage(&travel.met, travel.normal, ends, dates[0], travel.captain)?;
-        let mut best = plain.map(|stage| Route {
-            seconds: stage.seconds,
-            stages: vec![stage],
-        });
+        let mut best: Option<Route> = None;
         for cruise in &travel.cruises {
             let Some(route) = self.cruising(travel, cruise, ends, dates)? else {
                 continue;
@@ -177,6 +173,23 @@ impl Region {
             {
                 best = Some(route);
             }
+        }
+        // No way of the ordinary mode beats a straight line: when a cruise does, that way is
+        // not planned at all.
+        let straight = travel.normal.plan(distance(ends[0], ends[1])).0;
+        if best.as_ref().is_some_and(|best| best.seconds < straight) {
+            return Ok(best);
+        }
+        let plain = self.stage(&travel.met, travel.normal, ends, dates[0], travel.captain)?;
+        if let Some(stage) = plain
+            && best
+                .as_ref()
+                .is_none_or(|best| stage.seconds <= best.seconds)
+        {
+            best = Some(Route {
+                seconds: stage.seconds,
+                stages: vec![stage],
+            });
         }
         Ok(best)
     }
