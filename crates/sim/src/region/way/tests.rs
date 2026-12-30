@@ -14,6 +14,9 @@ fn captain(seed: u64, bulge: i16) -> Captain {
         seed,
         margin: 30,
         bulge,
+        skew: 0,
+        side: 0,
+        rounds: 1_500,
     }
 }
 

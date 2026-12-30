@@ -5,9 +5,8 @@
 use super::Position;
 use super::path::{distance, nearest};
 
-// The line is bent over this many pieces, this many times.
+// The line is bent over this many pieces.
 const PIECES: i64 = 60;
-const ROUNDS: u32 = 1_500;
 // Rounds at the end that bring the line back to the margin asked, from the wider one before.
 const LAST_ROUNDS: u32 = 200;
 // The line is bent in 256ths of a metre.
@@ -48,6 +47,13 @@ pub(super) struct Captain {
     pub(super) margin: u16,
     /// How far the way is bowed to a side, in thousandths of its length.
     pub(super) bulge: i16,
+    /// Where it bows the most: towards the start below zero, towards the end above, in
+    /// thousandths.
+    pub(super) skew: i16,
+    /// How much longer a way on the left looks to them than it is, in thousandths.
+    pub(super) side: i16,
+    /// How many times the line is bent: the more, the longer and gentler its turns.
+    pub(super) rounds: u32,
 }
 
 // A disc with the room kept around it.
@@ -75,11 +81,11 @@ pub(super) fn way(
         .collect();
     for shrunk in SHRUNK {
         let kept = fitted([from, toward], &around, captain.margin, shrunk);
-        let Some(corners) = shortest([from, toward], &kept, captain.seed) else {
+        let Some(corners) = shortest([from, toward], &kept, captain) else {
             continue;
         };
         for bulge in [bowed(&corners, captain.bulge), 0] {
-            let line = supple(&corners, &kept, bulge);
+            let line = supple(&corners, &kept, bulge, captain);
             if clear(&line, &kept) && gentle(&line) {
                 return Some(line);
             }
@@ -88,20 +94,22 @@ pub(super) fn way(
     None
 }
 
+// Which side of a way a point is on: above zero on its left.
+fn side_of([from, toward]: [Position; 2], at: Position) -> i128 {
+    let gap = |a: i64, b: i64| i128::from(a) - i128::from(b);
+    let (dx, dy) = (gap(toward.x, from.x), gap(toward.y, from.y));
+    let left = dx.saturating_mul(gap(at.y, from.y));
+    left.saturating_sub(dy.saturating_mul(gap(at.x, from.x)))
+        .signum()
+}
+
 // Which way the captain bows: to their own side over open space, outwards round what is in the
 // way, and not at all where the way passes on both sides, so that one curve never fights a zone.
 fn bowed(corners: &[Position], bulge: i16) -> i16 {
-    let (from, toward) = (corners[0], corners[corners.len() - 1]);
-    let gap = |a: i64, b: i64| i128::from(a) - i128::from(b);
-    let side = |p: &Position| {
-        let (dx, dy) = (gap(toward.x, from.x), gap(toward.y, from.y));
-        let left = dx.saturating_mul(gap(p.y, from.y));
-        left.saturating_sub(dy.saturating_mul(gap(p.x, from.x)))
-            .signum()
-    };
+    let ends = [corners[0], corners[corners.len() - 1]];
     let between = &corners[1..corners.len() - 1];
-    let left = between.iter().any(|p| side(p) > 0);
-    let right = between.iter().any(|p| side(p) < 0);
+    let left = between.iter().any(|&p| side_of(ends, p) > 0);
+    let right = between.iter().any(|&p| side_of(ends, p) < 0);
     match (left, right) {
         (false, false) => bulge,
         (true, false) => bulge.saturating_abs(),
@@ -147,7 +155,11 @@ fn hits([a, b]: [Position; 2], centre: Position, reach: u64) -> bool {
 
 // The shortest way over the corners of the discs in the way, each captain weighing the regions
 // of space their own way, so that two of them do not take the same side.
-fn shortest([from, toward]: [Position; 2], discs: &[Kept], seed: u64) -> Option<Vec<Position>> {
+fn shortest(
+    [from, toward]: [Position; 2],
+    discs: &[Kept],
+    captain: Captain,
+) -> Option<Vec<Position>> {
     let mut met: Vec<bool> = discs
         .iter()
         .map(|disc| hits([from, toward], disc.centre, disc.room))
@@ -165,8 +177,12 @@ fn shortest([from, toward]: [Position; 2], discs: &[Kept], seed: u64) -> Option<
                 x: a.x / 2 + b.x / 2,
                 y: a.y / 2 + b.y / 2,
             };
-            // Up to a tenth more or less than its length.
-            length.saturating_mul(900 + taste(seed, middle, cell)) / 1_000
+            // Up to a tenth more or less than its length, and their side of the way.
+            let liked = 900 + taste(captain.seed, middle, cell);
+            let left = side_of([from, toward], middle) > 0;
+            let lean = i64::from(captain.side) * i64::from(left);
+            let liked = liked.saturating_add_signed(lean);
+            length.saturating_mul(liked) / 1_000
         })?;
         let mut more = false;
         for (disc, met) in discs.iter().zip(&mut met) {
@@ -275,7 +291,7 @@ pub(super) fn evenly(line: &[Position], pieces: i64) -> Vec<Position> {
 
 // Bows the corners to the captain's side, then bends the whole into one long line that is
 // never inside a disc.
-fn supple(corners: &[Position], discs: &[Kept], bulge: i16) -> Vec<Position> {
+fn supple(corners: &[Position], discs: &[Kept], bulge: i16, captain: Captain) -> Vec<Position> {
     let origin = corners[0];
     let even = evenly(corners, PIECES);
     let length: u64 = corners.windows(2).map(|w| distance(w[0], w[1])).sum();
@@ -294,8 +310,10 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16) -> Vec<Position> {
             .isqrt()
             .max(1);
         let t = i as i128;
-        // Thousandths of the length, in metres: nothing at both ends.
-        let bow = i128::from(bulge) * 4 * t * (n - t) / n;
+        // Thousandths of the length, in metres: nothing at both ends, the most where the
+        // captain turns the most, and always to the one side.
+        let skewed = 1_000 + i128::from(captain.skew.clamp(-1_000, 1_000)) * (2 * t - n) / n;
+        let bow = i128::from(bulge) * 4 * t * (n - t) * skewed / (n * 1_000);
         let off = i128::from(length) * bow / (n * 1_000);
         for axis in 0..2 {
             line[i][axis] += across[axis] * off * i128::from(FINE) / size;
@@ -312,7 +330,7 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16) -> Vec<Position> {
         .collect();
     let end = line.len() - 1;
     let mut last = line.clone();
-    for round in 0..ROUNDS {
+    for round in 0..captain.rounds {
         last.copy_from_slice(&line);
         for (i, point) in line.iter_mut().enumerate().take(end).skip(1) {
             for axis in 0..2 {
@@ -330,7 +348,7 @@ fn supple(corners: &[Position], discs: &[Kept], bulge: i16) -> Vec<Position> {
         }
         for point in &mut line[1..end] {
             for &(centre, room, soft) in &discs {
-                let reach = if round + LAST_ROUNDS < ROUNDS {
+                let reach = if round + LAST_ROUNDS < captain.rounds {
                     soft
                 } else {
                     room

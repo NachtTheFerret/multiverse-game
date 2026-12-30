@@ -249,6 +249,14 @@ pub struct WaysEntry {
     /// The most a way is bowed to a side, in percent of its length.
     #[serde(default)]
     pub bulge: u8,
+    /// How far the sharpest of a bow moves towards one end, in percent.
+    #[serde(default)]
+    pub skew: u8,
+    /// How much longer a way on one side may be and still be taken, in percent.
+    #[serde(default)]
+    pub side: u8,
+    /// The least and the most a line is bent.
+    pub sweep: Option<[u16; 2]>,
 }
 
 /// The acts of `trip_acts`, each by the name of its profile.

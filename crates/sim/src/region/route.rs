@@ -106,6 +106,13 @@ impl Region {
         };
         let wider = size.saturating_mul(u64::from(ways.margin_per_size));
         let margin = (least + pick(1, most - least)).saturating_add(wider);
+        // How long it turns: drawn, and longer the larger the ship, within the bounds.
+        let [short, long] = ways.sweep.map(u64::from);
+        let long = long.max(short);
+        let heavy = size.saturating_mul(long - short) / 10;
+        let rounds = (short + pick(3, long - short))
+            .saturating_add(heavy)
+            .min(long);
         // Thousandths, to one side or the other.
         let bend = |rank: u64, most: u64| {
             let drawn = i64::try_from(pick(rank, 2 * most)).unwrap_or(0);
@@ -117,6 +124,9 @@ impl Region {
             seed: pick(0, u64::MAX - 1),
             margin: u16::try_from(margin).unwrap_or(u16::MAX),
             bulge: bend(2, bulge),
+            skew: bend(4, u64::from(ways.skew.min(100)) * 10),
+            side: bend(5, u64::from(ways.side.min(50)) * 10),
+            rounds: u32::try_from(rounds).unwrap_or(u32::MAX),
         }))
     }
 

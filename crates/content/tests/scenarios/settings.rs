@@ -199,6 +199,7 @@ const ROCK: &str = "[[entity]]\nname = \"rock\"\nprofile = \"place\"\norbit = { 
 fn way_cases() -> Vec<Case> {
     let barred = [DOCK, ROCK].concat();
     let narrow = "\nways = { margin = [10, 10] }";
+    let bowed = "\nways = { margin = [10, 10], bulge = 80 }";
     let sized = "\ndocking = { size = \"pace\", largest = \"pace\" }\nways = { margin = [10, 10] }";
     let set = |field, rows: &str, also, from, to| Case {
         also,
@@ -226,6 +227,27 @@ fn way_cases() -> Vec<Case> {
             narrow,
             "[10, 10] }",
             "[10, 10], bulge = 80 }",
+        ),
+        set(
+            "skew",
+            DOCK,
+            bowed,
+            "bulge = 80 }",
+            "bulge = 80, skew = 100 }",
+        ),
+        set(
+            "side",
+            &barred,
+            narrow,
+            "[10, 10] }",
+            "[10, 10], side = 50 }",
+        ),
+        set(
+            "sweep",
+            &barred,
+            narrow,
+            "[10, 10] }",
+            "[10, 10], sweep = [100, 100] }",
         ),
     ]
 }
@@ -970,6 +992,9 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("ways", "margin"),
     ("ways", "margin_per_size"),
     ("ways", "bulge"),
+    ("ways", "skew"),
+    ("ways", "side"),
+    ("ways", "sweep"),
 ];
 
 // What can be seen of a living world that takes the settings of `new` from its second day on.

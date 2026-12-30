@@ -318,6 +318,9 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
             margin: ways.margin,
             margin_per_size: ways.margin_per_size,
             bulge: ways.bulge,
+            skew: ways.skew,
+            side: ways.side,
+            sweep: ways.sweep.unwrap_or_else(Ways::default_sweep),
         }),
         place_tag_id: entry
             .place

@@ -191,6 +191,23 @@ pub struct Ways {
     /// The most a way is bowed to a side, in percent of its length.
     #[serde(default)]
     pub bulge: u8,
+    /// How far the sharpest of a bow moves towards one end, in percent.
+    #[serde(default)]
+    pub skew: u8,
+    /// How much longer, in percent, a way on one side may be and still be the one liked.
+    #[serde(default)]
+    pub side: u8,
+    /// The least and the most a line is bent: a heavy ship turns long and early, a light one
+    /// keeps straight and turns short.
+    #[serde(default = "Ways::default_sweep")]
+    pub sweep: [u16; 2],
+}
+
+impl Ways {
+    /// What a line is bent without anything written.
+    pub fn default_sweep() -> [u16; 2] {
+        [1_500, 1_500]
+    }
 }
 
 /// The acts noted of those who travel; one left out notes nothing.
