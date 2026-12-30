@@ -100,11 +100,10 @@ impl Region {
             pending.2 = None;
         }
         // One thing aboard may turn around, or be inside, what stays: it keeps only the other.
+        // The traveller is nowhere until it gets there.
         for entity in load.entities.values_mut() {
             let inside = entity.located_in_id.filter(|place| gone(place));
-            if entity.id != traveller {
-                entity.located_in_id = inside;
-            }
+            entity.located_in_id = inside.filter(|_| entity.id != traveller);
         }
         load.orbits.retain(|_, orbit| gone(&orbit.centre_id));
         for trip in self.trips.values_mut() {
@@ -127,6 +126,19 @@ impl Region {
         Ok(load)
     }
 
+    // What is away takes its identifiers from the count of the system it left, so that none is
+    // ever used twice: lent before anything happens aboard, taken back after.
+    pub(crate) fn lend_count(&self, load: &mut Region) {
+        load.created = self.created;
+    }
+
+    pub(crate) fn take_back_count(&mut self, load: &Region) {
+        if load.created != self.created {
+            self.created = load.created;
+            self.saved = false;
+        }
+    }
+
     // Puts in what another region let go, its traveller at `gate`.
     pub(crate) fn put_in(
         &mut self,
@@ -139,11 +151,13 @@ impl Region {
         let Region {
             id: _,
             detail: _,
+            // Given back to the system it was lent by.
             created: _,
-            facts: _,
-            totals: _,
+            // What happened aboard, on the way.
+            facts,
+            totals,
             saved: _,
-            causes: _,
+            causes,
             entities,
             profiles,
             tags,
@@ -165,7 +179,19 @@ impl Region {
             ways,
             zones,
         } = load;
+        // Nowhere and turning around nothing: the traveller, and what split from it on the way.
+        let adrift: Vec<_> = entities
+            .values()
+            .filter(|entity| entity.located_in_id.is_none() && entity.ended_at.is_none())
+            .map(|entity| entity.id)
+            .filter(|id| !orbits.contains_key(id) && !trips.contains_key(id))
+            .collect();
         self.entities.extend(entities);
+        self.facts.extend(facts);
+        self.causes.extend(causes);
+        for (of, count) in totals {
+            *self.totals.entry(of).or_default() += count;
+        }
         self.profiles.extend(profiles);
         self.tags.extend(tags);
         self.values.extend(values);
@@ -188,7 +214,9 @@ impl Region {
         // A gate that is a ship takes who arrives into its first room. With none, it takes it in
         // all the same: it has crossed, and is nowhere else.
         let at = self.room(catalog, traveller, gate).unwrap_or(gate);
-        self.entity_mut(traveller)?.located_in_id = Some(at);
+        for id in adrift {
+            self.entity_mut(id)?.located_in_id = Some(at);
+        }
         self.break_home_loops();
         self.saved = false;
         Ok(())

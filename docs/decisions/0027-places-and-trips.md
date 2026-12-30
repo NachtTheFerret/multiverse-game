@@ -131,7 +131,10 @@ teleportation too. This part is what they share; each means arrives in its own c
 - A group whose other part stays behind is a group of its own.
 - A home in another system is not read. What it gave on departure is remembered, and read while
   the home is out of reach. It pushes nothing from there.
-- Nothing happens to a traveller between two systems.
+- Between two systems, what is aboard lives its days as the rest of the world does, whatever the
+  ship (the owner, 2026-12-30: even a pilot alone in a fighter has feelings). It reads nothing
+  outside itself. What happens aboard is told where it arrives. What is born aboard takes its
+  identifier from the count of the system it left.
 - What is inside the traveller, or turns around it, comes along. A walk from one part of it to
   another is over when it leaves.
 - What caused a value of a traveller stays with the facts of the system it left.
