@@ -162,3 +162,18 @@ fn who_is_turned_away_leaves_a_fact_of_why() {
     );
     assert_eq!(noted(&walled), ["stuck"]);
 }
+
+#[test]
+fn harm_on_a_way_leaves_a_fact() {
+    let road = WORLD
+        .replace("outer = 10000000", "outer = 1")
+        .replacen("[rules]", ACTS, 1)
+        .replace(
+            "[[effect]]",
+            "[[way]]\nbetween = [\"dock\", \"port\"]\nmetres = 1000\nchance = 100\neffect = \"burn\"\n[[effect]]",
+        );
+
+    assert_eq!(noted(&road), ["hurt", "landed"]);
+    let safe = road.replace("chance = 100\neffect = \"burn\"\n[[effect]]", "[[effect]]");
+    assert_eq!(noted(&safe), ["landed"]);
+}
