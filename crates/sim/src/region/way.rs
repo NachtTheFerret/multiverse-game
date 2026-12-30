@@ -73,6 +73,10 @@ pub(super) fn way(
     discs: &[Disc],
     captain: Captain,
 ) -> Option<Vec<Position>> {
+    // Farther than the line holds: left to the curve.
+    if distance(from, toward) > WIDEST.unsigned_abs() {
+        return None;
+    }
     // What one is in already, or heads into, is not gone round here.
     let around: Vec<Disc> = discs
         .iter()

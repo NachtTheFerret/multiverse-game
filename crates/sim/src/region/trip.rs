@@ -348,23 +348,28 @@ impl Region {
         now: GameTime,
         first: u64,
     ) -> Result<Option<u64>, EntityError> {
-        // Seconds of waiting at the destination that are not worth planning again.
-        const NEAR_ENOUGH: u64 = 3_600;
+        // The most seconds of waiting at the destination not worth planning again, and never
+        // more than this part of the flight.
+        const LONGEST_WAIT: u64 = 3_600;
+        const PART: u64 = 100;
         const AIMS: u32 = 8;
         let mut seconds = first;
-        for _ in 0..AIMS {
+        for aim in 0..AIMS {
             let dates = [now, now.after(seconds)];
             let toward = self.position(to, dates[1])?;
             let Some(route) = self.route(travel, [from, toward], dates)? else {
                 return Ok(None);
             };
-            if route.seconds <= seconds && seconds - route.seconds <= NEAR_ENOUGH {
+            let near = (route.seconds / PART).min(LONGEST_WAIT);
+            if route.seconds <= seconds && seconds - route.seconds <= near {
                 let wait = [now.after(route.seconds), dates[1]];
                 let rests = travel.met.is_empty() || self.rests(&travel.met, toward, wait)?;
                 return Ok(rests.then_some(seconds));
             }
-            // A little over, so that the next one is not short by the last metres.
-            seconds = route.seconds.saturating_add(NEAR_ENOUGH / 4).min(LONGEST);
+            // What the way asks for, which a place that stays then meets to the second. Still
+            // short after that, a little over, not to be short by the last metres again.
+            let over = if aim < 2 { 0 } else { near / 4 };
+            seconds = route.seconds.saturating_add(over).min(LONGEST);
         }
         Ok(None)
     }
