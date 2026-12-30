@@ -14,6 +14,7 @@ fn catalog() -> Catalog {
             bar: Rules::default_bar(),
             speed_property_id: None,
             handling: Default::default(),
+            place_tag_id: None,
             modes: Vec::new(),
             accepted_risk: 5,
             days_per_year: 364,
@@ -107,6 +108,7 @@ fn forgets_a_calm_swing_and_leaves_the_region_to_save() {
             trigger_id: None,
             aims: false,
             kept: false,
+            rooms: Vec::new(),
         }],
         ..Rows::default()
     })

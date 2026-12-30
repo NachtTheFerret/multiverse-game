@@ -234,7 +234,14 @@ fn homes<'a>(
             }
             let around = current.orbit.as_ref().map(|orbit| &orbit.around);
             let holder = current.location.as_ref().or(around);
-            next = holder.and_then(|name| entries.get(name.as_str()).copied());
+            // A room is named after what holds it.
+            next = holder.and_then(|name| {
+                let owner = || {
+                    name.split_once(" / ")
+                        .and_then(|(owner, _)| entries.get(owner))
+                };
+                entries.get(name.as_str()).or_else(owner).copied()
+            });
         }
     }
     Ok(homes)

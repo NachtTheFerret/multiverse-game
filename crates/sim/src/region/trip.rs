@@ -166,6 +166,8 @@ impl Region {
         if let Some(shut) = self.barred(catalog, id, from_id, to, trip.is_none(), !back)? {
             return Err(EntityError::Shut(shut));
         }
+        // What is neither a place nor holds one is not set out for.
+        self.room(catalog, id, to)?;
         let from = self.position(id, now)?;
         let way = way.unwrap_or_default();
         let space = way.seconds.is_none() && way.metres.is_none();
@@ -297,7 +299,9 @@ impl Region {
             return Ok(());
         }
         self.trips.remove(&id);
-        self.entity_mut(id)?.located_in_id = Some(trip.to_id);
+        // Boarding without saying where: the first room, if what is reached is not a place.
+        let place = self.room(catalog, id, trip.to_id).unwrap_or(trip.to_id);
+        self.entity_mut(id)?.located_in_id = Some(place);
         self.saved = false;
         Ok(())
     }

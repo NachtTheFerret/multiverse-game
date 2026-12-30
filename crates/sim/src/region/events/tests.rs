@@ -54,6 +54,7 @@ fn lone_actor(acts: &[u64]) -> (Catalog, Region) {
         name: "calm".to_owned(),
     };
     let profile = |counter, parent: Option<u64>, trigger_id| Profile {
+        rooms: Vec::new(),
         aims: false,
         kept: false,
         id: id(counter),

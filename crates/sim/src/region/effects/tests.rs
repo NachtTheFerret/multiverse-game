@@ -107,6 +107,7 @@ fn profile(counter: u64, parent: Option<u64>, effects: &[u64]) -> Profile {
         trigger_id: None,
         aims: false,
         kept: false,
+        rooms: Vec::new(),
     }
 }
 

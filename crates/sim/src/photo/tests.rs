@@ -57,6 +57,7 @@ fn settle(world: &mut World) {
             trigger_id: None,
             aims: false,
             kept: false,
+            rooms: Vec::new(),
         }],
         ..Rows::default()
     })

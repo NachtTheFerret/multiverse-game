@@ -12,7 +12,7 @@ use crate::value::Value;
 pub mod records;
 
 use records::{
-    Deed, Effect, Handling, Link, Modifier, Profile, ProfileFamily, ProfileType, Property,
+    Deed, Effect, Gesture, Handling, Link, Modifier, Profile, ProfileFamily, ProfileType, Property,
     PropertyKind, PropertyRule, Rules, Scope, Tag, Target, Test, Trigger,
 };
 
@@ -42,6 +42,9 @@ pub enum CatalogError {
         /// The table it refers to.
         table: &'static str,
     },
+    /// A profile writes a room that is no place, or that holds rooms itself.
+    #[error("a room of profile `{0}` must be a place, with no room of its own")]
+    Room(String),
     /// The parents of a profile lead back to it.
     #[error("profile `{0}` is its own ancestor")]
     ParentLoop(String),
@@ -218,6 +221,7 @@ impl Catalog {
         catalog.check_effects()?;
         catalog.check_links()?;
         catalog.check_triggers()?;
+        catalog.check_rooms()?;
         for link in catalog.links.values() {
             let into = catalog.changing.entry(link.changed_property_id);
             into.or_default().push(link.clone());
@@ -327,6 +331,39 @@ impl Catalog {
     /// then what it and its parents add or take away, the nearest one having the last word.
     pub fn concerns(&self, profile: Id<Profile>, property: Id<Property>) -> bool {
         self.concerned.contains(&(profile, property))
+    }
+
+    // A room is born from a place that holds no room of its own.
+    fn check_rooms(&self) -> Result<(), CatalogError> {
+        let tag = self.rules.as_ref().and_then(|rules| rules.place_tag_id);
+        if tag.is_some_and(|tag| !self.tags.contains_key(&tag)) {
+            return Err(CatalogError::Rules("the tag of a place is a tag"));
+        }
+        for profile in self.profiles.values() {
+            for room in &profile.rooms {
+                let mut lineage = self.lineage(room.profile_id).peekable();
+                if lineage.peek().is_none() {
+                    return Err(CatalogError::Unknown {
+                        name: profile.name.clone(),
+                        table: "profile",
+                    });
+                }
+                if lineage.any(|row| !row.rooms.is_empty()) {
+                    return Err(CatalogError::Room(profile.name.clone()));
+                }
+                // What a profile gives or takes: the nearest of the lineage says it.
+                let said = tag.map(|tag| {
+                    self.lineage(room.profile_id)
+                        .flat_map(|row| &row.tags)
+                        .find(|found| found.tag_id == tag)
+                        .is_some_and(|found| found.gesture == Gesture::Gives)
+                });
+                if said == Some(false) {
+                    return Err(CatalogError::Room(profile.name.clone()));
+                }
+            }
+        }
+        Ok(())
     }
 
     fn listed(&self, profile: Id<Profile>, property: Id<Property>) -> bool {

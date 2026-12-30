@@ -55,6 +55,8 @@ speed = 1
 name = "marked"
 [[tag]]
 name = "chosen"
+[[tag]]
+name = "room"
 
 [[profile_type]]
 name = "character"
@@ -73,6 +75,7 @@ values = { will = { base = 15 } }
 [[profile]]
 name = "place"
 type = "place"
+tags = [{ tag = "room" }]
 [[profile]]
 name = "act"
 type = "act"
@@ -112,6 +115,37 @@ wait_days = 3
 [[effect]]
 name = "outburst"
 actions = [ACTION]
+"#;
+
+// A hull that is no place, with a cabin, and someone sent into it.
+const HULL: &str = r#"
+[[profile]]
+name = "cabin"
+type = "place"
+parent = "place"
+values = { militarism = { base = 90 } }
+[[profile]]
+name = "bare"
+type = "place"
+parent = "place"
+[[profile]]
+name = "hull"
+type = "character"
+parent = "person"
+rooms = [{ name = "cabin", profile = "cabin" }]
+[[entity]]
+name = "ship"
+profile = "hull"
+[[entity]]
+name = "two"
+profile = "person"
+location = "ship"
+[[link]]
+name = "garrison"
+from = "militarism"
+to = "anger"
+coefficient = 5
+scope = "contents"
 "#;
 
 // Someone whose anger pushes against itself, so that it turns back every few days.
@@ -505,6 +539,10 @@ fn cases() -> Vec<Case> {
         case("rules", "slowest", SEESAW, "resistance = 125", "resistance = 125\nslowest = 90"),
         case("rules", "calm_days", SEESAW, "resistance = 125", "resistance = 125\ncalm_days = 0"),
         case("rules", "arrived", SEESAW, "resistance = 125", "resistance = 125\narrived = 40"),
+        case("rules", "place", HULL, "resistance = 125", "resistance = 125\nplace = \"room\""),
+        case("profile", "rooms", HULL, "rooms = [{ name = \"cabin\", profile = \"cabin\" }]", "rooms = []"),
+        case("rooms", "name", HULL, "rooms = [{ name = \"cabin\"", "rooms = [{ name = \"berth\""),
+        case("rooms", "profile", HULL, "profile = \"cabin\" }]", "profile = \"bare\" }]"),
         case("property", "kind", &act("{ change = \"karma\", by = 50 }"), "name = \"karma\"\nkind = \"slow_bar\"", "name = \"karma\"\nkind = \"bar\""),
         case("property", "min", &worn("add = { karma = -50 }"), "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -100", "name = \"karma\"\nkind = \"slow_bar\"\ncarried_by = \"mind\"\nmin = -10"),
         case("property", "max", &worn("add = { anger = 50 }"), "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 100", "name = \"anger\"\nkind = \"bar\"\ncarried_by = \"mind\"\nmin = -100\nmax = 10"),
@@ -767,6 +805,11 @@ fn changes_the_world_with_every_setting() {
 
 // Fields that leave a living world as it is, on purpose.
 const STARTING_POINTS: &[(&str, &str)] = &[
+    // Rooms are born with their holder, and one already placed stays where it is.
+    ("rules", "place"),
+    ("profile", "rooms"),
+    ("rooms", "name"),
+    ("rooms", "profile"),
     // An effect already running keeps the day it ends on.
     ("effect", "days"),
     // The rows of an entity say where it starts: it is not written over once alive.
@@ -885,6 +928,7 @@ fn has_a_case_for_every_field_of_the_files() {
             format!("{profile}values = {{ x = {{ zzz = 1 }} }}\n"),
         ),
         ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
+        ("rooms", format!("{profile}rooms = [{{ zzz = 1 }}]\n")),
         ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
         (
             "actions",
@@ -939,7 +983,7 @@ fn has_a_case_for_every_field_of_the_files() {
 
     // A new table is noticed too: those nested in another are not listed at the top.
     let nested = [
-        "values", "tags", "actions", "wears", "when", "orbit", "profiles",
+        "rooms", "values", "tags", "actions", "wears", "when", "orbit", "profiles",
     ];
     let top: BTreeSet<_> = tables
         .iter()

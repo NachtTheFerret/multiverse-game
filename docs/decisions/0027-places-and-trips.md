@@ -264,3 +264,20 @@ ferries for who has none come later.
 Content writes systems, passages, means, transit and gate owners. A system is numbered by its
 place in the list, so new ones go last. Importing adds what is missing and takes nothing away; the places of the systems, the means and
 `[transit]` are written over. Its limits are issue #202.
+
+## Ships hold places
+
+Approved by the owner on 2026-12-30.
+
+```mermaid
+flowchart LR
+  ship["Ship (not a place)"] --> cockpit["Cockpit (place)"]
+  ship --> hold["Hold (place)"]
+  cockpit --> captain["Captain"]
+  hold --> crates["Crates"]
+```
+
+- A profile writes the rooms born with what takes it; "place" is a tag that content names.
+- One is put only in a place. Who boards without saying where is in the first room.
+- Contact, effects and life aboard go room by room.
+- Docking limits for large ships come next.

@@ -43,6 +43,7 @@ fn profile(counter: u64, name: &str, parent: Option<u64>) -> Profile {
         trigger_id: None,
         aims: false,
         kept: false,
+        rooms: Vec::new(),
     }
 }
 
@@ -367,6 +368,7 @@ fn sound_rules() -> Rules {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        place_tag_id: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,
@@ -409,6 +411,7 @@ fn refuses_rules_that_values_cannot_follow() {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        place_tag_id: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,

@@ -28,6 +28,7 @@ fn profile(number: u64, name: &str, kind: u64, parent: Option<u64>) -> Profile {
         trigger_id: None,
         aims: false,
         kept: false,
+        rooms: Vec::new(),
     }
 }
 

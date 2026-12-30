@@ -32,6 +32,7 @@ fn catalog() -> Catalog {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        place_tag_id: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,

@@ -477,7 +477,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .await?;
     }
     for row in &rows.profiles {
-        sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)")
+        sqlx::query("INSERT INTO profile VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
             .bind(stored(row.id))
             .bind(&row.name)
             .bind(stored(row.type_id))
@@ -487,6 +487,7 @@ async fn insert(connection: &mut PgConnection, rows: &Rows) -> Result<(), StoreE
             .bind(row.trigger_id.map(stored))
             .bind(row.aims)
             .bind(row.kept)
+            .bind(Json(&row.rooms))
             .execute(&mut *connection)
             .await?;
     }

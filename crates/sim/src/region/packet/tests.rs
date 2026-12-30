@@ -55,6 +55,7 @@ fn catalog() -> Catalog {
         bar: Rules::default_bar(),
         speed_property_id: None,
         handling: Default::default(),
+        place_tag_id: None,
         modes: Vec::new(),
         accepted_risk: 5,
         days_per_year: 364,
@@ -129,6 +130,7 @@ fn catalog() -> Catalog {
             ),
         ],
         profiles: vec![Profile {
+            rooms: Vec::new(),
             id: id(1),
             name: "person".to_owned(),
             type_id: id(1),

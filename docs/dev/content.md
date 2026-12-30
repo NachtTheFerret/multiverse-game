@@ -11,7 +11,7 @@ Numbers are whole points.
 | `[[tag]]` | `name` |
 | `[[profile_type]]` | `name`, `properties` |
 | `[[profile_family]]` | `name`, `type` |
-| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act), `aims` (an act aimed at someone, `false`), `kept` (an act whose facts are never only counted, `false`) |
+| `[[profile]]` | `name`, `type`, `family`, `parent`, `values`, `tags`, `effects`, `trigger` (for an act), `aims` (an act aimed at someone, `false`), `kept` (an act whose facts are never only counted, `false`), `rooms` (places born inside) |
 | `[[effect]]` | `name`, `family`, `strength`, `days`, `needs` (`all` or `any`), `tags`, `add`, `percent`, `add_min`, `add_max`, `add_speed`, `cut_values`, `cut`, `actions` |
 | `[[link]]` | `name`, `from`, `to`, `sensitivity`, `coefficient`, `scope` (`self`, `contents`, `contacts`, `container`), `replaces_copy` (only with `contents` and `from` equal to `to`), `place` (only with `contacts`), `response` (`steps`, the default, or `gradual`), `days`, `lasting`, `worsens` (`up`, `down`, `both`), `recover_days`, `theme`, `days_property`, `days_with` (`shorter` or `longer`) |
 | `actions` of an effect | see [values](values.md); a `change` takes `wears` (`times`, `lasting`, `recover_days`, `days_property`, `days_with`) |
@@ -41,6 +41,14 @@ Numbers are whole points.
 
 Places are entities of any profile, one inside another through `location`: a system, a planet, a
 city, a district, a building, a room. Contacts are those in the same place, the smallest one.
+
+`place` in `[rules]` names the tag of a place. With it, one is put only in what has the tag: who
+is sent into something else goes to its first room, and is refused if it has none. What is a place
+itself, a room or a planet, can be held by anything.
+
+A ship is not a place: its profile lists its `rooms` (`name`, `profile`), born with it, in order,
+and named `<ship> / <room>`, so that `location` can name one. A profile without `rooms` has those
+of its parent; a room holds no room. A ship may have none, as a drone.
 
 A link between contacts may name, in `place`, a number of the place they are at. That number,
 compared with its `reference`, multiplies the push: with a reference of 100, a tavern at 150

@@ -35,6 +35,7 @@ pub(crate) mod path;
 mod push;
 mod reading;
 mod resolve;
+mod rooms;
 pub(crate) mod route;
 mod split;
 mod swing;
@@ -82,6 +83,9 @@ pub enum EntityError {
     /// The catalogue holds no such profile.
     #[error("there is no profile {0:?}")]
     UnknownProfile(Id<Profile>),
+    /// One is put only in a place, and this is none and holds none.
+    #[error("{0:?} is not a place and holds no room")]
+    NotAPlace(Id<Entity>),
     /// The catalogue holds no such property.
     #[error("there is no property {0:?}")]
     UnknownProperty(Id<Property>),
@@ -356,6 +360,7 @@ impl Region {
             located_in_id: None,
         };
         self.entities.insert(id, entity);
+        self.furnish(catalog, id, now)?;
         Ok(id)
     }
 

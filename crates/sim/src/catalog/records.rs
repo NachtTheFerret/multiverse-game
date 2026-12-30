@@ -197,6 +197,18 @@ pub struct Profile {
     /// For an act: whether its facts are kept one by one for ever.
     #[serde(default)]
     pub kept: bool,
+    /// The places born inside whoever is born from it, in order. Its parent's without them.
+    #[serde(default)]
+    pub rooms: Vec<Room>,
+}
+
+/// A place that a profile writes inside what is born from it, as a cabin in a ship.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Room {
+    /// Its name within its holder.
+    pub name: String,
+    /// The profile it is born from.
+    pub profile_id: Id<Profile>,
 }
 
 /// Whether an effect needs all its tags, or one of them.
@@ -435,6 +447,9 @@ pub struct Rules {
     /// nothing travels.
     #[serde(default)]
     pub speed_property_id: Option<Id<Property>>,
+    /// The tag of a place: one is put only in what has it. Without it, in anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place_tag_id: Option<Id<Tag>>,
     /// What a traveller accelerates, brakes and turns with.
     #[serde(default)]
     pub handling: Handling,
