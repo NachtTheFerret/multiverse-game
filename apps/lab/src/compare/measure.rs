@@ -99,8 +99,7 @@ pub fn measure(
     let mut measures = Measures::default();
     for seed in 0..seeds {
         let mut world = World::new(FIRST_SEED + u64::from(seed));
-        let now = world.now();
-        content::world::populate(&file, &catalog, world.region_mut(RegionId::default()), now)?;
+        content::galaxy::populate_world(&file, &catalog, &mut world)?;
         let asked = Lived {
             years,
             drawn: seed == 0,

@@ -10,12 +10,33 @@ use sim::time::{GameTime, SECONDS_PER_DAY};
 use sim::value::Value;
 
 use crate::ContentError;
-use crate::files::{AccessEntry, EntityEntry, File, OrbitEntry};
+use crate::files::{AccessEntry, EntityEntry, File, OrbitEntry, WayEntry, ZoneEntry};
 
 /// Adds to the region the entities it does not hold yet, by name, and returns how many.
 /// Those it holds are left as they are. On a refusal the region does not change.
 pub fn populate(
     file: &File,
+    catalog: &Catalog,
+    region: &mut Region,
+    now: GameTime,
+) -> Result<usize, ContentError> {
+    let rows = Rows {
+        entity: file.entity.iter().collect(),
+        way: file.way.iter().collect(),
+        zone: file.zone.iter().collect(),
+    };
+    place(&rows, catalog, region, now)
+}
+
+// What one region starts with.
+pub(crate) struct Rows<'a> {
+    pub(crate) entity: Vec<&'a EntityEntry>,
+    pub(crate) way: Vec<&'a WayEntry>,
+    pub(crate) zone: Vec<&'a ZoneEntry>,
+}
+
+pub(crate) fn place(
+    file: &Rows,
     catalog: &Catalog,
     region: &mut Region,
     now: GameTime,
@@ -28,7 +49,7 @@ pub fn populate(
     let mut written = BTreeSet::new();
     let mut new = Vec::new();
     // Every entity exists before any is placed: a home may be written after its inhabitant.
-    for entry in &file.entity {
+    for &entry in &file.entity {
         if !written.insert(entry.name.as_str()) {
             return Err(ContentError::TwiceEntity(entry.name.clone()));
         }
@@ -137,7 +158,7 @@ pub fn populate(
 
 // Opens the ways not yet there.
 fn ways(
-    file: &File,
+    file: &Rows,
     catalog: &Catalog,
     draft: &mut Region,
     ids: &BTreeMap<String, Id<Entity>>,
@@ -174,7 +195,7 @@ fn ways(
 
 // Lays the zones around what has none yet.
 fn zones(
-    file: &File,
+    file: &Rows,
     catalog: &Catalog,
     draft: &mut Region,
     ids: &BTreeMap<String, Id<Entity>>,
@@ -235,7 +256,7 @@ fn zones(
 }
 
 // A tag is written where the access is reserved, and nowhere else.
-fn access(
+pub(crate) fn access(
     catalog: &Catalog,
     by: &str,
     written: Option<AccessEntry>,

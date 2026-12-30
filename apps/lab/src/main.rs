@@ -8,7 +8,6 @@ use std::fmt::Display;
 use std::path::Path;
 use std::process::ExitCode;
 
-use sim::id::RegionId;
 use sim::world::World;
 
 const USAGE: &str =
@@ -78,8 +77,7 @@ fn trial_world(seed: u64) -> Result<World, content::ContentError> {
     let file = content::read_folder(Path::new(CONTENT))?;
     let catalog = content::compile::compile(&file, &mut Default::default())?;
     let mut world = World::new(seed);
-    let now = world.now();
-    content::world::populate(&file, &catalog, world.region_mut(RegionId::default()), now)?;
+    content::galaxy::populate_world(&file, &catalog, &mut world)?;
     Ok(world)
 }
 

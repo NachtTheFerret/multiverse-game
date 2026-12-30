@@ -3,7 +3,6 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use sim::id::RegionId;
 use sim::photo;
 use sim::world::World;
 use thiserror::Error;
@@ -36,8 +35,7 @@ pub fn run(people: usize) -> Result<String, DayError> {
     let file = content::parse(&load(people)).map_err(|e| DayError::Text(e.to_string()))?;
     let catalog = content::compile::compile(&file, &mut Default::default())?;
     let mut world = World::new(1);
-    let now = world.now();
-    content::world::populate(&file, &catalog, world.region_mut(RegionId::default()), now)?;
+    content::galaxy::populate_world(&file, &catalog, &mut world)?;
     let mut times = Vec::new();
     for _ in 0..DAYS {
         let start = Instant::now();

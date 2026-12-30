@@ -36,6 +36,19 @@ pub struct File {
     pub way: Vec<WayEntry>,
     /// The `[[zone]]` tables: the zones a new world starts with.
     pub zone: Vec<ZoneEntry>,
+    /// The `[[system]]` tables. Without any, the world is one system.
+    pub system: Vec<SystemEntry>,
+    /// The `[[passage]]` tables: the passages between systems a new world starts with.
+    pub passage: Vec<PassageEntry>,
+    /// The `[[means]]` tables: the means of crossing with no passage.
+    pub means: Vec<MeansEntry>,
+    /// The `[transit]` table: what crossings read on a traveller.
+    pub transit: Option<TransitEntry>,
+    /// The `[[end]]` tables: whose a gate is.
+    pub end: Vec<EndEntry>,
+    /// Whether two files gave `[transit]`.
+    #[serde(skip)]
+    pub more_transits: bool,
     /// Whether two files gave `[rules]`.
     #[serde(skip)]
     pub more_rules: bool,
@@ -58,6 +71,13 @@ impl File {
         self.entity.append(&mut other.entity);
         self.way.append(&mut other.way);
         self.zone.append(&mut other.zone);
+        self.system.append(&mut other.system);
+        self.passage.append(&mut other.passage);
+        self.means.append(&mut other.means);
+        self.end.append(&mut other.end);
+        self.more_transits |=
+            other.more_transits || (self.transit.is_some() && other.transit.is_some());
+        self.transit = other.transit.or(self.transit.take());
     }
 }
 
@@ -261,6 +281,9 @@ pub struct EntityEntry {
     pub home: Option<String>,
     /// The name of the entity it is in.
     pub location: Option<String>,
+    /// The name of the system it is in; without it, that of what holds it or of what it turns
+    /// around, else the first one.
+    pub system: Option<String>,
     /// The body it turns around, and how.
     pub orbit: Option<OrbitEntry>,
     /// The name of the place it has set out for when it enters the world.
@@ -346,6 +369,99 @@ pub struct WayEntry {
     pub access: Option<AccessEntry>,
     /// The tag that passes where it is reserved.
     pub pass_tag: Option<String>,
+}
+
+/// A system. New ones go last: the order numbers them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SystemEntry {
+    /// The name, which names it within the content.
+    pub name: String,
+    /// Where it is in the plane of the galaxy, in thousandths of a light-year.
+    #[serde(default)]
+    pub x: i64,
+    /// The same, a quarter of a turn from `x`.
+    #[serde(default)]
+    pub y: i64,
+}
+
+/// A passage between two places of two systems.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PassageEntry {
+    /// The names of the places it joins.
+    pub between: [String; 2],
+    /// How long it takes, in seconds.
+    pub seconds: u64,
+    /// Whether one passes, as for a place.
+    pub access: Option<AccessEntry>,
+    /// The tag that passes where it is reserved.
+    pub pass_tag: Option<String>,
+    /// For one that comes and goes, the day it is first there.
+    pub starts: Option<u64>,
+    /// How many days it stays each time.
+    pub lasts: Option<u64>,
+    /// How many days from one time it comes to the next.
+    pub every: Option<u64>,
+    /// How many it lets in at a time; all who come without it.
+    pub at_once: Option<u32>,
+    /// The seconds from one time it lets in to the next.
+    pub interval: Option<u64>,
+    /// Nothing smaller enters, by the number `[transit]` names as the size.
+    pub smallest: Option<i64>,
+    /// Nothing larger enters.
+    pub largest: Option<i64>,
+    /// A number a traveller must have some of to take it.
+    pub needs: Option<String>,
+    /// For one that throws out who is inside when it shuts: how far off the way, at most, in
+    /// kilometres.
+    pub collapses: Option<u64>,
+    /// The chance in percent that crossing it does harm.
+    #[serde(default)]
+    pub chance: u8,
+    /// The effect then put on the traveller and all aboard.
+    pub effect: Option<String>,
+}
+
+/// A means of crossing that needs no passage.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeansEntry {
+    /// The name it is asked by.
+    pub name: String,
+    /// The number of the traveller that says how far it reaches, in light-years.
+    pub range: Option<String>,
+    /// The number of the traveller that says how much it can take.
+    pub load: Option<String>,
+    /// How long it takes whatever the distance; without it, the distance at the speed of the
+    /// traveller.
+    pub seconds: Option<u64>,
+    /// The tag that lets its bearer pass closed places by this means.
+    pub through: Option<String>,
+}
+
+/// What crossings read on a traveller.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransitEntry {
+    /// The number that says how large it is.
+    pub size: Option<String>,
+    /// The number that says how long it accepts to wait, in hours.
+    pub patience: Option<String>,
+    /// The hours one without that number accepts to wait; for ever without it.
+    pub usual_patience: Option<u64>,
+}
+
+/// Whose a gate is.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EndEntry {
+    /// The name of the place that is the gate.
+    pub place: String,
+    /// The name of its owner.
+    pub owner: Option<String>,
+    /// Those with this tag are let in before the others.
+    pub first: Option<String>,
 }
 
 /// How an entity turns around another one.

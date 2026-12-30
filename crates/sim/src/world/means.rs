@@ -37,6 +37,16 @@ impl World {
         self.stars.insert(region, at);
     }
 
+    /// Where a system is, if it was said.
+    pub fn star(&self, region: RegionId) -> Option<Position> {
+        self.stars.get(&region).copied()
+    }
+
+    /// A means of crossing, by its name.
+    pub fn means(&self, name: &str) -> Option<&Means> {
+        self.means.get(name)
+    }
+
     /// Adds a means of crossing, changes it, or takes it away.
     pub fn set_means(&mut self, name: &str, means: Option<Means>) {
         match means {
