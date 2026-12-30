@@ -1499,7 +1499,7 @@ fn keeps_who_is_inside_when_nothing_shuts_on_it() {
     let (jumper, passage) = inside_a_wormhole(&mut two);
     let longer = Passage {
         seconds: 3 * SECONDS_PER_DAY,
-        ..passage.clone().clone().clone().clone().clone().clone()
+        ..passage.clone()
     };
     two.world
         .set_passage(two.here, two.there, Some(longer))

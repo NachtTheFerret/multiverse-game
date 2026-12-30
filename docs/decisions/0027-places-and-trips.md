@@ -265,6 +265,8 @@ flowchart LR
   gate --> none["or no list: all pass"]
 ```
 
+Towing and ferries for who is refused come later (#200).
+
 ## Systems in content
 
 Content writes systems, passages, means, transit and gate owners. A system is numbered by its

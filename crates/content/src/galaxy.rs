@@ -294,7 +294,11 @@ fn passage(catalog: &Catalog, by: &str, entry: &PassageEntry) -> Result<Passage,
         return Err(wrong("`smallest` is past `largest`"));
     }
     let accepts = entry.accepts.iter().map(|one| {
-        let at_least = value(one.at_least.unwrap_or(0))?;
+        let least = one.at_least.unwrap_or(0);
+        if least < 0 {
+            return Err(wrong("an `at_least` is zero or more"));
+        }
+        let at_least = value(least)?;
         match (&one.property, &one.tag) {
             (Some(name), None) => Ok(Accepted::Number {
                 property: property(catalog, by, name)?,

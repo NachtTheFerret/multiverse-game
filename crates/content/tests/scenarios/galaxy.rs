@@ -290,3 +290,46 @@ fn joins_the_rooms_of_a_ship_of_another_system() {
 
     assert_eq!(find(&world, "queen / deck").0, find(&world, "far dock").0);
 }
+
+#[test]
+fn refuses_what_a_passage_cannot_accept() {
+    let written = r#"accepts = [{ property = "speed", at_least = 1 }, { tag = "pass" }]"#;
+    for wrong in [
+        "{}",
+        r#"{ property = "speed", tag = "pass" }"#,
+        r#"{ tag = "pass", at_least = 1 }"#,
+        r#"{ tag = "nothing" }"#,
+        r#"{ property = "nothing" }"#,
+        r#"{ property = "speed", at_least = -1 }"#,
+    ] {
+        let text = GALAXY.replace(written, &format!("accepts = [{wrong}]"));
+        let (file, catalog) = read(&text);
+
+        let refused = populate_world(&file, &catalog, &mut World::new(1));
+
+        assert!(refused.is_err(), "{wrong}");
+    }
+}
+
+#[test]
+fn says_that_a_tag_only_a_passage_accepts_is_still_asked() {
+    let text = GALAXY
+        .replace(
+            "[[tag]]\nname = \"pass\"",
+            "[[tag]]\nname = \"pass\"\n[[tag]]\nname = \"gift\"",
+        )
+        .replace(r#"{ tag = "pass" }]"#, r#"{ tag = "gift" }]"#);
+    let mut book = IdBook::default();
+    let file = parse(&text).expect("well written");
+    let before = compile(&file, &mut book).expect("a sound catalogue");
+    let mut world = World::new(1);
+    populate_world(&file, &before, &mut world).expect("a sound galaxy");
+    let gone = text
+        .replace("\n[[tag]]\nname = \"gift\"", "")
+        .replace(r#", { tag = "gift" }"#, "");
+    let after = compile(&parse(&gone).expect("well written"), &mut book).expect("sound");
+
+    let problems = world.unfit(&before, &after);
+
+    assert_eq!(problems, ["tag gift is still asked by a passage"]);
+}
