@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{EntityError, Region};
+use super::{EffectiveTag, EntityError, Region};
 use crate::catalog::Catalog;
 use crate::catalog::records::Tag;
 use crate::id::Id;
@@ -19,6 +19,16 @@ pub enum Access {
     Closed,
     /// Only who has that tag passes.
     Reserved(Id<Tag>),
+}
+
+impl Access {
+    // The one answer to who may pass, for places, ways and passages alike.
+    pub(crate) fn lets_through(self, tags: &[EffectiveTag]) -> bool {
+        match self {
+            Self::Closed => false,
+            Self::Reserved(tag) => tags.iter().any(|found| found.tag == tag),
+        }
+    }
 }
 
 /// A way between two places, the same in both directions. Where there is none, a trip goes in
@@ -130,10 +140,7 @@ impl Region {
         by_way: bool,
     ) -> Result<Option<Id<Entity>>, EntityError> {
         let tags = self.tags(catalog, traveller)?;
-        let passes = |access: &Access| match access {
-            Access::Closed => false,
-            Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
-        };
+        let passes = |access: &Access| access.lets_through(&tags);
         let way = from.filter(|_| by_way).and_then(|from| self.way(from, to));
         if way.and_then(|way| way.access).is_some_and(|a| !passes(&a)) {
             return Ok(Some(to));

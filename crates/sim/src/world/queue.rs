@@ -183,25 +183,18 @@ impl World {
         passage: &Passage,
     ) -> Result<(), EntityError> {
         let tags = here.tags(catalog, traveller)?;
-        let passes = passage.access.is_none_or(|access| match access {
-            Access::Closed => false,
-            Access::Reserved(tag) => tags.iter().any(|found| found.tag == tag),
-        });
+        let passes = |access: &Access| access.lets_through(&tags);
         // Each end has its own access, and both must be open to it.
-        let passes_end = |access: &Access| match access {
-            Access::Closed => false,
-            Access::Reserved(tag) => tags.iter().any(|found| found.tag == *tag),
-        };
-        if !passes {
+        if passage.access.is_some_and(|access| !passes(&access)) {
             return Err(EntityError::Shut(to.place));
         }
         let near = here.access(from.place);
-        if near.is_some_and(|access| !passes_end(&access)) {
+        if near.is_some_and(|access| !passes(&access)) {
             return Err(EntityError::Shut(from.place));
         }
         let far = self.regions.get(&to.region);
         if let Some(far) = far
-            && let Some(shut) = far.shut_to(to.place, passes_end)?
+            && let Some(shut) = far.shut_to(to.place, passes)?
         {
             return Err(EntityError::Shut(shut));
         }
