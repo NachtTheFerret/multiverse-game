@@ -408,6 +408,8 @@ polyline {
 }
 .start {
   fill: #6ee7a8;
+  /* The body under it keeps its click. */
+  pointer-events: none;
 }
 .map svg text.arrival {
   fill: #9fb0cc;
