@@ -319,7 +319,13 @@ fn after_two(bob: &str, cid: &str, more: &str) -> &'static str {
     ]
     .concat();
     let text = militarist_district(&rows)
-        .replacen("militarism = 90", "militarism = 30", 1)
+        .replacen("militarism = 90", "militarism = 50", 1)
+        // Ana takes no part: two doing the same act would share its weight.
+        .replacen(
+            "location = \"district\"\n",
+            "location = \"district\"\nvalues = { taste = 0 }\n",
+            1,
+        )
         // Ana breaks again and again: the last time comes after both.
         .replacen("wait_days = 1000", "wait_days = 5", 1);
     let mut world = World::new(&text);

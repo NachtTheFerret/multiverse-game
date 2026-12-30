@@ -205,11 +205,22 @@ Counting the group again (a new headcount) drops the effects held in part.
 
 ### What acts do to others
 
-A change an act makes on the place or on those present is made once for each who did it that
-day: a group whose 30 members did it weighs as 30 people, and getting used to the act counts
-each of them. On a bar, at most `most_acting` (10, and never fewer than one) count in one act on
-one target in a day, people and groups together. A number (a stock, a purse) has no ceiling: a
-quantity adds up. Either way, splitting or merging groups changes nothing. What an act does to the actor
+A change an act makes on the place or on those present depends on how many did it that day,
+people and groups together, counted on each target: splitting or merging groups changes nothing.
+On a number (a stock, a purse) it is made once for each: a quantity adds up. On a bar, a crowd
+weighs less than its people. The effect is that of one person times what the crowd weighs:
+
+| People | 1 | 2 | 10 | 100 | 1,000 | 10,000 |
+|---|---|---|---|---|---|---|
+| Weigh, by default | 1 | 1.4 | 3 | 10 | 32 | 100 |
+| On one used to 1,000 | 1 | 1 | 1 | 1.8 | 16.5 | 91 |
+
+`crowd_curve` gives the points (pairs of people and weight, from `[1, 1]`; a weight is never more
+than its people). Between two points the weight follows the square root of the people, and past
+the last one it keeps growing as it did before it. `crowd_habit` names the number property of the
+target that says how large a crowd it is used to; with none named, or nothing carried, it is used
+to none. It weighs `1 + (w - 1) * n / (n + used)`, where `w` is what the curve gives `n` people.
+Getting used to an act counts what the crowd weighs, not its people. What an act does to the actor
 itself, and what it does that is not a change (an effect, a tag), is done as before.
 
 ### A group that splits

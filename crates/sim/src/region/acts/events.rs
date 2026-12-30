@@ -11,8 +11,10 @@ use crate::catalog::records::{
     Visibility,
 };
 use crate::id::Id;
+use crate::region::acts::crowding::{ONE_FELT, weighed};
 use crate::region::crowd::Turnout;
 use crate::region::entity::{Entity, Fact, OwnValue, TagChange};
+use crate::region::habit;
 use crate::region::reading::Reading;
 use crate::region::{EntityError, Region};
 use crate::time::{GameTime, SECONDS_PER_DAY};
@@ -24,8 +26,25 @@ use savepoint::Savepoint;
 
 pub(in crate::region) const CERTAIN: u16 = 10_000;
 
-// How many already count today in each action of an effect of an act, on each target.
-type Counted = BTreeMap<(Id<Profile>, Id<Effect>, usize, Id<Entity>), u32>;
+// An amount done by as many as weigh that many thousandths of one.
+fn times(amount: Value, felt: u64) -> Value {
+    let all = i128::from(amount.thousandths()) * i128::from(felt) / i128::from(ONE_FELT);
+    let most = i128::from(i64::MAX);
+    let all = i64::try_from(all.clamp(-most, most)).expect("clamped to an i64");
+    Value::from_thousandths(all)
+}
+
+// An action of an effect of an act, on one target.
+type Crowd = (Id<Profile>, Id<Effect>, usize, Id<Entity>);
+
+// What already counts today: for each action of an effect of an act on each target, how many
+// did it and how large a crowd the target is used to, and what each target remembers.
+#[derive(Clone, Default)]
+struct Counted {
+    // How many did it, how large a crowd the target is used to, and what they weigh.
+    crowds: BTreeMap<Crowd, (u64, u64, u64)>,
+    used: habit::Today,
+}
 
 struct Tally<'a> {
     counted: &'a mut Counted,
@@ -195,7 +214,7 @@ impl Region {
         catalog: &Catalog,
         now: GameTime,
     ) -> Result<(), EntityError> {
-        let mut counted = Counted::new();
+        let mut counted = Counted::default();
         for (act, actor, cause, aim) in std::mem::take(&mut self.pending) {
             self.saved = false;
             let turnout = self.turnouts.remove(&(act, actor));
@@ -342,39 +361,56 @@ impl Region {
                 continue;
             }
             let mut deed = action.deed;
-            // What a change does to others is done once for each who did it. What a bar is
-            // moved by stops at the most that count in a day, whether they are one group, two
-            // halves of it or people; a quantity adds up, however many they are.
-            let times = match &mut deed {
-                Deed::Change {
-                    property, amount, ..
-                } if action.on != Target::Actor => {
-                    let actors = turnout.map_or(1, Turnout::members);
+            // Who did it weighs, in thousandths of one person, after those already counted.
+            // On others, a quantity adds up however many they are; a mood takes a crowd less
+            // and less, whether it is one group, two halves of it or people.
+            let (before, after) = match deed {
+                Deed::Change { property, .. } if action.on != Target::Actor => {
+                    let actors = u64::from(turnout.map_or(1, Turnout::members));
                     let number = catalog
-                        .property(*property)
+                        .property(property)
                         .is_some_and(|row| row.kind == PropertyKind::Number);
-                    if !number {
-                        let most = catalog.rules().map_or(1, |rules| rules.most_acting.max(1));
-                        let (act, effect, at) = tally.of;
-                        let before = tally.counted.entry((act, effect, at, target)).or_default();
-                        let times = actors.min(u32::from(most) - *before);
-                        *before += times;
-                        times
-                    } else if action.wears.is_none() {
-                        // All at once: a crowd is not gone through one by one.
-                        let all = amount.thousandths().saturating_mul(i64::from(actors));
-                        *amount = Value::from_thousandths(all);
-                        1
+                    if number {
+                        (0, actors.saturating_mul(ONE_FELT))
                     } else {
-                        actors
+                        let (act, effect, at) = tally.of;
+                        let key = (act, effect, at, target);
+                        let found = tally.counted.crowds.get(&key).copied();
+                        let (count, used_to, weight) = match found {
+                            Some(found) => found,
+                            None => (0, self.used_to_crowds(catalog, target)?, 0),
+                        };
+                        let total = count.saturating_add(actors);
+                        let curve = catalog.rules().map_or(&[][..], |rules| &rules.crowd_curve);
+                        let heavier = weighed(curve, total, used_to);
+                        tally.counted.crowds.insert(key, (total, used_to, heavier));
+                        (weight, heavier)
                     }
                 }
-                _ => 1,
+                _ => (0, ONE_FELT),
             };
-            if times == 0 {
+            if before == after {
                 continue;
             }
             savepoint.keep(self, target);
+            if let Deed::Change {
+                property, amount, ..
+            } = &mut deed
+            {
+                *amount = match action.wears {
+                    // Getting used to it counts them as they weigh.
+                    Some(wear) => {
+                        let of = (fact.act_profile_id, *property);
+                        let done = (wear, *amount, after - before);
+                        let used = &mut tally.counted.used;
+                        self.get_used(catalog, target, of, done, used, now)?
+                    }
+                    None => {
+                        let done = times(*amount, after).thousandths();
+                        Value::from_thousandths(done - times(*amount, before).thousandths())
+                    }
+                };
+            }
             // What a place gets for good, to say later who it was.
             let watched = match deed {
                 Deed::Change {
@@ -388,36 +424,22 @@ impl Region {
                 }
                 _ => None,
             };
-            for _ in 0..times {
-                // Getting used to it counts each of them too.
-                let mut deed = deed;
-                if let (
-                    Some(wear),
-                    Deed::Change {
-                        property, amount, ..
-                    },
-                ) = (action.wears, &mut deed)
-                {
-                    let of = (fact.act_profile_id, *property);
-                    *amount = self.get_used(catalog, target, of, wear, *amount, now)?;
-                }
-                if let (
-                    true,
-                    Deed::Change {
-                        property,
-                        amount,
-                        lasting,
-                    },
-                ) = (self.groups.contains_key(&target), deed)
-                {
-                    let change = (property, amount, lasting);
-                    self.change_group(catalog, fact.id, target, change, own)?;
-                } else if let (Deed::PutEffect { effect }, Some(turnout)) = (deed, own) {
-                    self.put_by_fact(catalog, fact.id, target, effect, Some(turnout), now)?;
-                } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
-                    // Anything else is of the group as a whole: all of it did this, or none does.
-                    self.deed(catalog, fact.id, target, deed, now)?;
-                }
+            if let (
+                true,
+                Deed::Change {
+                    property,
+                    amount,
+                    lasting,
+                },
+            ) = (self.groups.contains_key(&target), deed)
+            {
+                let change = (property, amount, lasting);
+                self.change_group(catalog, fact.id, target, change, own)?;
+            } else if let (Deed::PutEffect { effect }, Some(turnout)) = (deed, own) {
+                self.put_by_fact(catalog, fact.id, target, effect, Some(turnout), now)?;
+            } else if own.is_none_or(|turnout| self.members(target) == turnout.members()) {
+                // Anything else is of the group as a whole: all of it did this, or none does.
+                self.deed(catalog, fact.id, target, deed, now)?;
             }
             if let Some((property, before)) = watched
                 && let Some(own) = self.values.get(&(target, property))
@@ -429,6 +451,19 @@ impl Region {
             }
         }
         Ok(())
+    }
+
+    // How large a crowd an entity is used to, in thousandths of a person.
+    fn used_to_crowds(&mut self, catalog: &Catalog, id: Id<Entity>) -> Result<u64, EntityError> {
+        let habit = catalog.rules().and_then(|r| r.crowd_habit_property_id);
+        let Some(habit) = habit else {
+            return Ok(0);
+        };
+        if self.model(catalog, self.entity(id)?, habit).is_none() {
+            return Ok(0);
+        }
+        let found = self.resolve(catalog, id, habit)?.moment.thousandths();
+        Ok(u64::try_from(found).unwrap_or(0))
     }
 
     // Whether an entity can be given what a deed does.

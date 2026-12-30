@@ -46,21 +46,24 @@ instead of 150 at once". The wait of each member is not held: a group does it at
 of people alone, once in `wait - 1 + 1/p` days each. So when a threshold is first crossed, a group
 starts at that rate, where people alone would mostly do it in the first days and then wait.
 
-A change made to others (the place, those present) is made once for each member who did it,
-up to `most_acting` for one act on one target in a day on a bar, counted over groups and people
-together.
-The owner approved on 2026-12-29 that it depends on how many act, with a ceiling: done once
-whatever the number, 100 officiants calmed a room like one, and twice as much once split.
+A change made to others (the place, those present) depends on how many members and people did
+it that day, counted on each target over groups and people together. The owner approved on
+2026-12-29 that it depends on how many act: done once whatever the number, 100 officiants calmed
+a room like one, and twice as much once split.
 
-The end-of-step audit showed that the ceiling made 1,000 workers fill a stock as 140 would: it now
-holds for bars only, and numbers have none. This exception was
-decided while fixing it, on 2026-12-29: the owner has not approved it yet.
+A first ceiling (`most_acting`, 10) made 10,000 people weigh as 10. The owner refused it and
+approved on 2026-12-30 a curve that always rises, ever more slowly, and depends on the target: a
+crowd that moves an ordinary person does nothing to one used to crowds. It applies to bars;
+numbers (stock, money) add up one by one without limit.
 
 ```mermaid
 flowchart LR
   A["People and group members doing the same act today"] --> C["Count them on each target"]
-  C --> M["On a bar, at most most_acting count"]
-  M --> E["The change is made once for each"]
+  C --> Q{"A bar?"}
+  Q -- "no, a number" --> N["One person's change, times the people"]
+  Q -- yes --> W["The world's curve: 10 weigh 3, 100 weigh 10"]
+  H["The target's habit of crowds"] --> W
+  W --> E["One person's change, times that weight"]
 ```
 
 ## An effect on a part

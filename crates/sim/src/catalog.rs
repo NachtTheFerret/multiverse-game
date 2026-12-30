@@ -728,6 +728,27 @@ impl Catalog {
             if !(1..=100).contains(&least) || most < 100 {
                 return Err(CatalogError::Rules("the bounds on speeds hold 100 %"));
             }
+            let curve = &rules.crowd_curve;
+            let rising = curve.windows(2).all(|two| {
+                let ([people, felt], [more, heavier]) = (two[0], two[1]);
+                people < more && felt <= heavier
+            });
+            let sound = curve.first() == Some(&[1, 1])
+                && curve.len() <= MOST_LEVELS
+                && curve.iter().all(|[people, felt]| felt <= people);
+            if !(sound && rising) {
+                return Err(CatalogError::Rules(
+                    "crowd_curve rises from [1, 1], and no crowd weighs more than its people",
+                ));
+            }
+            if let Some(habit) = rules.crowd_habit_property_id
+                && self
+                    .properties
+                    .get(&habit)
+                    .is_none_or(|row| row.kind != PropertyKind::Number)
+            {
+                return Err(CatalogError::Rules("crowd_habit names a number"));
+            }
             if rules.day_factors.contains(&0) {
                 return Err(CatalogError::Rules("a factor on days is above 0 %"));
             }

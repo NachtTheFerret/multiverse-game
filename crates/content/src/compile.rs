@@ -375,7 +375,12 @@ fn rules(entry: &RulesEntry, book: &IdBook) -> Result<Rules, ContentError> {
         split_segment: entry.split_segment,
         groups_per_place: entry.groups_per_place,
         merge_gap: entry.merge_gap,
-        most_acting: entry.most_acting,
+        crowd_curve: entry.crowd_curve.clone(),
+        crowd_habit_property_id: entry
+            .crowd_habit
+            .as_ref()
+            .map(|name| book.properties.find("rules", "property", name))
+            .transpose()?,
         speed_ratio: entry.speed_ratio,
         arrived: entry.arrived,
         day_factors: entry.day_factors.clone(),

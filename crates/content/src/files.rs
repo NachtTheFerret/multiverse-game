@@ -753,9 +753,12 @@ pub struct RulesEntry {
     /// The most two groups that make one differ, in points of percent.
     #[serde(default = "Rules::default_merge_gap")]
     pub merge_gap: u8,
-    /// The most who count in the same act on the same target in a day, for a bar.
-    #[serde(default = "Rules::default_most_acting")]
-    pub most_acting: u16,
+    /// How many people a crowd weighs as on a mood: pairs of people and weight.
+    #[serde(default = "Rules::default_crowd_curve")]
+    pub crowd_curve: Vec<[u32; 2]>,
+    /// The number that says how large a crowd its bearer is used to.
+    #[serde(default)]
+    pub crowd_habit: Option<String>,
     /// How close to its target, in points, a value counts as arrived.
     #[serde(default = "Rules::default_arrived")]
     pub arrived: u8,
