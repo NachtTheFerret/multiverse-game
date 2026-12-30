@@ -1,4 +1,4 @@
-//! What a day spent in a dangerous zone does to a ship under way. The same seed, ship, zone and
+//! What a day spent in a dangerous zone does to a ship, under way or at rest. The same seed, ship, zone and
 //! day always draw the same.
 
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ const HOUR: u64 = SECONDS_PER_DAY / HOURS;
 
 impl Region {
     // Draws for every ship that spent part of the day gone by in a dangerous zone: the chance
-    // of a day, for the hours it spent there.
+    // of a day, for the hours it spent there. What stands still counts as what flies.
     pub(super) fn endanger(
         &mut self,
         catalog: &Catalog,
@@ -54,14 +54,21 @@ impl Region {
             }
         }
         let mut harmed: BTreeMap<Id<Entity>, Vec<Id<Effect>>> = BTreeMap::new();
-        for (&ship, trip) in &self.trips {
-            if !trip.space || zones.is_empty() {
-                continue;
-            }
+        let under_way = self.trips.iter().filter(|(_, trip)| trip.space);
+        let mut ships: Vec<_> = under_way.map(|(&ship, trip)| (ship, Some(trip))).collect();
+        let resting = if zones.is_empty() {
+            Vec::new()
+        } else {
+            self.resting(catalog)?
+        };
+        ships.extend(resting.into_iter().map(|ship| (ship, None)));
+        ships.sort_unstable_by_key(|&(ship, _)| ship);
+        for (ship, trip) in ships {
             let mut flown = Vec::with_capacity(hours.len());
             for &at in &hours {
-                let under_way = at >= trip.departs && at < trip.arrives;
-                flown.push(under_way.then(|| self.position(ship, at)).transpose()?);
+                // Before it left, it is not looked at: where it was is no longer known.
+                let there = trip.is_none_or(|trip| at >= trip.departs);
+                flown.push(there.then(|| self.position(ship, at)).transpose()?);
             }
             for (centre, rank, zone, effect, middles) in &zones {
                 let both = flown.iter().zip(middles);
@@ -104,6 +111,37 @@ impl Region {
             self.add_effect(catalog, id, effect, now)?;
         }
         Ok(())
+    }
+}
+
+impl Region {
+    // What could travel and is on no trip: it has a speed, even of zero, and nothing that holds
+    // it has one, whose zones it then meets with it.
+    fn resting(&self, catalog: &Catalog) -> Result<Vec<Id<Entity>>, EntityError> {
+        let Some(speed) = catalog.rules().and_then(|rules| rules.speed_property_id) else {
+            return Ok(Vec::new());
+        };
+        // One broken down, with no speed left, is a ship still.
+        let moves = |id| -> Result<bool, EntityError> {
+            Ok(self.model(catalog, self.entity(id)?, speed).is_some())
+        };
+        let mut found = Vec::new();
+        for entity in self.entities() {
+            if entity.ended_at.is_some()
+                || self.trips.contains_key(&entity.id)
+                || !moves(entity.id)?
+            {
+                continue;
+            }
+            let mut carried = false;
+            for holder in self.around(entity.located_in_id)? {
+                carried |= self.trips.contains_key(&holder) || moves(holder)?;
+            }
+            if !carried {
+                found.push(entity.id);
+            }
+        }
+        Ok(found)
     }
 }
 
