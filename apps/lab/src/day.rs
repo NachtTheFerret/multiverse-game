@@ -30,9 +30,27 @@ pub enum DayError {
     Day(#[from] sim::region::EntityError),
 }
 
+// What the people of the measured world do in a day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Load {
+    // Nothing of their own: links push their bars.
+    Links,
+    // Each does an act that changes a value, and no link pushes.
+    Acts,
+}
+
 /// The time of a day for that many people, and the fingerprint of the world it leaves.
 pub fn run(people: usize) -> Result<String, DayError> {
-    let file = content::parse(&load(people)).map_err(|e| DayError::Text(e.to_string()))?;
+    measure(people, Load::Links)
+}
+
+/// The same when each does one act a day, so that the cost of acts shows.
+pub fn run_acts(people: usize) -> Result<String, DayError> {
+    measure(people, Load::Acts)
+}
+
+fn measure(people: usize, load_of: Load) -> Result<String, DayError> {
+    let file = content::parse(&load(people, load_of)).map_err(|e| DayError::Text(e.to_string()))?;
     let catalog = content::compile::compile(&file, &mut Default::default())?;
     let mut world = World::new(1);
     content::galaxy::populate_world(&file, &catalog, &mut world)?;
@@ -43,8 +61,12 @@ pub fn run(people: usize) -> Result<String, DayError> {
         times.push(start.elapsed().as_secs_f64());
     }
     times.sort_by(f64::total_cmp);
+    let links = match load_of {
+        Load::Links => format!("{LINKS} links"),
+        Load::Acts => "one act each".to_owned(),
+    };
     Ok(format!(
-        "{people} people, {PROPERTIES} properties, {LINKS} links, {EFFECTS} effects, {TRIGGERS} triggers: median {:.3} s, worst {:.3} s\n\
+        "{people} people, {PROPERTIES} properties, {links}, {EFFECTS} effects, {TRIGGERS} triggers: median {:.3} s, worst {:.3} s\n\
          world after {DAYS} days: {}",
         times[DAYS / 2],
         times[DAYS - 1],
@@ -54,7 +76,7 @@ pub fn run(people: usize) -> Result<String, DayError> {
 
 // Districts of people who live and are there, one military, with links of every scope but the
 // container's.
-fn load(people: usize) -> String {
+fn load(people: usize, load_of: Load) -> String {
     let mut text = String::from(
         "[rules]\nlevels = [16, 46, 71, 89]\nresistance = 125\n\
          reactions = [-200, -150, -100, -50, 0, 50, 100, 150, 200]\n\
@@ -102,7 +124,27 @@ fn load(people: usize) -> String {
              [[profile]]\nname = \"a{i}\"\ntype = \"character\"\nparent = \"person\"\ntrigger = \"t{i}\"\n"
         );
     }
-    for i in 0..LINKS {
+    let acts = load_of == Load::Acts;
+    if acts {
+        let last = PROPERTIES - 1;
+        let _ = write!(
+            text,
+            "[[effect]]\nname = \"done\"\nfamily = \"done\"\n\
+             actions = [{{ change = \"p0\", by = 1 }}]\n\
+             [[trigger]]\nname = \"often\"\nwait_days = 1\n\
+             when = [{{ property = \"p{last}\", at_least = 60 }}]\n\
+             [[profile]]\nname = \"deed\"\ntype = \"character\"\nparent = \"person\"\n\
+             trigger = \"often\"\neffects = [\"done\"]\n"
+        );
+    }
+    let links = if acts { 0 } else { LINKS };
+    // What makes the act come up, held by everyone.
+    let prompted = if acts {
+        format!(", p{} = 80", PROPERTIES - 1)
+    } else {
+        String::new()
+    };
+    for i in 0..links {
         let scope = ["self", "contents", "contacts"][i % 3];
         let (from, to) = (i % PROPERTIES, (i * 7 + 1) % PROPERTIES);
         let coefficient = i64::try_from(i % 5).unwrap_or_default() - 2;
@@ -125,7 +167,7 @@ fn load(people: usize) -> String {
         let _ = write!(
             text,
             "[[entity]]\nname = \"e{person}\"\nprofile = \"person\"\nhome = \"d{district}\"\n\
-             location = \"d{district}\"\nvalues = {{ p1 = {}, p5 = -60, p9 = 80 }}\n",
+             location = \"d{district}\"\nvalues = {{ p1 = {}, p5 = -60, p9 = 80{prompted} }}\n",
             person % 70
         );
     }

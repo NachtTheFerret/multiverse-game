@@ -10,8 +10,7 @@ use std::process::ExitCode;
 
 use sim::world::World;
 
-const USAGE: &str =
-    "usage: lab proof [seed] | lab day [people] | lab compare <before> <after> [years] [seeds]";
+const USAGE: &str = "usage: lab proof [seed] | lab day [people [acts]] | lab compare <before> <after> [years] [seeds]";
 const REPORT: &str = "target/lab/compare.html";
 const DEFAULT_SEED: u64 = 42;
 const DEFAULT_PEOPLE: usize = 5_000;
@@ -55,15 +54,17 @@ fn compare_two(words: &[&str]) -> ExitCode {
 }
 
 fn time_a_day(rest: &[&str]) -> ExitCode {
-    let people = match rest {
-        [] => Ok(DEFAULT_PEOPLE),
-        [people] => people.parse(),
+    let (people, acts) = match rest {
+        [] => (Ok(DEFAULT_PEOPLE), false),
+        [people] => (people.parse(), false),
+        [people, "acts"] => (people.parse(), true),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::FAILURE;
         }
     };
     match people {
+        Ok(people) if acts => report(day::run_acts(people)),
         Ok(people) => report(day::run(people)),
         Err(_) => {
             eprintln!("the number of people must be a whole number\n{USAGE}");
