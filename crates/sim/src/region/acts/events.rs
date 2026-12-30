@@ -392,6 +392,7 @@ impl Region {
             if before == after {
                 continue;
             }
+            savepoint.keep(self, target);
             if let Deed::Change {
                 property, amount, ..
             } = &mut deed
@@ -410,7 +411,6 @@ impl Region {
                     }
                 };
             }
-            savepoint.keep(self, target);
             // What a place gets for good, to say later who it was.
             let watched = match deed {
                 Deed::Change {

@@ -274,6 +274,25 @@ fn does_all_of_an_effect_or_none_of_it() {
 }
 
 #[test]
+fn forgets_getting_used_to_an_effect_that_fails() {
+    let actions = |wears: &str| {
+        format!("{{ change = \"anger\", by = -50{wears} }}, {{ change = \"militarism\", by = 1 }}")
+    };
+    let wears = ", wears = { times = 5, lasting = 10, recover_days = 60 }";
+    let mut used = World::new(&outburst(&actions(wears)));
+    let mut plain = World::new(&outburst(&actions("")));
+
+    used.until_day(88);
+    plain.until_day(88);
+
+    let left = |world: &World| sim::photo::take_region(&world.region);
+    assert!(
+        left(&used) == left(&plain),
+        "something is left of the failed effect"
+    );
+}
+
+#[test]
 fn records_the_fact_that_caused_the_next_one() {
     // The outburst of one angers the neighbour past a second threshold.
     let text = outburst("{ on = \"present\", change = \"anger\", by = 20 }")

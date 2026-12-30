@@ -25,6 +25,13 @@ fn weighs_two_as_a_little_more_than_one() {
 }
 
 #[test]
+fn never_weighs_a_crowd_more_than_its_people() {
+    let curve = [[1, 1], [100, 100]];
+
+    assert_eq!(weighed(&curve, 4, 0), 4 * ONE_FELT);
+}
+
+#[test]
 fn weighs_every_person_more_but_less_than_the_one_before() {
     assert!((1..2_000).all(|count| people(count + 1, 0) >= people(count, 0)));
     assert!(people(20_000, 0) > people(10_000, 0));

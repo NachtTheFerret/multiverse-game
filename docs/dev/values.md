@@ -213,7 +213,7 @@ weighs less than its people. The effect is that of one person times what the cro
 | People | 1 | 2 | 10 | 100 | 1,000 | 10,000 |
 |---|---|---|---|---|---|---|
 | Weigh, by default | 1 | 1.4 | 3 | 10 | 32 | 100 |
-| On one used to 1,000 | 1 | 1 | 1 | 1.8 | 16 | 91 |
+| On one used to 1,000 | 1 | 1 | 1 | 1.8 | 16.5 | 91 |
 
 `crowd_curve` gives the points (pairs of people and weight, from `[1, 1]`; a weight is never more
 than its people). Between two points the weight follows the square root of the people, and past

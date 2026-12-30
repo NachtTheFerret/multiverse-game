@@ -47,7 +47,8 @@ pub(in crate::region) fn weighed(curve: &[[u32; 2]], count: u64, used_to: u64) -
     }
     let one = u128::from(ONE_FELT);
     let people = u128::from(count) * one;
-    let extra = along(curve, people).saturating_sub(one);
+    // Between two points far apart the square root may pass the people themselves.
+    let extra = along(curve, people).min(people).saturating_sub(one);
     let felt = one + extra.saturating_mul(people) / (people + u128::from(used_to));
     u64::try_from(felt).unwrap_or(u64::MAX)
 }
