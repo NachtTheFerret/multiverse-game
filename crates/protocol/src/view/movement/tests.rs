@@ -302,6 +302,30 @@ fn says_what_each_effect_does() {
 }
 
 #[test]
+fn names_the_place_an_effect_comes_from_and_says_on_it_that_it_is_for_others() {
+    let content = CONTENT.replace(
+        "name = \"barracks\"\nprofile = \"place\"",
+        "name = \"barracks\"\nprofile = \"place\"\neffects = [\"drums\"]",
+    ) + "[[effect]]\nname = \"drums\"\nreaches = \"present\"\nadd = { calm = 2, war = 1 }\n";
+    let (world, catalog) = world_of(&content);
+    let history = History::default();
+
+    let bob = view(&world, &catalog, &history, "bob");
+    let [drums] = &value(&bob, "calm").movement.effects[..] else {
+        panic!("one effect");
+    };
+    assert_eq!(drums.places, ["barracks"]);
+    assert!(!drums.own && drums.profiles.is_empty());
+
+    let barracks = view(&world, &catalog, &history, "barracks");
+    let [drums] = &value(&barracks, "war").movement.effects[..] else {
+        panic!("one effect");
+    };
+    assert_eq!(drums.status, EffectStatusView::Elsewhere);
+    assert!(drums.places.is_empty());
+}
+
+#[test]
 fn keeps_each_change_of_a_value_and_nothing_else() {
     let (world, catalog, history) = after(3);
 

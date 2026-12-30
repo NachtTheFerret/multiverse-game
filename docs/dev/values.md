@@ -42,6 +42,11 @@ lasts. It comes from the birth profile, from an added profile (at its degree, 30
 amount at 30) or is put on the entity; the same effect from two sources counts once (both stay named), at the
 highest degree.
 
+An effect with `reaches = "present"` or `"residents"` does nothing to what has it: it comes to
+those inside it, or living there, from each place around them. Living in a group, or in what can
+travel, is not living where it happens to be. What only a part of a group has does not reach
+others. Its `actions` still happen once, to what it is put on.
+
 In order:
 
 1. an effect whose tags the entity lacks (all of them, or any) does not count;

@@ -142,18 +142,32 @@ impl Region {
                 had.sources.push(source);
             }
         };
+        let reach_of = |effect| catalog.effect(effect).map(|row| row.reach);
+        // What it has for others is set aside: it must not mix with what reaches it from above.
+        let mut for_others = Vec::new();
         self.borne(catalog, entity, |effect, source, degree, since, held| {
-            gain(effect, source, degree, since, held);
+            if reach_of(effect).is_some_and(|reach| reach != Reach::Itself) {
+                for_others.push((effect, source, degree, since, held));
+            } else {
+                gain(effect, source, degree, since, held);
+            }
         });
+        let mut reached = BTreeSet::new();
         if catalog.reaches_others() {
-            for (holder, reach) in self.reaching_from(entity) {
+            for (holder, reach) in self.reaching_from(catalog, entity) {
                 let from = EffectSource::From(holder.id);
-                self.borne(catalog, holder, |effect, _, degree, since, _| {
-                    let reaches = catalog.effect(effect).map(|row| row.reach);
-                    if reaches == Some(reach) {
-                        gain(effect, from, degree, since, ALL_MEMBERS);
+                self.borne(catalog, holder, |effect, _, degree, since, held| {
+                    // What only a part of a group has stays with that part.
+                    if reach_of(effect) == Some(reach) && held == ALL_MEMBERS {
+                        reached.insert(effect);
+                        gain(effect, from, degree, since, held);
                     }
                 });
+            }
+        }
+        for (effect, source, degree, since, held) in for_others {
+            if !reached.contains(&effect) {
+                gain(effect, source, degree, since, held);
             }
         }
         if found.is_empty() {
@@ -199,7 +213,13 @@ impl Region {
     }
 
     // Everything an entity is in or lives in, with what reaches it from there.
-    fn reaching_from(&self, entity: &Entity) -> Vec<(&Entity, Reach)> {
+    fn reaching_from(&self, catalog: &Catalog, entity: &Entity) -> Vec<(&Entity, Reach)> {
+        let speed = catalog.rules().and_then(|rules| rules.speed_property_id);
+        // Living in a group or in what travels is not living wherever it happens to be.
+        let moves = |holder: &Entity| {
+            self.groups.contains_key(&holder.id)
+                || speed.is_some_and(|speed| self.model(catalog, holder, speed).is_some())
+        };
         let above = |id: Option<Id<Entity>>| id.and_then(|id| self.entities.get(&id));
         let mut found = Vec::new();
         let mut place = above(entity.located_in_id);
@@ -216,7 +236,7 @@ impl Region {
                 if homes.insert(at.id) {
                     found.push((at, Reach::Residents));
                 }
-                place = above(at.located_in_id);
+                place = above(at.located_in_id).filter(|_| !moves(at));
             }
             home = above(holder.lives_in_id);
         }
@@ -228,7 +248,8 @@ impl Region {
 fn settle(catalog: &Catalog, tags: &BTreeSet<Id<Tag>>, found: &mut [ActiveEffect]) {
     let row = |active: &ActiveEffect| catalog.effect(active.effect);
     for active in found.iter_mut() {
-        // What it has for others does nothing to it, unless the same reaches it from above.
+        // What it has for others does nothing to it. The same reaching it from above has no
+        // source of its own.
         let from_above = active
             .sources
             .iter()

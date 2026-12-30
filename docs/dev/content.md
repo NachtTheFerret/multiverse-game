@@ -68,6 +68,7 @@ An effect says whom it reaches with `reaches`: `self` (the default) is what has 
 those in it, at any depth; `residents` those who live in it or in a place inside it. What has an
 effect for others is not changed by it. `tags` and `needs` then say which of those reached it
 counts for, so a part of them by tag needs no setting of its own. A group is reached whole.
+Its `actions` still happen once, to what it is put on.
 Someone on the way is in no place. A home in another system gives no effect while one is away.
 
 ## Trips

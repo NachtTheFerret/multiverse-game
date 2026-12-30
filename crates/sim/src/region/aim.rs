@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
-use super::effects::{self, EffectStatus};
+use super::effects::{self, EffectSource, EffectStatus};
 use super::entity::{Aim, Entity};
 use super::reading::Reading;
 use super::{EntityError, Region};
@@ -126,7 +126,12 @@ impl Region {
             if done.status != EffectStatus::Counted || !goes {
                 continue;
             }
-            let put = self.effects.get(&(place, done.effect));
+            // One that reaches the place from around it was put there, not here.
+            let around = done.sources.iter().find_map(|source| match *source {
+                EffectSource::From(holder) => Some(holder),
+                EffectSource::Profile(_) | EffectSource::Own => None,
+            });
+            let put = self.effects.get(&(around.unwrap_or(place), done.effect));
             let put = put.and_then(|put| Some((put.since, put.by_id?)));
             if let Some((since, by)) = put
                 && latest.is_none_or(|(at, _)| since >= at)

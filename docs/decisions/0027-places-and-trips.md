@@ -300,5 +300,8 @@ flowchart LR
 Each effect says whom it reaches: what has it (the default), those in it, or those who live in it.
 Its tags, which it already had, pick a part of them: no second tag setting was added. It is
 worked out when a value is read, with nothing kept for each inhabitant, and skipped altogether in
-a world where no effect reaches anyone else. A group is reached whole. An effect held by a place
+a world where no effect reaches anyone else. A group is reached whole. Whoever
+lives in a ship or in a group is not a resident of where it stands: a crew living aboard a docked
+ship is present at the station, not one of its residents (our choice, not yet confirmed by the
+owner). What only a part of a group has does not reach others. An effect held by a place
 for others is listed on the place as acting on others.
