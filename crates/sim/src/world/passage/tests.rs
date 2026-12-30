@@ -1800,3 +1800,42 @@ fn takes_only_who_has_what_the_passage_asks_for() {
     assert_eq!(two.send(), Err(EntityError::Lacks(id(FAST))));
     assert!(send(&mut two, jumper).is_ok());
 }
+
+#[test]
+fn lets_no_one_wait_for_ever_behind_those_served_first() {
+    let mut two = two();
+    let mut passage = narrow(&mut two);
+    passage.flow = Some(Flow {
+        at_once: 1,
+        every: SECONDS_PER_DAY,
+    });
+    two.world
+        .set_passage(two.here, two.there, Some(passage))
+        .expect("two systems");
+    let end = End {
+        owner: None,
+        first: Some(id(PASS)),
+    };
+    two.world.set_end(two.here, Some(end)).expect("a gate");
+    two.world.set_transit(Transit {
+        usual_patience: Some(3 * SECONDS_PER_DAY),
+        ..Transit::default()
+    });
+    let ordinary = two.ship;
+    let bearer = |two: &mut Two| {
+        let ship = born(&mut two.world, &two.catalog, two.here.region, BEARER);
+        inside(&mut two.world, ship, two.here.place);
+        send(two, ship).expect("served first");
+    };
+    bearer(&mut two);
+    send(&mut two, ordinary).expect("a day of wait");
+
+    for _ in 0..5 {
+        bearer(&mut two);
+        two.days(1);
+    }
+
+    assert!(!line(&two).contains(&ordinary));
+    assert_eq!(two.systems(ordinary), 1);
+    assert!(two.world.voyage(ordinary).is_none());
+}
