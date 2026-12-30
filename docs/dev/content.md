@@ -64,7 +64,7 @@ long.
 without it cannot move that way), `acceleration`, `front_braking`, `turn`, and `clear_of`, read on
 a body that turns or is turned around: how far off it, in kilometres, the mode cannot be used. A trip
 takes a mode where that is quicker: it leaves the reach of the bodies around its two ends in the
-ordinary way, and goes round the others while in the mode.
+ordinary way, and while in the mode goes round the other bodies, and those of the ends that do not move.
 
 ## Ways and access
 

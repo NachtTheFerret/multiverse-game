@@ -137,7 +137,7 @@ impl Region {
     }
 
     // The place of an entity that stays where it is: nothing that holds it turns or travels.
-    fn fixed(&self, id: Id<Entity>) -> Result<Option<Position>, EntityError> {
+    pub(super) fn fixed(&self, id: Id<Entity>) -> Result<Option<Position>, EntityError> {
         let mut next = Some(id);
         while let Some(current) = next {
             let orbit = self.orbits.get(&current);

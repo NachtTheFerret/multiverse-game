@@ -245,7 +245,7 @@ number by which a body keeps it away. No code names cruising, so a third way is 
 
 ```mermaid
 flowchart LR
-  out["Out of reach of the body it leaves, ordinary way"] --> mode["The mode, round the other bodies"]
+  out["Out of reach of the body it leaves, ordinary way"] --> mode["The mode, round the other bodies and the still ones it left"]
   mode --> into["Into the reach of the body it goes to, ordinary way"]
 ```
 

@@ -7,6 +7,7 @@ use super::motion::{Motion, Phases};
 use super::path::{Leg, Met, distance};
 use super::{EntityError, Position, Region};
 use crate::catalog::Catalog;
+use crate::catalog::records::Property;
 use crate::id::Id;
 use crate::region::entity::Entity;
 use crate::time::GameTime;
@@ -81,7 +82,7 @@ impl Region {
         &self,
         catalog: &Catalog,
         traveller: Id<Entity>,
-        clear_of: Id<crate::catalog::records::Property>,
+        clear_of: Id<Property>,
     ) -> Result<Vec<(Id<Entity>, u64)>, EntityError> {
         let centres = self.orbits.values().map(|orbit| orbit.centre_id);
         let mut bodies: Vec<_> = self.orbits.keys().copied().chain(centres).collect();
@@ -134,28 +135,28 @@ impl Region {
         [departs, arrives]: [GameTime; 2],
     ) -> Result<Option<Route>, EntityError> {
         let length = distance(from, toward);
-        let (mut out, mut into) = (0, 0);
-        let mut walls = Vec::new();
+        let (mut left, mut reached) = (Vec::new(), Vec::new());
         for &(body, radius) in &cruise.near {
-            let left = self.position(body, departs)?;
-            let reached = self.position(body, arrives)?;
-            let starts_in = distance(from, left) < radius;
-            let ends_in = distance(toward, reached) < radius;
-            if starts_in {
-                out = out.max(way_out([from, toward], left, radius));
-            }
-            if ends_in {
-                into = into.max(way_out([toward, from], reached, radius));
-            }
-            if !(starts_in || ends_in) {
-                walls.push(self.wall(body, radius)?);
-            }
+            left.push((self.position(body, departs)?, radius));
+            reached.push((self.position(body, arrives)?, radius));
         }
+        let out = clear([from, toward], &left);
+        let into = clear([toward, from], &reached);
         if out.saturating_add(into) >= length {
             return Ok(None);
         }
         let first = between([from, toward], out, length);
         let last = between([toward, from], into, length);
+        // The rest is gone round. What an end was in is too, when it stays where it is: one
+        // that moves would be read where it no longer is.
+        let mut walls = Vec::new();
+        for (at, &(body, radius)) in cruise.near.iter().enumerate() {
+            let held =
+                distance(from, left[at].0) < radius || distance(toward, reached[at].0) < radius;
+            if !held || self.fixed(body)?.is_some() {
+                walls.push(self.wall(body, radius)?);
+            }
+        }
         let met = [&travel.met[..], &walls].concat();
         let parts = [
             (&travel.met, travel.normal, [from, first]),
@@ -223,7 +224,25 @@ fn between([from, toward]: [Position; 2], far: u64, length: u64) -> Position {
     }
 }
 
-// How far along the straight line one is out of a disc it starts in.
+// How far along the straight line one is out of every disc it starts in, and of those it then
+// runs into before being out.
+fn clear([from, toward]: [Position; 2], discs: &[(Position, u64)]) -> u64 {
+    let length = distance(from, toward);
+    let mut out = 0;
+    loop {
+        let here = between([from, toward], out, length);
+        let inside = discs
+            .iter()
+            .filter(|&&(centre, radius)| distance(here, centre) < radius);
+        let further = inside.map(|&(centre, radius)| way_out([from, toward], centre, radius));
+        match further.max() {
+            Some(further) if further > out => out = further,
+            _ => return out,
+        }
+    }
+}
+
+// How far along the straight line one is out of one disc.
 fn way_out([from, toward]: [Position; 2], centre: Position, radius: u64) -> u64 {
     let length = i128::from(distance(from, toward));
     let gap = |a: i64, b: i64| i128::from(a) - i128::from(b);
@@ -235,7 +254,7 @@ fn way_out([from, toward]: [Position; 2], centre: Position, radius: u64) -> u64 
     let square = |a: i128| a.saturating_mul(a);
     let short = square(i128::from(radius)) - square(ex).saturating_add(square(ey));
     let root = square(ahead).saturating_add(short).max(0).isqrt();
-    // A metre more, so that the rounding leaves it outside.
+    // Two metres more, so that the rounding leaves it outside.
     let out = root
         .saturating_sub(ahead)
         .saturating_add(2)

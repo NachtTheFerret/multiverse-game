@@ -21,3 +21,13 @@ fn goes_part_of_the_way_between_two_points() {
 
     assert_eq!(between(ends, 100, 500), at(60, 80));
 }
+
+#[test]
+fn gets_clear_of_what_it_runs_into_on_its_way_out() {
+    let ends = [at(0, 0), at(10_000, 0)];
+
+    // Out of the first disc it is in the second, and out of that one in neither.
+    let out = clear(ends, &[(at(0, 0), 1_000), (at(1_200, 0), 500)]);
+
+    assert_eq!(out, 1_702);
+}

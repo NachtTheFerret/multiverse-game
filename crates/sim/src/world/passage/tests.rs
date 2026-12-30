@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::catalog::Rows;
 use crate::catalog::records::{
-    Carrier, Effect, Gesture, Modifier, Profile, ProfileTag, ProfileType, Property, PropertyKind,
-    PropertyRule, Rules, Tag, TagMode, Visibility,
+    Carrier, Effect, Gesture, Mode, Modifier, Profile, ProfileTag, ProfileType, Property,
+    PropertyKind, PropertyRule, Rules, Tag, TagMode, Visibility,
 };
 use crate::photo;
 use crate::region::{Orbit, Position};
@@ -21,6 +21,7 @@ const BEARER: u64 = 3;
 const JUMPER: u64 = 4;
 const RANGE: u64 = 2;
 const LOAD: u64 = 3;
+const FAST: u64 = 5;
 
 fn id<T>(counter: u64) -> Id<T> {
     Id::new(RegionId::default(), counter)
@@ -74,7 +75,7 @@ fn number(counter: u64) -> Property {
 
 fn jumper() -> Profile {
     let mut jumper = profile(JUMPER, None, None);
-    for (property, value) in [(RANGE, 10), (LOAD, 2)] {
+    for (property, value) in [(RANGE, 10), (LOAD, 2), (FAST, 100)] {
         let rule = PropertyRule {
             base: Some(points(value)),
             ..PropertyRule::default()
@@ -122,10 +123,15 @@ fn rules() -> Rules {
 }
 
 fn catalog() -> Catalog {
+    catalog_with(rules())
+}
+
+fn catalog_with(rules: Rules) -> Catalog {
     Catalog::new(Rows {
         properties: vec![
             number(RANGE),
             number(LOAD),
+            number(FAST),
             Property {
                 id: id(PIETY),
                 name: "piety".to_owned(),
@@ -153,7 +159,7 @@ fn catalog() -> Catalog {
             }],
             actions: Vec::new(),
         }],
-        rules: Some(rules()),
+        rules: Some(rules),
         tags: vec![Tag {
             id: id(PASS),
             name: "pass".to_owned(),
@@ -161,7 +167,7 @@ fn catalog() -> Catalog {
         types: vec![ProfileType {
             id: id(1),
             name: "any".to_owned(),
-            properties: [id(PIETY), id(RANGE), id(LOAD)].into(),
+            properties: [id(PIETY), id(RANGE), id(LOAD), id(FAST)].into(),
         }],
         profiles: vec![
             profile(PLAIN, None, None),
@@ -1708,4 +1714,71 @@ fn is_saved_with_its_ends_and_who_was_thrown_out() {
             .adrift
             .is_some()
     );
+}
+
+#[test]
+fn crosses_the_void_in_the_quickest_of_its_modes() {
+    let [plain, fast] = [
+        Vec::new(),
+        vec![Mode {
+            speed: id(FAST),
+            handling: Default::default(),
+            clear_of: None,
+        }],
+    ]
+    .map(|modes| {
+        let mut two = two();
+        two.catalog = catalog_with(Rules { modes, ..rules() });
+        let jumper = teleport(&mut two, 1);
+        // A thousand kilometres apart: a void that can be crossed at such speeds.
+        let near = Position { x: 1_000_000, y: 0 };
+        two.world.set_star(two.there.region, near);
+        two.world.set_means(
+            "void",
+            Some(Means {
+                range: None,
+                load: None,
+                seconds: None,
+                through: None,
+            }),
+        );
+        let (region, to) = (two.here.region, two.there);
+        let due = two.world.cross(&two.catalog, region, jumper, "void", to);
+        due.expect("a way through the void").seconds()
+    });
+
+    // A hundred kilometres an hour instead of ten.
+    assert_eq!([plain, fast], [360_000, 36_000]);
+}
+
+#[test]
+fn drifts_in_its_quickest_mode_after_being_thrown_out() {
+    let [plain, fast] = [
+        Vec::new(),
+        vec![Mode {
+            speed: id(FAST),
+            handling: Default::default(),
+            clear_of: None,
+        }],
+    ]
+    .map(|modes| {
+        let mut two = two();
+        two.catalog = catalog_with(Rules { modes, ..rules() });
+        let (jumper, _) = inside_a_wormhole(&mut two);
+        // Farther than a day of drifting, whatever the mode.
+        let far = Position {
+            x: 20_000_000,
+            y: 0,
+        };
+        two.world.set_star(two.there.region, far);
+        two.world
+            .set_passage(two.here, two.there, None)
+            .expect("a passage to take away");
+        two.days(1);
+        let voyage = two.world.voyage(jumper).expect("adrift");
+        voyage.arrives.seconds() - two.world.now().seconds()
+    });
+
+    // Some 10 000 km at a hundred kilometres an hour, where it was ten.
+    assert!(fast < plain / 5, "{fast} {plain}");
 }
