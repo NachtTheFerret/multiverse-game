@@ -148,6 +148,9 @@ coefficient = 5
 scope = "contents"
 "#;
 
+// A boat going to a port that says how large it takes.
+const DOCK: &str = "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\nvalues = { will = 5 }\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n";
+
 // Someone whose anger pushes against itself, so that it turns back every few days.
 const SEESAW: &str = r#"
 [[link]]
@@ -620,6 +623,15 @@ fn cases() -> Vec<Case> {
             ..case("rules", "turn", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 200 }, pace = { base = 500000 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 4800 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nturn = \"pace\"")
         },
         case("rules", "modes", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 500 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "resistance = 125", "resistance = 125\nmodes = [{ speed = \"pace\" }]"),
+        case("rules", "docking", DOCK, "resistance = 125", "resistance = 125\ndocking = { size = \"will\", largest = \"will\" }"),
+        Case {
+            also: "\ndocking = { size = \"will\", largest = \"will\" }",
+            ..case("docking", "size", DOCK, "size = \"will\"", "size = \"pace\"")
+        },
+        Case {
+            also: "\ndocking = { size = \"will\", largest = \"will\" }",
+            ..case("docking", "largest", DOCK, "largest = \"will\"", "largest = \"pace\"")
+        },
         case("entity", "going", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "going = \"port\"\n", ""),
         case("way", "between", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\n[[way]]\nbetween = [\"district\", \"port\"]\nmetres = 3000\n[[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "between = [\"district\", \"port\"]", "between = [\"district\", \"one\"]"),
         case("way", "metres", "[[property]]\nname = \"pace\"\nkind = \"number\"\ncarried_by = \"body\"\nmin = 0\nmax = 1000\nspeed = 1\n[[profile_type]]\nname = \"ship\"\nproperties = [\"will\", \"pace\"]\n[[profile]]\nname = \"ship\"\ntype = \"ship\"\nvalues = { will = { base = 10 }, pace = { base = 1 } }\n[[entity]]\nname = \"port\"\nprofile = \"place\"\norbit = { around = \"district\", distance = 100000 }\n[[entity]]\nname = \"boat\"\nprofile = \"ship\"\nlocation = \"district\"\n[[way]]\nbetween = [\"district\", \"port\"]\nmetres = 3000\n[[entity]]\nname = \"cart\"\nprofile = \"ship\"\nlocation = \"district\"\ngoing = \"port\"\n", "metres = 3000", "metres = 500000"),
@@ -824,6 +836,9 @@ const STARTING_POINTS: &[(&str, &str)] = &[
     ("rules", "front_braking"),
     ("rules", "turn"),
     ("rules", "modes"),
+    ("rules", "docking"),
+    ("docking", "size"),
+    ("docking", "largest"),
     ("entity", "going"),
     ("way", "between"),
     ("way", "metres"),
@@ -928,6 +943,7 @@ fn has_a_case_for_every_field_of_the_files() {
             format!("{profile}values = {{ x = {{ zzz = 1 }} }}\n"),
         ),
         ("tags", format!("{profile}tags = [{{ zzz = 1 }}]\n")),
+        ("docking", "[rules]\ndocking = { zzz = 1 }\n".to_owned()),
         ("rooms", format!("{profile}rooms = [{{ zzz = 1 }}]\n")),
         ("effect", "[[effect]]\nzzz = 1\n".to_owned()),
         (
@@ -983,7 +999,7 @@ fn has_a_case_for_every_field_of_the_files() {
 
     // A new table is noticed too: those nested in another are not listed at the top.
     let nested = [
-        "rooms", "values", "tags", "actions", "wears", "when", "orbit", "profiles",
+        "docking", "rooms", "values", "tags", "actions", "wears", "when", "orbit", "profiles",
     ];
     let top: BTreeSet<_> = tables
         .iter()

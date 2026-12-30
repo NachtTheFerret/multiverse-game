@@ -46,6 +46,10 @@ city, a district, a building, a room. Contacts are those in the same place, the 
 is sent into something else goes to its first room, and is refused if it has none. What is a place
 itself, a room or a planet, can be held by anything.
 
+`docking = { size, largest }` in `[rules]` names two numbers: how large a traveller is, and the
+largest a place takes. Who is larger does not set out for it: it aims for a station, or stays where
+it is. A place without the number, or at zero, takes any.
+
 A ship is not a place: its profile lists its `rooms` (`name`, `profile`), born with it, in order,
 and named `<ship> / <room>`, so that `location` can name one. A profile without `rooms` has those
 of its parent; a room holds no room. A ship may have none, as a drone. An entity of the files may

@@ -153,7 +153,8 @@ pub(crate) fn place(
         };
         match sent {
             // Turned away at departure, it stays where it is.
-            Ok(_) | Err(EntityError::Shut(_) | EntityError::NoWay(_)) => {}
+            Ok(_) => {}
+            Err(EntityError::Shut(_) | EntityError::NoWay(_) | EntityError::WrongSize(_)) => {}
             Err(source) => return Err(refused(entry, source)),
         }
     }

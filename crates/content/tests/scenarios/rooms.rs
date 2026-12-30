@@ -211,3 +211,26 @@ fn takes_into_its_first_room_who_crosses_to_a_ship() {
     let arrived = far.entity(mate).expect("arrived").located_in_id;
     assert_eq!(arrived, Some(cockpit));
 }
+
+#[test]
+fn does_not_set_out_for_a_place_too_small_for_it() {
+    let text = SHIPS.replace(
+        "place = \"place\"",
+        "place = \"place\"\ndocking = { size = \"speed\", largest = \"speed\" }",
+    ) + "[[profile]]\nname = \"walker\"\ntype = \"any\"\nparent = \"thing\"\nvalues = { speed = { base = 5 } }\n\
+           [[profile]]\nname = \"pad\"\ntype = \"any\"\nparent = \"room\"\nvalues = { speed = { base = 4 } }\n\
+           [[entity]]\nname = \"mate\"\nprofile = \"walker\"\nlocation = \"dock\"\n\
+           [[entity]]\nname = \"small\"\nprofile = \"pad\"\n\
+           [[entity]]\nname = \"large\"\nprofile = \"room\"\n";
+    let (catalog, mut world) = born(&text).expect("sound ships");
+    let region = world.region_mut(RegionId::default());
+    let [mate, small, large] = ["mate", "small", "large"].map(|name| find(region, name));
+    let now = GameTime::default();
+
+    let refused = region.set_out(&catalog, mate, small, now);
+
+    assert_eq!(refused, Err(EntityError::WrongSize(mate)));
+    region
+        .set_out(&catalog, mate, large, now)
+        .expect("it takes any");
+}

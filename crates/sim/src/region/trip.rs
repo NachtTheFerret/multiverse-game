@@ -161,6 +161,9 @@ impl Region {
             None if located == Some(to) => return Err(EntityError::AlreadyThere(id)),
             None => (located, false),
         };
+        if !self.fits(catalog, id, to)? {
+            return Err(EntityError::WrongSize(id));
+        }
         let way = from_id.and_then(|from| self.way(from, to)).copied();
         self.check_within(Within::Location, id, Some(to))?;
         self.check_anchor(id, to)?;
