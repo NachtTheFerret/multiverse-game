@@ -115,6 +115,9 @@ flowchart TB
 ## Consequences
 
 - A place declares the number in its type like any other value, so the inspector shows it.
+- A link from the contents says whether it reads where one lives (the default, then where one is)
+  or only where one is (`here`), so that a visitor feels the city they are in (the owner,
+  2026-12-30).
 
 ## Between systems
 

@@ -190,6 +190,7 @@ pub(crate) async fn load_rows(connection: &mut PgConnection) -> Result<Rows, Sto
             coefficient: Value::from_thousandths(row.try_get("coefficient")?),
             scope: read(row.try_get("scope")?)?,
             replaces_copy: row.try_get("replaces_copy")?,
+            here: row.try_get("here")?,
             place_property_id: row
                 .try_get::<Option<i64>, _>("place_property_id")?
                 .map(identifier),

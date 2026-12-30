@@ -779,6 +779,11 @@ impl Catalog {
                     return refuse("what a place counts for is a number");
                 }
             }
+            if link.here && (link.scope != Scope::Contents || link.replaces_copy) {
+                return refuse(
+                    "only a link from the contents, copying nothing, reads where one is",
+                );
+            }
             if link.replaces_copy && !copy {
                 return refuse("only a link to the same property of the contents replaces a copy");
             }

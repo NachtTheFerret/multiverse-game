@@ -265,7 +265,9 @@ impl<'a> Reading<'a> {
                     nearest = has(self.region.entity(id)?).then_some(id);
                     above = self.region.group(id).and_then(|group| group.parent_id);
                 }
-                for first in [entity.lives_in_id, entity.located_in_id] {
+                // A link may look at where it is only, and leave its home out.
+                let home = entity.lives_in_id.filter(|_| !link.here);
+                for first in [home, entity.located_in_id] {
                     let mut next = first;
                     while let (None, Some(id)) = (nearest, next) {
                         // A home in another system is out of reach.
@@ -274,7 +276,7 @@ impl<'a> Reading<'a> {
                         };
                         nearest = has(container).then_some(id);
                         // The same way up as the first step: homes, or places.
-                        next = if first == entity.lives_in_id {
+                        next = if first == home {
                             container.lives_in_id
                         } else {
                             container.located_in_id

@@ -68,6 +68,7 @@ fn catalog() -> Catalog {
         coefficient: points(number.cast_signed()),
         scope,
         replaces_copy: false,
+        here: false,
         place_property_id: (scope == Scope::Contacts).then(|| id(4)),
         response: Default::default(),
         wear: None,
