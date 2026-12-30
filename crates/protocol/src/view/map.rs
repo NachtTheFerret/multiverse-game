@@ -121,7 +121,7 @@ pub struct TripView {
     pub path: Vec<PathPoint>,
     /// Where it is, when its way is not a straight line.
     pub now: Option<PathPoint>,
-    /// Its speed, in kilometres an hour, if the world says one.
+    /// Its mean speed over the whole way, in kilometres an hour, if the world says speeds.
     pub speed_kmh: Option<String>,
     /// How many are aboard, each member of a group counted.
     pub people: u32,
@@ -366,7 +366,10 @@ fn trip_view(
         distance_km: kilometres(length),
         path,
         now: here,
-        speed_kmh: speed.map(|speed| speed.value.to_string()),
+        // Over the whole way: a mode, a way or a cruise may be far from its ordinary speed.
+        speed_kmh: speed
+            .filter(|_| whole > 0)
+            .map(|_| format!("{:.0}", length / 1_000.0 / (whole as f64 / 3_600.0))),
         people,
         aboard: aboard
             .iter()

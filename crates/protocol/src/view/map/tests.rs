@@ -203,3 +203,16 @@ fn shows_no_map_of_a_system_the_world_lacks() {
 
     assert_eq!(map_view(&world, &catalog, 7), None);
 }
+
+#[test]
+fn says_the_speed_a_trip_is_made_at_not_the_ordinary_one() {
+    // A way takes its own time, whatever the speed of who takes it.
+    let way = "[[way]]\nbetween = [\"station\", \"planet\"]\nmetres = 7200000\nseconds = 3600\n";
+    let (world, catalog) = world_of(&[CONTENT, way].concat());
+
+    let map = map_view(&world, &catalog, 0).expect("the only system");
+
+    let trip = &map.trips[0];
+    let hour = f64::from(trip.distance_km);
+    assert_eq!(trip.speed_kmh.as_deref(), Some(format!("{hour}").as_str()));
+}
