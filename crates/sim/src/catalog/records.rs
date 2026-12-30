@@ -644,10 +644,13 @@ pub struct Rules {
     /// between two groups that make one.
     #[serde(default = "Rules::default_merge_gap")]
     pub merge_gap: u8,
-    /// The most who count among those doing the same act on the same target in a day, when it
-    /// moves a bar: each one up to there has the effect of one person. A number has no ceiling.
-    #[serde(default = "Rules::default_most_acting")]
-    pub most_acting: u16,
+    /// How many people a crowd doing the same act on the same target in a day weighs as, on a
+    /// mood: pairs of people and weight, from one for one, read in between.
+    #[serde(default = "Rules::default_crowd_curve")]
+    pub crowd_curve: Vec<[u32; 2]>,
+    /// The number that says how large a crowd its bearer is used to; none when left out.
+    #[serde(default)]
+    pub crowd_habit_property_id: Option<Id<Property>>,
     /// How close to its target, in points, a value counts as arrived: it no longer moves as
     /// far as turning back and calm days are concerned.
     #[serde(default = "Rules::default_arrived")]
@@ -735,9 +738,9 @@ impl Rules {
         10
     }
 
-    /// How many count in one act when the content says nothing.
-    pub const fn default_most_acting() -> u16 {
-        10
+    /// What crowds weigh when the content says nothing: ten as three, a thousand as 32.
+    pub fn default_crowd_curve() -> Vec<[u32; 2]> {
+        vec![[1, 1], [10, 3], [100, 10], [1_000, 32], [10_000, 100]]
     }
 
     /// The most groups at a place when the content says nothing.

@@ -417,53 +417,78 @@ fn officiants(name: &str, count: u32) -> String {
 }
 
 // The anger of a bystander after two vigils of those given, each soothing those present.
-fn soothed(vigil: &[(&str, u32)], most: u16) -> f64 {
-    after_vigils(vigil, most, "on = \"present\", change = \"anger\", by = -1")
+fn soothed(vigil: &[(&str, u32)]) -> f64 {
+    after_vigils(vigil, "on = \"present\", change = \"anger\", by = -1", "")
         .number("bystander", "anger")
 }
 
-// The world after two days of vigils, each doing that.
-fn after_vigils(vigil: &[(&str, u32)], most: u16, action: &str) -> World {
+// The world after two days of vigils, each doing that, around a bystander with those rows.
+fn after_vigils(vigil: &[(&str, u32)], action: &str, bystander: &str) -> World {
     let rows = [
         district(0),
-        person("bystander", ""),
+        person("bystander", bystander),
         vigil.iter().map(|&(name, count)| officiants(name, count)).collect(),
         format!("[[effect]]\nname = \"calming\"\nactions = [{{ {action} }}]\n"),
         "[[profile_type]]\nname = \"act\"\nproperties = []\n[[profile]]\nname = \"act\"\ntype = \"act\"\n\
          [[profile]]\nname = \"vigil\"\ntype = \"act\"\nparent = \"act\"\ntrigger = \"faithful\"\neffects = [\"calming\"]\n\
-         [[trigger]]\nname = \"faithful\"\nwhen = [{ has = \"vampire\" }]\nchance = 100\nwait_days = 1\n"
+         [[trigger]]\nname = \"faithful\"\nwhen = [{ has = \"vampire\" }]\nchance = 100\nwait_days = 1\n\
+         [[property]]\nname = \"used to crowds\"\nkind = \"number\"\ncarried_by = \"mind\"\nmin = 0\nmax = 100000\nspeed = 1\n"
             .to_owned(),
     ]
     .concat();
-    let rule = format!("resistance = 125\nmost_acting = {most}");
-    let mut world = World::with_rules(&rows, &[("resistance = 125", &rule)]);
+    let changes = [
+        (
+            "resistance = 125",
+            "resistance = 125\ncrowd_habit = \"used to crowds\"",
+        ),
+        (
+            "\"karma\", \"vigour\"]",
+            "\"karma\", \"vigour\", \"used to crowds\"]",
+        ),
+    ];
+    let mut world = World::with_rules(&rows, &changes);
     world.pass_days(2);
     world
 }
 
 #[test]
 fn weighs_a_group_act_on_others_as_that_many_people_whether_split_or_not() {
-    let three = soothed(&[("a", 1), ("b", 1), ("c", 1)], 10);
+    let three = soothed(&[("a", 1), ("b", 1), ("c", 1)]);
 
-    assert!(three < soothed(&[("a", 1)], 10));
-    assert_eq!(soothed(&[("crowd", 3)], 10), three);
-    assert_eq!(soothed(&[("crowd", 2), ("other", 1)], 10), three);
+    assert!(three < soothed(&[("a", 1)]));
+    assert_eq!(soothed(&[("crowd", 3)]), three);
+    assert_eq!(soothed(&[("crowd", 2), ("other", 1)]), three);
 }
 
 #[test]
-fn counts_no_more_in_an_act_than_the_world_allows() {
-    let ten = soothed(&[("crowd", 10)], 10);
+fn weighs_a_larger_crowd_more_and_each_one_more_less() {
+    let [ten, hundred, thousand] = [10, 100, 1_000].map(|count| soothed(&[("crowd", count)]));
 
-    assert_eq!(soothed(&[("crowd", 100)], 10), ten);
-    assert_eq!(soothed(&[("crowd", 50), ("other", 50)], 10), ten);
-    assert!(soothed(&[("crowd", 100)], 20) < ten);
+    assert!(
+        ten > hundred && hundred > thousand,
+        "{ten} {hundred} {thousand}"
+    );
+    // A hundred times the people of ten, far from a hundred times the calm.
+    assert!(thousand > 20.0 * ten);
+    assert_eq!(soothed(&[("crowd", 50), ("other", 50)]), hundred);
+}
+
+#[test]
+fn hardly_moves_someone_used_to_crowds_with_a_small_one() {
+    let action = "on = \"present\", change = \"anger\", by = -1";
+    let used = "values = { \"used to crowds\" = 1000 }";
+    let calm = |count| after_vigils(&[("crowd", count)], action, used).number("bystander", "anger");
+
+    assert!(calm(1) == soothed(&[("a", 1)]));
+    assert!(calm(100) > soothed(&[("crowd", 100)]) / 3.0);
+    assert!(calm(1_000) < calm(100));
 }
 
 #[test]
 fn weighs_what_a_group_does_to_its_place_as_that_many_people() {
     let action = "on = \"place\", change = \"militarism\", by = 2, lasting = true";
     let militarism =
-        |vigil: &[(&str, u32)]| after_vigils(vigil, 10, action).number("district", "militarism");
+        |vigil: &[(&str, u32)]| after_vigils(vigil, action, "").number("district", "militarism");
 
     let three = militarism(&[("a", 1), ("b", 1), ("c", 1)]);
     assert!(three > militarism(&[("a", 1)]));
@@ -475,7 +500,7 @@ fn gets_used_to_an_act_once_for_each_who_did_it() {
     let action = "on = \"present\", change = \"anger\", by = -4, \
                   wears = { times = 5, lasting = 10, recover_days = 60 }";
     let anger =
-        |vigil: &[(&str, u32)]| after_vigils(vigil, 10, action).number("bystander", "anger");
+        |vigil: &[(&str, u32)]| after_vigils(vigil, action, "").number("bystander", "anger");
 
     assert_eq!(
         anger(&[("crowd", 3)]),
@@ -484,20 +509,18 @@ fn gets_used_to_an_act_once_for_each_who_did_it() {
 }
 
 #[test]
-fn adds_up_what_a_crowd_does_to_a_number_without_a_ceiling() {
+fn adds_up_what_a_crowd_does_to_a_number_however_large() {
     let action = "on = \"present\", change = \"vigour\", by = 1";
-    let vigour = |vigil: &[(&str, u32)], most| {
-        after_vigils(vigil, most, action).number("bystander", "vigour")
-    };
+    let vigour =
+        |vigil: &[(&str, u32)]| after_vigils(vigil, action, "").number("bystander", "vigour");
 
-    let crowd = vigour(&[("crowd", 100)], 10);
+    let crowd = vigour(&[("crowd", 100)]);
 
-    assert!(crowd > vigour(&[("crowd", 50)], 10));
-    assert_eq!(vigour(&[("crowd", 100)], 1), crowd);
-    assert_eq!(vigour(&[("crowd", 50), ("other", 50)], 10), crowd);
+    assert_eq!(crowd - vigour(&[("crowd", 50)]), 50.0);
+    assert_eq!(vigour(&[("crowd", 50), ("other", 50)]), crowd);
     assert_eq!(
-        vigour(&[("crowd", 3)], 1),
-        vigour(&[("a", 1), ("b", 1), ("c", 1)], 1)
+        vigour(&[("crowd", 3)]),
+        vigour(&[("a", 1), ("b", 1), ("c", 1)])
     );
 }
 
@@ -506,7 +529,7 @@ fn gets_used_to_an_act_on_a_number_once_for_each_who_did_it() {
     let action = "on = \"present\", change = \"vigour\", by = 4, \
                   wears = { times = 5, lasting = 10, recover_days = 60 }";
     let vigour =
-        |vigil: &[(&str, u32)]| after_vigils(vigil, 1, action).number("bystander", "vigour");
+        |vigil: &[(&str, u32)]| after_vigils(vigil, action, "").number("bystander", "vigour");
 
     assert_eq!(
         vigour(&[("crowd", 3)]),

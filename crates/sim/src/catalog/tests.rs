@@ -400,7 +400,8 @@ fn sound_rules() -> Rules {
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
         merge_gap: Rules::default_merge_gap(),
-        most_acting: Rules::default_most_acting(),
+        crowd_curve: Rules::default_crowd_curve(),
+        crowd_habit_property_id: None,
         arrived: 1,
         speed_ratio: [25, 400],
         day_factors: Rules::default_day_factors(),
@@ -445,6 +446,38 @@ fn refuses_rules_that_values_cannot_follow() {
             "the rules of the world: the resistance must be past the bounds of a bar",
             "the rules of the world: links need the rules of the world",
         ]
+    );
+}
+
+#[test]
+fn refuses_a_curve_of_crowds_that_does_not_rise_from_one() {
+    let curves = [
+        vec![[2, 1], [10, 3]],
+        vec![[1, 1], [10, 3], [10, 4]],
+        vec![[1, 1], [10, 3], [100, 2]],
+        vec![[1, 1], [10, 30]],
+    ];
+    let mut habit = linked(|_| {});
+    habit.rules = Some(Rules {
+        crowd_habit_property_id: Some(id(999)),
+        ..sound_rules()
+    });
+
+    for curve in curves {
+        let mut rows = linked(|_| {});
+        rows.rules = Some(Rules {
+            crowd_curve: curve,
+            ..sound_rules()
+        });
+        assert_eq!(
+            refusal(rows),
+            "the rules of the world: crowd_curve rises from [1, 1], and no crowd weighs more \
+             than its people"
+        );
+    }
+    assert_eq!(
+        refusal(habit),
+        "the rules of the world: crowd_habit names a number"
     );
 }
 
@@ -846,7 +879,8 @@ fn refuses_bounds_on_a_risk_that_do_not_hold_the_whole_of_it() {
             split_segment: Rules::default_split_segment(),
             groups_per_place: Rules::default_groups_per_place(),
             merge_gap: Rules::default_merge_gap(),
-            most_acting: Rules::default_most_acting(),
+            crowd_curve: Rules::default_crowd_curve(),
+            crowd_habit_property_id: None,
             ..sound_rules()
         });
         refusal(rows)
@@ -916,7 +950,8 @@ fn refuses_an_effect_kept_in_no_packet() {
         split_segment: Rules::default_split_segment(),
         groups_per_place: Rules::default_groups_per_place(),
         merge_gap: Rules::default_merge_gap(),
-        most_acting: Rules::default_most_acting(),
+        crowd_curve: Rules::default_crowd_curve(),
+        crowd_habit_property_id: None,
         ..sound_rules()
     });
 

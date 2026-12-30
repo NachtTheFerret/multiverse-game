@@ -341,8 +341,9 @@ fn changes_the_place_of_the_actor() {
         "{ on = \"place\", change = \"militarism\", by = -90, lasting = true }",
     ));
 
-    // Both people of the district boil over, and each takes 90 away from it.
-    assert_eq!(world.until_day(88).read("district", "militarism"), "-90");
+    // Both people of the district boil over: together they weigh as 1.383 of them, and take
+    // that many times 90 away from it.
+    assert_eq!(world.until_day(88).read("district", "militarism"), "-34.47");
 }
 
 #[test]
