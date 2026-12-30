@@ -253,3 +253,29 @@ fn reads_the_limit_of_a_station_that_is_entered_by_a_room() {
 
     assert_eq!(refused, Err(EntityError::WrongSize(mate)));
 }
+
+#[test]
+fn turns_back_from_a_shut_door_to_a_place_it_would_not_set_out_for() {
+    let text = SHIPS.replace(
+        "place = \"place\"",
+        "place = \"place\"\ndocking = { size = \"speed\", largest = \"speed\" }",
+    ) + "[[profile]]\nname = \"walker\"\ntype = \"any\"\nparent = \"thing\"\nvalues = { speed = { base = 5 } }\n\
+           [[profile]]\nname = \"pad\"\ntype = \"any\"\nparent = \"room\"\nvalues = { speed = { base = 4 } }\n\
+           [[entity]]\nname = \"small\"\nprofile = \"pad\"\n\
+           [[entity]]\nname = \"mate\"\nprofile = \"walker\"\nlocation = \"small\"\n\
+           [[entity]]\nname = \"large\"\nprofile = \"room\"\n";
+    let (catalog, mut world) = born(&text).expect("sound ships");
+    let region = world.region_mut(RegionId::default());
+    let [mate, small, large] = ["mate", "small", "large"].map(|name| find(region, name));
+    let now = GameTime::default();
+    let there = region
+        .set_out(&catalog, mate, large, now)
+        .expect("it takes any");
+    region
+        .set_access(large, Some(Access::Closed))
+        .expect("a known place");
+
+    let back = region.set_out(&catalog, mate, small, there.after(1));
+
+    assert!(back.is_ok(), "{back:?}");
+}

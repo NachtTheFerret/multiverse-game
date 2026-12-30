@@ -48,7 +48,8 @@ itself, a room or a planet, can be held by anything.
 
 `docking = { size, largest }` in `[rules]` names two numbers: how large a traveller is, and the
 largest a place takes. Who is larger does not set out for it: it aims for a station, or stays where
-it is. A place without the number, or at zero, takes any.
+it is. A place without the number, or at zero, takes any. A room has its own limit, not that of
+what holds it.
 
 A ship is not a place: its profile lists its `rooms` (`name`, `profile`), born with it, in order,
 and named `<ship> / <room>`, so that `location` can name one. A profile without `rooms` has those
