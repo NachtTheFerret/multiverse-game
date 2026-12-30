@@ -113,7 +113,9 @@ it for that ship), unless its entry says `cross = true`.
 `rock` makes the zone a field of rocks of that mean size, counted as the docking size of ships is:
 a ship is struck once a day, and once more for each time it is as large as the rocks, each strike
 drawing a rock of up to twice the mean. A rock larger than the ship puts `crush` instead of
-`effect`. `most_strikes` in `[rules]` (24 by default) is the most strikes of a day. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
+`effect`. Where a mode goes round a zone that the ordinary way takes, the ship leaves the mode to cross
+it when that is quicker, also from or to a place in it; it tries all such zones on its straight line
+at once, where they are when it leaves. `most_strikes` in `[rules]` (24 by default) is the most strikes of a day. A mode of `[rules]` may say `danger`, what the danger of zones is multiplied by in it.
 
 `ways = { margin, margin_per_size, bulge, skew, side, sweep }` in `[rules]` makes each captain draw their own way,
 a supple line rather than one curve. `margin = [least, most]` is the room kept off what lets no
