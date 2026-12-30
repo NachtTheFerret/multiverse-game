@@ -60,7 +60,7 @@ pub struct World {
     means: BTreeMap<String, Means>,
     // Who waits at the entrance of each passage, and what crossings read on a traveller.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    queues: BTreeMap<(Gate, Gate), queue::Line>,
+    queues: BTreeMap<(Gate, Gate), crate::line::Line>,
     #[serde(default)]
     transit: Transit,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

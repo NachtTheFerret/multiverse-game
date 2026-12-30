@@ -8,6 +8,7 @@ use super::{Accepted, Gate, Passage, World};
 use crate::catalog::Catalog;
 use crate::catalog::records::Property;
 use crate::id::{Id, RegionId};
+use crate::line::{self, Line, Waiting};
 use crate::region::entity::Entity;
 use crate::region::{Access, EntityError, Region};
 use crate::time::GameTime;
@@ -40,25 +41,6 @@ pub struct Transit {
     pub patience: Option<Id<Property>>,
     /// How long one without that number accepts to wait, in seconds; for ever without it.
     pub usual_patience: Option<u64>,
-}
-
-// Who waits at one entrance: those its owner lets go first, then the others, each group in the
-// order it came, each with when it joined; and how many
-// entered in the current time.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(super) struct Line {
-    since: GameTime,
-    // When the passage was last changed: no turn is dated before what it is now.
-    changed: GameTime,
-    used: u32,
-    waiting: Vec<Waiting>,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-struct Waiting {
-    joined: GameTime,
-    traveller: Id<Entity>,
-    first: bool,
 }
 
 /// One way of crossing open to a traveller.
@@ -261,32 +243,20 @@ impl World {
     // Puts a traveller in line, at the end of those of its rank.
     pub(super) fn line_up(&mut self, from: Gate, to: Gate, traveller: Id<Entity>, first: bool) {
         let now = self.now;
-        let line = self.queues.entry((from, to)).or_insert_with(|| Line {
-            since: now,
-            changed: now,
-            used: 0,
-            waiting: Vec::new(),
-        });
-        let entry = Waiting {
-            joined: now,
-            traveller,
-            first,
-        };
-        line.waiting.insert(line.place_for(first), entry);
+        let line = self
+            .queues
+            .entry((from, to))
+            .or_insert_with(|| Line::new(now));
+        line.join(now, traveller, first);
     }
 
     // Counts one that enters now.
     pub(super) fn enter(&mut self, from: Gate, to: Gate, flow: Flow, at: GameTime) {
-        let line = self.queues.entry((from, to)).or_insert_with(|| Line {
-            since: at,
-            changed: at,
-            used: 0,
-            waiting: Vec::new(),
-        });
-        if at >= line.since.after(flow.every) || line.used == 0 {
-            (line.since, line.used) = (at, 0);
-        }
-        line.used += 1;
+        let line = self
+            .queues
+            .entry((from, to))
+            .or_insert_with(|| Line::new(at));
+        line.count(flow, at);
     }
 
     // Lets in, each at the date of its turn, those whose turn has come by `now`. One who can no
@@ -307,7 +277,7 @@ impl World {
                     break;
                 }
                 let line = self.queues.get_mut(&(from, to)).expect("just read");
-                line.waiting.remove(0);
+                line.pop();
                 let Some((passage, slot)) = turn else {
                     gave_up.push((from.region, traveller, to));
                     continue;
@@ -419,44 +389,13 @@ impl World {
     }
 }
 
-impl Line {
-    // Where one of that rank joins.
-    fn place_for(&self, first: bool) -> usize {
-        if first {
-            self.waiting.iter().take_while(|w| w.first).count()
-        } else {
-            self.waiting.len()
-        }
-    }
-}
-
-// When the turn comes of one who has `ahead` before it and could enter from `date`: each time
-// the passage lets in, while it is there. None when it never is again.
+// When the turn comes of one who has `ahead` before it at a passage and could enter from
+// `date`: each time the passage lets in, while it is there. None when it never is again.
 fn turn(line: Option<&Line>, passage: &Passage, date: GameTime, ahead: usize) -> Option<GameTime> {
-    let Some(flow) = passage.flow else {
-        return next_open(passage, date);
-    };
-    let current = line.filter(|line| date < line.since.after(flow.every));
-    let (mut since, mut used) = current.map_or((date, 0), |line| (line.since, line.used));
-    let mut ahead = ahead;
-    loop {
-        if used < flow.at_once {
-            let at = next_open(passage, since.max(date))?;
-            if used > 0 && at >= since.after(flow.every) {
-                (since, used) = (at, 0);
-                continue;
-            }
-            if used == 0 {
-                since = at;
-            }
-            let Some(left) = ahead.checked_sub(1) else {
-                return Some(at);
-            };
-            ahead = left;
-            used += 1;
-        } else {
-            (since, used) = (since.after(flow.every), 0);
-        }
+    let open = |at| next_open(passage, at);
+    match passage.flow {
+        Some(flow) => line::turn(line, flow, date, ahead, open),
+        None => open(date),
     }
 }
 
