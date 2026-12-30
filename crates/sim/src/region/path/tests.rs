@@ -141,3 +141,39 @@ fn leaves_out_only_what_can_never_come_over_the_way() {
     // A piece longer than many of its turns may cut across the ring.
     assert!(met.may_touch(at(100_000), u64::MAX));
 }
+
+#[test]
+fn finds_the_same_way_with_what_is_far_left_out() {
+    let mut region = Region::new(RegionId::default(), GameTime::START);
+    let [star, planet, moon, rock] = [(); 4].map(|()| born(&mut region));
+    let around = |centre_id, radius, period| {
+        Some(Orbit {
+            centre_id,
+            radius,
+            period,
+            phase: 0,
+        })
+    };
+    // A still rock off the middle, a planet and its moon that turn.
+    for (body, orbit) in [
+        (rock, around(star, 3_000_000, 0)),
+        (planet, around(star, 1_000_000, 100_000)),
+        (moon, around(planet, 100_000, 1_000)),
+    ] {
+        region.set_orbit(body, orbit).expect("in orbit");
+    }
+    let met = [(planet, 50_000), (moon, 20_000), (rock, 100_000)]
+        .map(|(body, radius)| region.wall(body, radius).expect("a wall"));
+    let all = met.map(|met| Met { span: None, ..met });
+    for x in [-3_000_000, -900_000, 0, 500_000, 1_100_000, 3_000_000] {
+        for y in [-1_000_000, 0, 200_000, 1_200_000] {
+            let ends = [Position { x, y }, Position { x: -y, y: x / 2 }];
+            let way = |met: &[Met]| {
+                let found = region.path(met, ends, 3_600_000, GameTime::START);
+                found.expect("known bodies").map(|path| path.seconds)
+            };
+
+            assert_eq!(way(&met), way(&all), "{ends:?}");
+        }
+    }
+}

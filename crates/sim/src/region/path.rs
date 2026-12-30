@@ -66,6 +66,8 @@ struct Span {
     base: Position,
     inner: u64,
     outer: u64,
+    // The radius of its widest turning orbit, which its cuts across the circle go with.
+    widest: u64,
     turn: Option<u64>,
 }
 
@@ -90,11 +92,12 @@ impl Met {
             return false;
         }
         // Inside: it turns all around. Between two looks it cuts across its circle, hardly at
-        // all while a piece does not outlast the looks it is given.
-        let looked = span
-            .turn
-            .is_none_or(|turn| piece / (MOST_LOOKS / LOOKS_A_TURN) <= turn);
-        let cut = (span.inner / 1_000).saturating_add(SLACK);
+        // all while a piece does not outlast the looks it is given and a look, a second at
+        // least, is a small part of a turn.
+        let looked = span.turn.is_none_or(|turn| {
+            turn >= 2 * LOOKS_A_TURN && piece / (MOST_LOOKS / LOOKS_A_TURN) <= turn
+        });
+        let cut = (span.widest / 1_000).saturating_add(SLACK);
         let farthest = points.map(|point| distance(point, span.base));
         let farthest = farthest.into_iter().max().unwrap_or(0);
         !(looked && farthest < span.inner.saturating_sub(cut))
@@ -223,6 +226,7 @@ impl Region {
             base,
             inner: widest.saturating_sub(others).saturating_sub(width),
             outer: strays.saturating_add(width),
+            widest,
             turn: self.fastest_turn(id)?,
         }))
     }
